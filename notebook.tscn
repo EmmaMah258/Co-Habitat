@@ -1,0 +1,163 @@
+[gd_scene format=3 uid="uid://bav832747eaqp"]
+
+[ext_resource type="Texture2D" uid="uid://b2tn0in5lho3f" path="res://assets/backgrounds/notebook_background.png" id="1_dxuyj"]
+[ext_resource type="Script" uid="uid://c2qd8jclk2fvt" path="res://notebook.gd" id="1_gvrn8"]
+[ext_resource type="Texture2D" uid="uid://srjyyfdpf2wr" path="res://assets/ui/next_day.png" id="2_i8w2w"]
+[ext_resource type="Texture2D" uid="uid://coq4jclcsjsgs" path="res://assets/ui/next_day_selected.png" id="4_jgqkt"]
+[ext_resource type="Texture2D" uid="uid://c7p238r4a22ga" path="res://assets/ui/bell.png" id="4_n8bdy"]
+[ext_resource type="Texture2D" uid="uid://b22shvefh76vn" path="res://assets/ui/Pause_Selected.png" id="4_u7nn0"]
+[ext_resource type="Texture2D" uid="uid://b5sli1sdlkp04" path="res://assets/ui/Settings_Selected.png" id="6_2dyfr"]
+[ext_resource type="Texture2D" uid="uid://dqsfc6wfv5w1c" path="res://assets/ui/Shop_Selected.png" id="8_yuma1"]
+[ext_resource type="Texture2D" uid="uid://d0tfr7dj5koiq" path="res://assets/ui/here_notes.png" id="9_3ukq0"]
+[ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat_Selected.png" id="10_d34x5"]
+
+[node name="Notebook" type="Control" unique_id=416858532]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_gvrn8")
+
+[node name="Background" type="TextureRect" parent="." unique_id=1928754308]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+texture = ExtResource("1_dxuyj")
+
+[node name="PauseButton" type="Button" parent="." unique_id=511013626]
+layout_mode = 0
+offset_left = 33.0
+offset_top = 4.0
+offset_right = 91.0
+offset_bottom = 58.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="SettingsButton" type="Button" parent="." unique_id=1716131978]
+layout_mode = 0
+offset_left = 96.0
+offset_top = 4.0
+offset_right = 154.0
+offset_bottom = 58.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="ShopButton" type="Button" parent="." unique_id=1471353595]
+layout_mode = 0
+offset_left = 308.0
+offset_top = 3.0
+offset_right = 512.0
+offset_bottom = 57.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="HabitatButton" type="Button" parent="." unique_id=320113653]
+layout_mode = 0
+offset_left = 526.0
+offset_top = 3.0
+offset_right = 730.0
+offset_bottom = 57.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="NotesButton" type="Button" parent="." unique_id=1647745561]
+layout_mode = 0
+offset_left = 745.0
+offset_top = 3.0
+offset_right = 949.0
+offset_bottom = 57.0
+mouse_filter = 2
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="NextDayButton" type="TextureButton" parent="." unique_id=1152830549]
+visible = false
+layout_mode = 0
+offset_left = 171.0
+offset_top = -28.0
+offset_right = 291.0
+offset_bottom = 92.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("2_i8w2w")
+texture_pressed = ExtResource("4_jgqkt")
+texture_hover = ExtResource("4_jgqkt")
+
+[node name="BalanceLabel" type="Label" parent="." unique_id=1430131044]
+layout_mode = 0
+offset_left = 1096.0
+offset_top = 8.0
+offset_right = 1243.0
+offset_bottom = 52.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 30
+text = "1"
+
+[node name="BellNotification" type="TextureButton" parent="." unique_id=865321870]
+visible = false
+layout_mode = 0
+offset_left = 354.0
+offset_top = 55.0
+offset_right = 474.0
+offset_bottom = 175.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("4_n8bdy")
+texture_pressed = ExtResource("4_n8bdy")
+texture_hover = ExtResource("4_n8bdy")
+
+[node name="PauseHover" type="TextureRect" parent="." unique_id=260675849]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("4_u7nn0")
+
+[node name="SettingsHover" type="TextureRect" parent="." unique_id=1916555089]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("6_2dyfr")
+
+[node name="ShopHover" type="TextureRect" parent="." unique_id=194221676]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("8_yuma1")
+
+[node name="HabitatHover" type="TextureRect" parent="." unique_id=2076978704]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("10_d34x5")
+
+[node name="NotesHover" type="TextureRect" parent="." unique_id=1559903225]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("9_3ukq0")
+
+[connection signal="mouse_entered" from="PauseButton" to="." method="_on_pause_button_mouse_entered"]
+[connection signal="mouse_exited" from="PauseButton" to="." method="_on_pause_button_mouse_exited"]
+[connection signal="pressed" from="PauseButton" to="." method="_on_pause_button_pressed"]
+[connection signal="mouse_entered" from="SettingsButton" to="." method="_on_settings_button_mouse_entered"]
+[connection signal="mouse_exited" from="SettingsButton" to="." method="_on_settings_button_mouse_exited"]
+[connection signal="pressed" from="SettingsButton" to="." method="_on_settings_button_pressed"]
+[connection signal="mouse_entered" from="ShopButton" to="." method="_on_shop_button_mouse_entered"]
+[connection signal="mouse_exited" from="ShopButton" to="." method="_on_shop_button_mouse_exited"]
+[connection signal="pressed" from="ShopButton" to="." method="_on_shop_button_pressed"]
+[connection signal="mouse_entered" from="HabitatButton" to="." method="_on_habitat_button_mouse_entered"]
+[connection signal="mouse_exited" from="HabitatButton" to="." method="_on_habitat_button_mouse_exited"]
+[connection signal="pressed" from="HabitatButton" to="." method="_on_habitat_button_pressed"]
+[connection signal="mouse_entered" from="NotesButton" to="." method="_on_notes_button_mouse_entered"]
+[connection signal="mouse_exited" from="NotesButton" to="." method="_on_notes_button_mouse_exited"]
+[connection signal="pressed" from="NextDayButton" to="." method="_on_next_day_button_pressed"]
+[connection signal="pressed" from="BellNotification" to="." method="_on_bell_notification_pressed"]

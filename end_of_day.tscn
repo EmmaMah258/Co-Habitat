@@ -1,0 +1,163 @@
+[gd_scene format=3 uid="uid://c47yk13p5rttw"]
+
+[ext_resource type="Texture2D" uid="uid://1wxwyen1pcul" path="res://assets/backgrounds/end_of_day_background.png" id="1_744yq"]
+[ext_resource type="Script" uid="uid://7clgcryo64ds" path="res://end_of_day.gd" id="1_sqf1k"]
+[ext_resource type="FontFile" uid="uid://dx0s38h6jijqb" path="res://assets/fonts/Myfont-Regular.ttf" id="3_45e74"]
+[ext_resource type="Texture2D" uid="uid://b2wdokx1356pq" path="res://assets/ui/EoD_Resume_Selected.png" id="4_o77vo"]
+[ext_resource type="Texture2D" uid="uid://cmj4jgx576du1" path="res://assets/ui/EoD_Settings_Selected.png" id="6_eih0u"]
+[ext_resource type="Texture2D" uid="uid://um6ntgkifjy1" path="res://assets/ui/EoD_MainMenu_Selected.png" id="8_vtuk3"]
+
+[node name="EndOfDay" type="Control" unique_id=1480552215]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_sqf1k")
+
+[node name="Background" type="TextureRect" parent="." unique_id=692388908]
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+texture = ExtResource("1_744yq")
+
+[node name="ResumeButton" type="Button" parent="." unique_id=1115005620]
+layout_mode = 0
+offset_left = 461.0
+offset_top = 496.0
+offset_right = 824.0
+offset_bottom = 583.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="SettingsButton" type="Button" parent="." unique_id=763991827]
+layout_mode = 0
+offset_left = 406.0
+offset_top = 611.0
+offset_right = 624.0
+offset_bottom = 672.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="MainMenuButton" type="Button" parent="." unique_id=1446328948]
+layout_mode = 0
+offset_left = 656.0
+offset_top = 611.0
+offset_right = 874.0
+offset_bottom = 672.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="DayLabel" type="Label" parent="." unique_id=1362703536]
+modulate = Color(0, 0, 0, 1)
+layout_mode = 0
+offset_left = 277.0
+offset_top = 136.0
+offset_right = 585.0
+offset_bottom = 183.0
+theme_override_fonts/font = ExtResource("3_45e74")
+theme_override_font_sizes/font_size = 60
+text = "1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ShoppingSalesLabel" type="Label" parent="." unique_id=1526413504]
+modulate = Color(0, 0, 0, 1)
+layout_mode = 0
+offset_left = 395.0
+offset_top = 225.0
+offset_right = 563.0
+offset_bottom = 272.0
+theme_override_fonts/font = ExtResource("3_45e74")
+theme_override_font_sizes/font_size = 45
+text = "$0.00"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HabitatEarningsLabel" type="Label" parent="." unique_id=1591303586]
+modulate = Color(0, 0, 0, 1)
+layout_mode = 0
+offset_left = 121.0
+offset_top = 320.0
+offset_right = 598.0
+offset_bottom = 364.0
+theme_override_fonts/font = ExtResource("3_45e74")
+theme_override_font_sizes/font_size = 45
+text = "$0.00"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="MoneySpentLabel" type="Label" parent="." unique_id=441044203]
+modulate = Color(0, 0, 0, 1)
+layout_mode = 0
+offset_left = 363.0
+offset_top = 361.0
+offset_right = 567.0
+offset_bottom = 408.0
+theme_override_fonts/font = ExtResource("3_45e74")
+theme_override_font_sizes/font_size = 45
+text = "$0.00"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_trim_flags = 128
+
+[node name="NetEarningsLabel" type="Label" parent="." unique_id=1349709909]
+modulate = Color(0, 0, 0, 1)
+layout_mode = 0
+offset_left = 702.0
+offset_top = 186.0
+offset_right = 1184.0
+offset_bottom = 230.0
+theme_override_fonts/font = ExtResource("3_45e74")
+theme_override_font_sizes/font_size = 45
+text = "$0.00"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="StoreBalanceLabel" type="Label" parent="." unique_id=1398899004]
+modulate = Color(0, 0, 0, 1)
+layout_mode = 0
+offset_left = 702.0
+offset_top = 321.0
+offset_right = 1186.0
+offset_bottom = 365.0
+theme_override_fonts/font = ExtResource("3_45e74")
+theme_override_font_sizes/font_size = 45
+text = "$0.00"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ResumeHover" type="TextureRect" parent="." unique_id=2048980691]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("4_o77vo")
+
+[node name="SettingsHover" type="TextureRect" parent="." unique_id=2123513364]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("6_eih0u")
+
+[node name="MainMenuHover" type="TextureRect" parent="." unique_id=1355546154]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("8_vtuk3")
+
+[connection signal="mouse_entered" from="ResumeButton" to="." method="_on_resume_button_mouse_entered"]
+[connection signal="mouse_exited" from="ResumeButton" to="." method="_on_resume_button_mouse_exited"]
+[connection signal="pressed" from="ResumeButton" to="." method="_on_resume_button_pressed"]
+[connection signal="mouse_entered" from="SettingsButton" to="." method="_on_settings_button_mouse_entered"]
+[connection signal="mouse_exited" from="SettingsButton" to="." method="_on_settings_button_mouse_exited"]
+[connection signal="pressed" from="SettingsButton" to="." method="_on_settings_button_pressed"]
+[connection signal="mouse_entered" from="MainMenuButton" to="." method="_on_main_menu_button_mouse_entered"]
+[connection signal="mouse_exited" from="MainMenuButton" to="." method="_on_main_menu_button_mouse_exited"]
+[connection signal="pressed" from="MainMenuButton" to="." method="_on_main_menu_button_pressed"]

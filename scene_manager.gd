@@ -1,0 +1,35 @@
+
+extends Node
+
+# Keeps track of previously visited screens.
+var history: Array[String] = []
+
+
+# Opens a new screen and remembers the current one.
+func go_to(scene_path: String) -> void:
+	var current = get_tree().current_scene
+
+	if current != null:
+		history.append(current.scene_file_path)
+
+	var error = get_tree().change_scene_to_file(scene_path)
+
+	if error != OK:
+		if not history.is_empty():
+			history.pop_back()
+		push_error("Could not open scene: " + scene_path)
+
+
+# Returns to the previously visited screen.
+func go_back() -> void:
+	if history.is_empty():
+		get_tree().change_scene_to_file("res://main_menu.tscn")
+		return
+
+	var previous_scene = history.pop_back()
+	get_tree().change_scene_to_file(previous_scene)
+
+
+# Clears navigation history when starting a new game.
+func clear_history() -> void:
+	history.clear()

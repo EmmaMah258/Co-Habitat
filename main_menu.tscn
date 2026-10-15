@@ -1,0 +1,85 @@
+[gd_scene format=3 uid="uid://bwkottu7lbfbd"]
+
+[ext_resource type="Texture2D" uid="uid://03j6uwu45321" path="res://assets/backgrounds/intro_background.png" id="1_06t4h"]
+[ext_resource type="Script" uid="uid://b4owk8cx6lomm" path="res://main_menu.gd" id="1_7vrkn"]
+[ext_resource type="Texture2D" uid="uid://4thvgl4axxni" path="res://assets/ui/Play_Selected.png" id="4_dy7ct"]
+[ext_resource type="Texture2D" uid="uid://ceqad2jhtti8r" path="res://assets/ui/Main_Settings_Selected.png" id="6_0k4wn"]
+[ext_resource type="Texture2D" uid="uid://cktdlfhmg7h0c" path="res://assets/ui/Credits_Selected.png" id="8_iotk1"]
+
+[node name="MainMenu" type="Control" unique_id=613011703]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_7vrkn")
+
+[node name="Background" type="TextureRect" parent="." unique_id=142353884]
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = ExtResource("1_06t4h")
+expand_mode = 1
+
+[node name="PlayButton" type="Button" parent="." unique_id=1973294270]
+layout_mode = 0
+offset_left = 459.0
+offset_top = 495.0
+offset_right = 821.0
+offset_bottom = 584.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="SettingsButton" type="Button" parent="." unique_id=624995525]
+layout_mode = 0
+offset_left = 433.0
+offset_top = 612.0
+offset_right = 623.0
+offset_bottom = 672.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="CreditsButton" type="Button" parent="." unique_id=313540070]
+layout_mode = 0
+offset_left = 657.0
+offset_top = 612.0
+offset_right = 846.0
+offset_bottom = 673.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="PlayHover" type="TextureRect" parent="." unique_id=1049851144]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("4_dy7ct")
+
+[node name="SettingsHover" type="TextureRect" parent="." unique_id=1863231158]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("6_0k4wn")
+
+[node name="CreditsHover" type="TextureRect" parent="." unique_id=1973055758]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("8_iotk1")
+
+[connection signal="mouse_entered" from="PlayButton" to="." method="_on_play_button_mouse_entered"]
+[connection signal="mouse_exited" from="PlayButton" to="." method="_on_play_button_mouse_exited"]
+[connection signal="pressed" from="PlayButton" to="." method="_on_play_button_pressed"]
+[connection signal="mouse_entered" from="SettingsButton" to="." method="_on_settings_button_mouse_entered"]
+[connection signal="mouse_exited" from="SettingsButton" to="." method="_on_settings_button_mouse_exited"]
+[connection signal="pressed" from="SettingsButton" to="." method="_on_settings_button_pressed"]
+[connection signal="mouse_entered" from="CreditsButton" to="." method="_on_credits_button_mouse_entered"]
+[connection signal="mouse_exited" from="CreditsButton" to="." method="_on_credits_button_mouse_exited"]
+[connection signal="pressed" from="CreditsButton" to="." method="_on_credits_button_pressed"]

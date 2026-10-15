@@ -1,0 +1,330 @@
+[gd_scene format=3 uid="uid://cdos5v3i4x4ww"]
+
+[ext_resource type="Script" uid="uid://fa3tu7165pej" path="res://store.gd" id="1_3hi0p"]
+[ext_resource type="Texture2D" uid="uid://b06irr3yea3pd" path="res://assets/backgrounds/store_background.png" id="2_3hi0p"]
+[ext_resource type="Texture2D" uid="uid://cqolww24at0xf" path="res://assets/store/shelf_1.png" id="3_a4gqu"]
+[ext_resource type="Texture2D" uid="uid://cvkddm4bb4h61" path="res://assets/store/shelf_2.png" id="4_mxlhg"]
+[ext_resource type="Texture2D" uid="uid://dgi7b5ewp6ib1" path="res://assets/store/shelf_3.png" id="5_fsgxa"]
+[ext_resource type="Texture2D" uid="uid://dfby0quiglawm" path="res://assets/store/shelf_4.png" id="6_ecxbg"]
+[ext_resource type="Texture2D" uid="uid://dd2kxn8sw0kg5" path="res://assets/store/night_overlay.png" id="7_ecxbg"]
+[ext_resource type="Texture2D" uid="uid://bllqxigdxym7v" path="res://assets/store/counter.png" id="7_hayl1"]
+[ext_resource type="Texture2D" uid="uid://dxyhuddhd262u" path="res://assets/ui/restock.png" id="7_nvomd"]
+[ext_resource type="Texture2D" uid="uid://c4csyscmehdod" path="res://assets/store/open_sign.png" id="8_mxlhg"]
+[ext_resource type="Texture2D" uid="uid://t4ihxkam0nne" path="res://assets/store/night_windows.png" id="8_q7j3g"]
+[ext_resource type="Texture2D" uid="uid://cgvwxmtjqn3r2" path="res://assets/store/closed_sign.png" id="9_fsgxa"]
+[ext_resource type="Texture2D" uid="uid://b8sba5iqvf5vj" path="res://assets/store/closed_sign_selected.png" id="10_hi8wy"]
+[ext_resource type="Texture2D" uid="uid://br3xr5v6xdwd0" path="res://assets/store/lights_overlay.png" id="11_nvomd"]
+[ext_resource type="Texture2D" uid="uid://srjyyfdpf2wr" path="res://assets/ui/next_day.png" id="12_0sk1s"]
+[ext_resource type="Texture2D" uid="uid://c7p238r4a22ga" path="res://assets/ui/bell.png" id="16_afjsh"]
+[ext_resource type="Texture2D" uid="uid://l7y775vmr8mt" path="res://assets/ui/buy.png" id="16_hi8wy"]
+[ext_resource type="Texture2D" uid="uid://b22shvefh76vn" path="res://assets/ui/Pause_Selected.png" id="16_jq5oj"]
+[ext_resource type="Texture2D" uid="uid://coq4jclcsjsgs" path="res://assets/ui/next_day_selected.png" id="16_w4qhq"]
+[ext_resource type="Texture2D" uid="uid://b5sli1sdlkp04" path="res://assets/ui/Settings_Selected.png" id="18_acacy"]
+[ext_resource type="Texture2D" uid="uid://bqrpcuh26u6o6" path="res://assets/ui/here_shop.png" id="20_qdyly"]
+[ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat_Selected.png" id="22_pqk1f"]
+[ext_resource type="Texture2D" uid="uid://glinvi35gi86" path="res://assets/ui/Notes_Selected.png" id="24_dwow2"]
+
+[node name="Store" type="Control" unique_id=2061438730]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_3hi0p")
+
+[node name="Background" type="TextureRect" parent="." unique_id=2127248606]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+texture = ExtResource("2_3hi0p")
+
+[node name="Shelf1" type="TextureRect" parent="." unique_id=1928164791]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("3_a4gqu")
+
+[node name="Shelf2" type="TextureRect" parent="." unique_id=1675974315]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("4_mxlhg")
+
+[node name="Shelf3" type="TextureRect" parent="." unique_id=52521686]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("5_fsgxa")
+
+[node name="Shelf4" type="TextureRect" parent="." unique_id=986526476]
+visible = false
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = ExtResource("6_ecxbg")
+
+[node name="NightWindows" type="TextureRect" parent="." unique_id=782854940]
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = ExtResource("8_q7j3g")
+
+[node name="OpenToggle" type="TextureButton" parent="." unique_id=551265722]
+layout_mode = 0
+offset_left = 634.0
+offset_top = 185.0
+offset_right = 754.0
+offset_bottom = 305.0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = true
+texture_normal = ExtResource("9_fsgxa")
+texture_pressed = ExtResource("8_mxlhg")
+texture_hover = ExtResource("10_hi8wy")
+
+[node name="LightsOverlay" type="TextureRect" parent="." unique_id=1635812335]
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = ExtResource("11_nvomd")
+
+[node name="CustomerImage" type="TextureRect" parent="." unique_id=479567377]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 72.0
+offset_right = 1216.0
+offset_bottom = 720.0
+mouse_filter = 0
+expand_mode = 1
+
+[node name="FrontCounter" type="TextureRect" parent="." unique_id=1361359526]
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = ExtResource("7_hayl1")
+
+[node name="NightOverlay" type="TextureRect" parent="." unique_id=1452367303]
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = ExtResource("7_ecxbg")
+
+[node name="Shelf1RestockButton" type="TextureButton" parent="." unique_id=1195880706]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 154.0
+offset_right = 140.0
+offset_bottom = 274.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("7_nvomd")
+texture_pressed = ExtResource("7_nvomd")
+texture_hover = ExtResource("7_nvomd")
+ignore_texture_size = true
+
+[node name="Shelf2RestockButton" type="TextureButton" parent="." unique_id=135474993]
+layout_mode = 0
+offset_left = 339.0
+offset_top = 174.0
+offset_right = 459.0
+offset_bottom = 294.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("7_nvomd")
+
+[node name="Shelf3RestockButton" type="TextureButton" parent="." unique_id=1888151314]
+layout_mode = 0
+offset_left = 827.0
+offset_top = 178.0
+offset_right = 947.0
+offset_bottom = 298.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("7_nvomd")
+
+[node name="Shelf4RestockButton" type="TextureButton" parent="." unique_id=367996120]
+layout_mode = 0
+offset_left = 1138.0
+offset_top = 153.0
+offset_right = 1258.0
+offset_bottom = 273.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("7_nvomd")
+
+[node name="PauseButton" type="Button" parent="." unique_id=1229486791]
+layout_mode = 0
+offset_left = 33.0
+offset_top = 4.0
+offset_right = 91.0
+offset_bottom = 58.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="SettingsButton" type="Button" parent="." unique_id=1635859225]
+layout_mode = 0
+offset_left = 96.0
+offset_top = 4.0
+offset_right = 154.0
+offset_bottom = 58.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="ShopButton" type="Button" parent="." unique_id=296512696]
+layout_mode = 0
+offset_left = 308.0
+offset_top = 3.0
+offset_right = 512.0
+offset_bottom = 57.0
+mouse_filter = 2
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="HabitatButton" type="Button" parent="." unique_id=412025946]
+layout_mode = 0
+offset_left = 526.0
+offset_top = 3.0
+offset_right = 730.0
+offset_bottom = 57.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="NotesButton" type="Button" parent="." unique_id=1490566509]
+layout_mode = 0
+offset_left = 745.0
+offset_top = 3.0
+offset_right = 949.0
+offset_bottom = 57.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="NextDayButton" type="TextureButton" parent="." unique_id=828084130]
+visible = false
+layout_mode = 0
+offset_left = 171.0
+offset_top = -28.0
+offset_right = 291.0
+offset_bottom = 92.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("12_0sk1s")
+texture_pressed = ExtResource("16_w4qhq")
+texture_hover = ExtResource("16_w4qhq")
+
+[node name="TutorialLabel" type="Label" parent="." unique_id=725705868]
+layout_mode = 0
+offset_left = 165.0
+offset_top = 535.0
+offset_right = 780.0
+offset_bottom = 627.0
+theme_override_colors/font_color = Color(0.99215686, 0.9254902, 0.60784316, 1)
+theme_override_colors/font_shadow_color = Color(0.625, 0.51658165, 0, 1)
+theme_override_font_sizes/font_size = 30
+text = "Welcome to Co-Habitat!"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="BalanceLabel" type="Label" parent="." unique_id=2057421376]
+layout_mode = 0
+offset_left = 1096.0
+offset_top = 8.0
+offset_right = 1243.0
+offset_bottom = 52.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 30
+text = "1"
+
+[node name="CustomerInteractButton" type="TextureButton" parent="." unique_id=546081074]
+layout_mode = 0
+offset_left = 581.0
+offset_top = 65.0
+offset_right = 701.0
+offset_bottom = 185.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("16_hi8wy")
+texture_pressed = ExtResource("16_hi8wy")
+texture_hover = ExtResource("16_hi8wy")
+
+[node name="BellNotification" type="TextureButton" parent="." unique_id=1487185421]
+visible = false
+layout_mode = 0
+offset_left = 354.0
+offset_top = 55.0
+offset_right = 474.0
+offset_bottom = 175.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("16_afjsh")
+texture_pressed = ExtResource("16_afjsh")
+texture_hover = ExtResource("16_afjsh")
+
+[node name="PauseHover" type="TextureRect" parent="." unique_id=224084932]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("16_jq5oj")
+
+[node name="SettingsHover" type="TextureRect" parent="." unique_id=1426275088]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("18_acacy")
+
+[node name="ShopHover" type="TextureRect" parent="." unique_id=1634341986]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("20_qdyly")
+
+[node name="HabitatHover" type="TextureRect" parent="." unique_id=901739549]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("22_pqk1f")
+
+[node name="NotesHover" type="TextureRect" parent="." unique_id=1311782843]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("24_dwow2")
+
+[connection signal="mouse_entered" from="OpenToggle" to="." method="_on_open_toggle_mouse_entered"]
+[connection signal="mouse_exited" from="OpenToggle" to="." method="_on_open_toggle_mouse_exited"]
+[connection signal="toggled" from="OpenToggle" to="." method="_on_open_toggle_toggled"]
+[connection signal="pressed" from="Shelf1RestockButton" to="." method="_on_shelf_1_restock_button_pressed"]
+[connection signal="pressed" from="Shelf2RestockButton" to="." method="_on_shelf_2_restock_button_pressed"]
+[connection signal="pressed" from="Shelf3RestockButton" to="." method="_on_shelf_3_restock_button_pressed"]
+[connection signal="pressed" from="Shelf4RestockButton" to="." method="_on_shelf_4_restock_button_pressed"]
+[connection signal="mouse_entered" from="PauseButton" to="." method="_on_pause_button_mouse_entered"]
+[connection signal="mouse_exited" from="PauseButton" to="." method="_on_pause_button_mouse_exited"]
+[connection signal="pressed" from="PauseButton" to="." method="_on_pause_button_pressed"]
+[connection signal="mouse_entered" from="SettingsButton" to="." method="_on_settings_button_mouse_entered"]
+[connection signal="mouse_exited" from="SettingsButton" to="." method="_on_settings_button_mouse_exited"]
+[connection signal="pressed" from="SettingsButton" to="." method="_on_settings_button_pressed"]
+[connection signal="mouse_entered" from="ShopButton" to="." method="_on_shop_button_mouse_entered"]
+[connection signal="mouse_exited" from="ShopButton" to="." method="_on_shop_button_mouse_exited"]
+[connection signal="mouse_entered" from="HabitatButton" to="." method="_on_habitat_button_mouse_entered"]
+[connection signal="mouse_exited" from="HabitatButton" to="." method="_on_habitat_button_mouse_exited"]
+[connection signal="pressed" from="HabitatButton" to="." method="_on_habitat_button_pressed"]
+[connection signal="mouse_entered" from="NotesButton" to="." method="_on_notes_button_mouse_entered"]
+[connection signal="mouse_exited" from="NotesButton" to="." method="_on_notes_button_mouse_exited"]
+[connection signal="pressed" from="NotesButton" to="." method="_on_notes_button_pressed"]
+[connection signal="pressed" from="NextDayButton" to="." method="_on_next_day_button_pressed"]
+[connection signal="pressed" from="CustomerInteractButton" to="." method="_on_customer_interact_button_pressed"]
+[connection signal="pressed" from="BellNotification" to="." method="_on_bell_notification_pressed"]

@@ -1,0 +1,83 @@
+[gd_scene format=3 uid="uid://c3hrs51ec46im"]
+
+[ext_resource type="Script" uid="uid://dmhpec6a5mnmf" path="res://pause.gd" id="1_aq7p1"]
+[ext_resource type="Texture2D" uid="uid://de2lk220buf36" path="res://assets/backgrounds/paused_background.png" id="2_6eyaj"]
+[ext_resource type="Texture2D" uid="uid://ddmn8bpimdysk" path="res://assets/ui/Pause_Resume_Selected.png" id="4_56vcw"]
+[ext_resource type="Texture2D" uid="uid://4543pl1crx7q" path="res://assets/ui/Pause_Settings_Selected.png" id="6_w2ufp"]
+[ext_resource type="Texture2D" uid="uid://7r8tmwvp74mk" path="res://assets/ui/Pause_MainMenu_Selected.png" id="8_a1xvq"]
+
+[node name="Pause" type="Control" unique_id=1650943690]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_aq7p1")
+
+[node name="Background" type="TextureRect" parent="." unique_id=53209954]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+texture = ExtResource("2_6eyaj")
+
+[node name="ResumeButton" type="Button" parent="." unique_id=858376776]
+layout_mode = 0
+offset_left = 458.0
+offset_top = 352.0
+offset_right = 821.0
+offset_bottom = 439.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="SettingsButton" type="Button" parent="." unique_id=858107857]
+layout_mode = 0
+offset_left = 531.0
+offset_top = 490.0
+offset_right = 749.0
+offset_bottom = 551.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="MainMenuButton" type="Button" parent="." unique_id=1294985645]
+layout_mode = 0
+offset_left = 531.0
+offset_top = 567.0
+offset_right = 749.0
+offset_bottom = 628.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="ResumeHover" type="TextureRect" parent="." unique_id=1716618313]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("4_56vcw")
+
+[node name="SettingsHover" type="TextureRect" parent="." unique_id=1171152374]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("6_w2ufp")
+
+[node name="MainMenuHover" type="TextureRect" parent="." unique_id=653804751]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("8_a1xvq")
+
+[connection signal="mouse_entered" from="ResumeButton" to="." method="_on_resume_button_mouse_entered"]
+[connection signal="mouse_exited" from="ResumeButton" to="." method="_on_resume_button_mouse_exited"]
+[connection signal="pressed" from="ResumeButton" to="." method="_on_resume_button_pressed"]
+[connection signal="mouse_entered" from="SettingsButton" to="." method="_on_settings_button_mouse_entered"]
+[connection signal="mouse_exited" from="SettingsButton" to="." method="_on_settings_button_mouse_exited"]
+[connection signal="pressed" from="SettingsButton" to="." method="_on_settings_button_pressed"]
+[connection signal="mouse_entered" from="MainMenuButton" to="." method="_on_main_menu_button_mouse_entered"]
+[connection signal="mouse_exited" from="MainMenuButton" to="." method="_on_main_menu_button_mouse_exited"]
+[connection signal="pressed" from="MainMenuButton" to="." method="_on_main_menu_button_pressed"]

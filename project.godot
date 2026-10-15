@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Co-Habitat"
+config/name="Co-Habitat (GitHub)"
 run/main_scene="uid://bwkottu7lbfbd"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"

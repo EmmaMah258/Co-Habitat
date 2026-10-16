@@ -53,6 +53,9 @@ func update_balance_label() -> void:
 	).replace("$", "")
 	
 
+func _on_open_notebook_button_pressed() -> void:
+	SceneManager.go_to("res://open_notes.tscn")
+
 
 func _on_pause_button_mouse_entered() -> void:
 	$PauseHover.show()

@@ -145,6 +145,16 @@ offset_bottom = 40.0
 mouse_filter = 2
 texture = ExtResource("9_3ukq0")
 
+[node name="OpenNotebookButton" type="Button" parent="." unique_id=681257857]
+layout_mode = 0
+offset_left = 214.0
+offset_top = 131.0
+offset_right = 1073.0
+offset_bottom = 630.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+flat = true
+
 [connection signal="mouse_entered" from="PauseButton" to="." method="_on_pause_button_mouse_entered"]
 [connection signal="mouse_exited" from="PauseButton" to="." method="_on_pause_button_mouse_exited"]
 [connection signal="pressed" from="PauseButton" to="." method="_on_pause_button_pressed"]
@@ -161,3 +171,4 @@ texture = ExtResource("9_3ukq0")
 [connection signal="mouse_exited" from="NotesButton" to="." method="_on_notes_button_mouse_exited"]
 [connection signal="pressed" from="NextDayButton" to="." method="_on_next_day_button_pressed"]
 [connection signal="pressed" from="BellNotification" to="." method="_on_bell_notification_pressed"]
+[connection signal="pressed" from="OpenNotebookButton" to="." method="_on_open_notebook_button_pressed"]

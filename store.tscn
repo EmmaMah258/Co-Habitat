@@ -23,7 +23,7 @@
 [ext_resource type="Texture2D" uid="uid://bqrpcuh26u6o6" path="res://assets/ui/Shop/here_shop.png" id="20_qdyly"]
 [ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat/Habitat_Selected.png" id="22_pqk1f"]
 [ext_resource type="Texture2D" uid="uid://glinvi35gi86" path="res://assets/ui/Notes/Notes_Selected.png" id="24_dwow2"]
-[ext_resource type="Script" uid="uid://cpespjlxkir3l" path="res://notes_discovery_bell.gd" id="24_pejdj"]
+[ext_resource type="Script" uid="uid://bn0vy1mbjfypf" path="res://notes_discovery_bell.gd" id="24_pejdj"]
 
 [node name="Store" type="Control" unique_id=2061438730]
 layout_mode = 3
@@ -254,18 +254,6 @@ texture_normal = ExtResource("16_hi8wy")
 texture_pressed = ExtResource("16_hi8wy")
 texture_hover = ExtResource("16_hi8wy")
 
-[node name="BellNotification" type="TextureButton" parent="." unique_id=1487185421]
-visible = false
-layout_mode = 0
-offset_left = 354.0
-offset_top = 55.0
-offset_right = 474.0
-offset_bottom = 175.0
-mouse_default_cursor_shape = 2
-texture_normal = ExtResource("16_afjsh")
-texture_pressed = ExtResource("16_afjsh")
-texture_hover = ExtResource("16_afjsh")
-
 [node name="PauseHover" type="TextureRect" parent="." unique_id=224084932]
 visible = false
 layout_mode = 0
@@ -304,6 +292,18 @@ offset_right = 40.0
 offset_bottom = 40.0
 mouse_filter = 2
 texture = ExtResource("24_dwow2")
+
+[node name="BellNotification" type="TextureButton" parent="." unique_id=1487185421]
+visible = false
+layout_mode = 0
+offset_left = 354.0
+offset_top = 55.0
+offset_right = 474.0
+offset_bottom = 175.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("16_afjsh")
+texture_pressed = ExtResource("16_afjsh")
+texture_hover = ExtResource("16_afjsh")
 
 [node name="NotesDiscoveryBell" type="TextureButton" parent="." unique_id=1822208855]
 visible = false

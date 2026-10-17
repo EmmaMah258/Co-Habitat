@@ -1,4 +1,3 @@
-
 extends Control
 
 
@@ -543,8 +542,7 @@ func update_tutorial_customer() -> void:
 
 func cancel_tutorial_customer() -> void:
 	customer_motion_state = CustomerMotion.NONE
-	CustomerAlerts.set_customer_at_counter(false)
-	
+
 	# Closing the shop/day ends the current arrival. A new arrival should
 	# be allowed to walk in and announce itself next time.
 	var needs_save: bool = (
@@ -567,6 +565,7 @@ func cancel_tutorial_customer() -> void:
 	customer_interact_button.hide()
 	bell_notification.hide()
 	CustomerAlerts.cancel_customer()
+
 
 func show_waiting_customer() -> void:
 	if customer_motion_state != CustomerMotion.NONE:
@@ -592,8 +591,6 @@ func restore_customer_at_counter() -> void:
 	var customer_name: String = TUTORIAL_CUSTOMER_NAMES[tutorial_customer_index]
 
 	customer_motion_state = CustomerMotion.WAITING
-	CustomerAlerts.set_customer_at_counter(true)
-
 	customer_image.position = CUSTOMER_COUNTER_POSITION
 	customer_image.size = CUSTOMER_COUNTER_SIZE
 	customer_image.texture = get_customer_texture(customer_name, "Front")
@@ -633,8 +630,7 @@ func start_customer_walk_in() -> void:
 	var customer_name: String = TUTORIAL_CUSTOMER_NAMES[tutorial_customer_index]
 
 	customer_motion_state = CustomerMotion.ENTERING
-	CustomerAlerts.set_customer_at_counter(false)
-	
+
 	# Continue from the saved walking progress.
 	var progress: float = clampf(
 		tutorial_customer_walk_progress, 0.0, 0.999
@@ -768,7 +764,6 @@ func on_customer_walk_finished() -> void:
 
 	if customer_motion_state == CustomerMotion.ENTERING:
 		customer_motion_state = CustomerMotion.WAITING
-		CustomerAlerts.set_customer_at_counter(true)
 		tutorial_customer_walk_progress = 1.0
 		customer_image.position = CUSTOMER_COUNTER_POSITION
 		customer_image.size = CUSTOMER_COUNTER_SIZE
@@ -846,7 +841,6 @@ func _on_customer_interact_button_pressed() -> void:
 	# FINISH CUSTOMER INTERACTION
 	# ==========================================
 
-	CustomerAlerts.set_customer_at_counter(false)
 	CustomerAlerts.cancel_customer()
 	update_tutorial_hint()
 
@@ -1104,10 +1098,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func update_bell_visibility() -> void:
 	bell_notification.visible = (
 		CustomerAlerts.customer_waiting
-		and CustomerAlerts.customer_at_counter
 		and customer_motion_state == CustomerMotion.WAITING
 		and CustomerAlerts.notifications_enabled()
 	)
+
 
 func _on_bell_notification_pressed() -> void:
 	if customer_image.visible:

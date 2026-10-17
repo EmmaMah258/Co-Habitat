@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bblvnm61l0kfi" path="res://credits.gd" id="1_c1t8d"]
 [ext_resource type="Texture2D" uid="uid://dpdgnucdn6g6q" path="res://assets/backgrounds/credits_background.png" id="1_nm7lk"]
-[ext_resource type="Texture2D" uid="uid://dkn1ktmt4s4c5" path="res://assets/ui/Page_Back_Selected.png" id="3_g4wvt"]
+[ext_resource type="Texture2D" uid="uid://dkn1ktmt4s4c5" path="res://assets/ui/Other/Page_Back_Selected.png" id="3_g4wvt"]
 
 [node name="Credits" type="Control" unique_id=1621991347]
 layout_mode = 3

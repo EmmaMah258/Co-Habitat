@@ -5,11 +5,41 @@
 [ext_resource type="Texture2D" uid="uid://srjyyfdpf2wr" path="res://assets/ui/next_day.png" id="3_6p21x"]
 [ext_resource type="Texture2D" uid="uid://coq4jclcsjsgs" path="res://assets/ui/next_day_selected.png" id="4_6dmom"]
 [ext_resource type="Texture2D" uid="uid://c7p238r4a22ga" path="res://assets/ui/bell.png" id="5_brb6v"]
-[ext_resource type="Texture2D" uid="uid://b22shvefh76vn" path="res://assets/ui/Pause_Selected.png" id="6_iseu1"]
-[ext_resource type="Texture2D" uid="uid://b5sli1sdlkp04" path="res://assets/ui/Settings_Selected.png" id="7_55hp0"]
-[ext_resource type="Texture2D" uid="uid://dqsfc6wfv5w1c" path="res://assets/ui/Shop_Selected.png" id="8_djd5b"]
-[ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat_Selected.png" id="9_5b0vw"]
-[ext_resource type="Texture2D" uid="uid://d0tfr7dj5koiq" path="res://assets/ui/here_notes.png" id="10_wbr80"]
+[ext_resource type="Texture2D" uid="uid://b22shvefh76vn" path="res://assets/ui/Other/Pause_Selected.png" id="6_iseu1"]
+[ext_resource type="Texture2D" uid="uid://b5sli1sdlkp04" path="res://assets/ui/Other/Settings_Selected.png" id="7_55hp0"]
+[ext_resource type="Texture2D" uid="uid://dqsfc6wfv5w1c" path="res://assets/ui/Shop/Shop_Selected.png" id="8_djd5b"]
+[ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat/Habitat_Selected.png" id="9_5b0vw"]
+[ext_resource type="Texture2D" uid="uid://d0tfr7dj5koiq" path="res://assets/ui/Notes/here_notes.png" id="10_wbr80"]
+[ext_resource type="Texture2D" uid="uid://bqpuktf42p4jf" path="res://assets/ui/Notes/clueButtons/hide_clue.png" id="11_djd5b"]
+[ext_resource type="Texture2D" uid="uid://cimaco1uv6yt1" path="res://assets/ui/Notes/clueButtons/hide_clue_selected.png" id="12_5b0vw"]
+[ext_resource type="Texture2D" uid="uid://dor7rswpt0ddr" path="res://assets/ui/Notes/clueButtons/bowl_clue.png" id="13_wbr80"]
+[ext_resource type="Texture2D" uid="uid://ctop4lyddow2c" path="res://assets/ui/Notes/clueButtons/bowl_clue_selected.png" id="14_2aoeb"]
+[ext_resource type="Texture2D" uid="uid://dn0jrapcsk4ts" path="res://assets/ui/Notes/clueButtons/heat_clue.png" id="15_4uued"]
+[ext_resource type="Texture2D" uid="uid://bbvhomxvagkrm" path="res://assets/ui/Notes/clueButtons/heat_clue_selected.png" id="16_7ef5b"]
+[ext_resource type="Texture2D" uid="uid://0nte1klfv71f" path="res://assets/notes/writtenNotes/python_clue_set1.png" id="17_wbr80"]
+[ext_resource type="Texture2D" uid="uid://chykxfq7e4273" path="res://assets/notes/writtenNotes/python_clue_set2.png" id="18_2aoeb"]
+[ext_resource type="Texture2D" uid="uid://dd6kqg4cfwen0" path="res://assets/notes/writtenNotes/python_clue_set3.png" id="19_4uued"]
+[ext_resource type="Texture2D" uid="uid://2lo8ncp5yq4w" path="res://assets/ui/Notes/clueButtons/stick_clue.png" id="20_i5v1g"]
+[ext_resource type="Texture2D" uid="uid://d08frhmliksl" path="res://assets/ui/Notes/clueButtons/stick_clue_selected.png" id="21_4fqf0"]
+[ext_resource type="Texture2D" uid="uid://fhtcpjfyy5wk" path="res://assets/notes/writtenNotes/corn_clue_set1.png" id="22_74ybe"]
+[ext_resource type="Texture2D" uid="uid://cr5qwy1xxorvm" path="res://assets/notes/writtenNotes/corn_clue_set2.png" id="23_l15wg"]
+[ext_resource type="Texture2D" uid="uid://ghinj1ae2j0r" path="res://assets/notes/writtenNotes/corn_clue_set3.png" id="24_ycs2f"]
+[ext_resource type="Texture2D" uid="uid://cwjpqnibd3u7f" path="res://assets/ui/Notes/clueButtons/decor_clue.png" id="25_kxqc1"]
+[ext_resource type="Texture2D" uid="uid://d232fqu1oxn8x" path="res://assets/ui/Notes/clueButtons/decor_clue_selected.png" id="26_l6v6u"]
+[ext_resource type="Texture2D" uid="uid://cp8tkgntklaoq" path="res://assets/notes/writtenNotes/gecko_clue_set1.png" id="27_f148l"]
+[ext_resource type="Texture2D" uid="uid://lrw8crcpb481" path="res://assets/notes/writtenNotes/gecko_clue_set2.png" id="28_avd0j"]
+[ext_resource type="Texture2D" uid="uid://bojb605e5notg" path="res://assets/notes/writtenNotes/gecko_clue_set3.png" id="29_ssu6u"]
+[ext_resource type="Texture2D" uid="uid://b66267uyekhc5" path="res://assets/ui/Notes/clueButtons/plant_clue.png" id="30_1jl4i"]
+[ext_resource type="Texture2D" uid="uid://dbs6j747ows62" path="res://assets/ui/Notes/clueButtons/plant_clue_selected.png" id="31_vpjwy"]
+[ext_resource type="Texture2D" uid="uid://8b5eln1cmvg2" path="res://assets/notes/writtenNotes/chameleon_clue_set1.png" id="32_6jgfr"]
+[ext_resource type="Texture2D" uid="uid://0h1wg40fdjsl" path="res://assets/notes/writtenNotes/chameleon_clue_set2.png" id="33_6gvy3"]
+[ext_resource type="Texture2D" uid="uid://c1h1vke1pctdf" path="res://assets/notes/writtenNotes/chameleon_clue_set3.png" id="34_mk1xv"]
+[ext_resource type="Texture2D" uid="uid://bc2tts5ic71lm" path="res://assets/notes/writtenNotes/pacman_clue_set1.png" id="35_5kfvu"]
+[ext_resource type="Texture2D" uid="uid://ca1qhga1jkb1m" path="res://assets/notes/writtenNotes/pacman_clue_set2.png" id="36_b1j7q"]
+[ext_resource type="Texture2D" uid="uid://csc76ajj5fbhp" path="res://assets/notes/writtenNotes/pacman_clue_set3.png" id="37_ttf72"]
+[ext_resource type="Texture2D" uid="uid://c8lguu76oqe4l" path="res://assets/notes/writtenNotes/treefrog_clue_set1.png" id="38_5tiyi"]
+[ext_resource type="Texture2D" uid="uid://ds8ty1ppfymvg" path="res://assets/notes/writtenNotes/treefrog_clue_set2.png" id="39_yuimu"]
+[ext_resource type="Texture2D" uid="uid://dfpp8xpf62mmk" path="res://assets/notes/writtenNotes/treefrog_clue_set3.png" id="40_1nnk3"]
 
 [node name="OpenNotes" type="Control" unique_id=416858532]
 layout_mode = 3
@@ -164,6 +194,390 @@ offset_bottom = 562.0
 focus_mode = 0
 mouse_default_cursor_shape = 2
 flat = true
+
+[node name="BallPython" type="Control" parent="." unique_id=387557623]
+visible = false
+anchors_preset = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+
+[node name="HideButton" type="TextureButton" parent="BallPython" unique_id=682700879]
+layout_mode = 0
+offset_left = 764.0
+offset_top = 253.0
+offset_right = 942.0
+offset_bottom = 353.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("11_djd5b")
+texture_pressed = ExtResource("12_5b0vw")
+texture_hover = ExtResource("12_5b0vw")
+
+[node name="BowlButton" type="TextureButton" parent="BallPython" unique_id=290007525]
+layout_mode = 0
+offset_left = 764.0
+offset_top = 345.0
+offset_right = 942.0
+offset_bottom = 445.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("13_wbr80")
+texture_pressed = ExtResource("14_2aoeb")
+texture_hover = ExtResource("14_2aoeb")
+
+[node name="HeatButton" type="TextureButton" parent="BallPython" unique_id=320134665]
+layout_mode = 0
+offset_left = 764.0
+offset_top = 437.0
+offset_right = 942.0
+offset_bottom = 537.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("15_4uued")
+texture_pressed = ExtResource("16_7ef5b")
+texture_hover = ExtResource("16_7ef5b")
+
+[node name="ClueSet1" type="TextureRect" parent="BallPython" unique_id=552664176]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("17_wbr80")
+
+[node name="ClueSet2" type="TextureRect" parent="BallPython" unique_id=249915551]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("18_2aoeb")
+
+[node name="ClueSet3" type="TextureRect" parent="BallPython" unique_id=1818818884]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("19_4uued")
+
+[node name="CornSnake" type="Control" parent="." unique_id=1152011029]
+visible = false
+anchors_preset = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+
+[node name="HideButton" type="TextureButton" parent="CornSnake" unique_id=1379370576]
+layout_mode = 0
+offset_left = 920.0
+offset_top = 253.0
+offset_right = 1098.0
+offset_bottom = 353.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("11_djd5b")
+texture_pressed = ExtResource("12_5b0vw")
+texture_hover = ExtResource("12_5b0vw")
+
+[node name="StickButton" type="TextureButton" parent="CornSnake" unique_id=1773537592]
+layout_mode = 0
+offset_left = 920.0
+offset_top = 345.0
+offset_right = 1098.0
+offset_bottom = 445.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("20_i5v1g")
+texture_pressed = ExtResource("21_4fqf0")
+texture_hover = ExtResource("21_4fqf0")
+
+[node name="HeatButton" type="TextureButton" parent="CornSnake" unique_id=379492816]
+layout_mode = 0
+offset_left = 920.0
+offset_top = 437.0
+offset_right = 1098.0
+offset_bottom = 537.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("15_4uued")
+texture_pressed = ExtResource("16_7ef5b")
+texture_hover = ExtResource("16_7ef5b")
+
+[node name="ClueSet1" type="TextureRect" parent="CornSnake" unique_id=369280792]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("22_74ybe")
+
+[node name="ClueSet2" type="TextureRect" parent="CornSnake" unique_id=1468202242]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("23_l15wg")
+
+[node name="ClueSet3" type="TextureRect" parent="CornSnake" unique_id=2085684068]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("24_ycs2f")
+
+[node name="CrestedGecko" type="Control" parent="." unique_id=621502774]
+visible = false
+anchors_preset = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+
+[node name="HideButton" type="TextureButton" parent="CrestedGecko" unique_id=664100899]
+layout_mode = 0
+offset_left = 772.0
+offset_top = 253.0
+offset_right = 950.0
+offset_bottom = 353.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("11_djd5b")
+texture_pressed = ExtResource("12_5b0vw")
+texture_hover = ExtResource("12_5b0vw")
+
+[node name="DecorButton" type="TextureButton" parent="CrestedGecko" unique_id=702483963]
+layout_mode = 0
+offset_left = 772.0
+offset_top = 345.0
+offset_right = 950.0
+offset_bottom = 445.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("25_kxqc1")
+texture_pressed = ExtResource("26_l6v6u")
+texture_hover = ExtResource("26_l6v6u")
+
+[node name="BowlButton" type="TextureButton" parent="CrestedGecko" unique_id=1621567674]
+layout_mode = 0
+offset_left = 772.0
+offset_top = 437.0
+offset_right = 950.0
+offset_bottom = 537.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("13_wbr80")
+texture_pressed = ExtResource("14_2aoeb")
+texture_hover = ExtResource("14_2aoeb")
+
+[node name="ClueSet1" type="TextureRect" parent="CrestedGecko" unique_id=1287089125]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("27_f148l")
+
+[node name="ClueSet2" type="TextureRect" parent="CrestedGecko" unique_id=2097875825]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("28_avd0j")
+
+[node name="ClueSet3" type="TextureRect" parent="CrestedGecko" unique_id=467917815]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("29_ssu6u")
+
+[node name="Chameleon" type="Control" parent="." unique_id=1661168103]
+visible = false
+anchors_preset = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+
+[node name="PlantButton" type="TextureButton" parent="Chameleon" unique_id=326259034]
+layout_mode = 0
+offset_left = 915.0
+offset_top = 253.0
+offset_right = 1093.0
+offset_bottom = 353.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("30_1jl4i")
+texture_pressed = ExtResource("31_vpjwy")
+texture_hover = ExtResource("31_vpjwy")
+
+[node name="BowlButton" type="TextureButton" parent="Chameleon" unique_id=2060047177]
+layout_mode = 0
+offset_left = 915.0
+offset_top = 345.0
+offset_right = 1093.0
+offset_bottom = 445.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("13_wbr80")
+texture_pressed = ExtResource("14_2aoeb")
+texture_hover = ExtResource("14_2aoeb")
+
+[node name="StickButton" type="TextureButton" parent="Chameleon" unique_id=896981241]
+layout_mode = 0
+offset_left = 915.0
+offset_top = 437.0
+offset_right = 1093.0
+offset_bottom = 537.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("20_i5v1g")
+texture_pressed = ExtResource("21_4fqf0")
+texture_hover = ExtResource("21_4fqf0")
+
+[node name="ClueSet1" type="TextureRect" parent="Chameleon" unique_id=974393454]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("32_6jgfr")
+
+[node name="ClueSet2" type="TextureRect" parent="Chameleon" unique_id=1639292048]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("33_6gvy3")
+
+[node name="ClueSet3" type="TextureRect" parent="Chameleon" unique_id=110142002]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("34_mk1xv")
+
+[node name="PacManFrog" type="Control" parent="." unique_id=248877810]
+visible = false
+anchors_preset = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+
+[node name="HideButton" type="TextureButton" parent="PacManFrog" unique_id=809887446]
+layout_mode = 0
+offset_left = 691.0
+offset_top = 209.0
+offset_right = 869.0
+offset_bottom = 309.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("11_djd5b")
+texture_pressed = ExtResource("12_5b0vw")
+texture_hover = ExtResource("12_5b0vw")
+
+[node name="BowlButton" type="TextureButton" parent="PacManFrog" unique_id=182896778]
+layout_mode = 0
+offset_left = 691.0
+offset_top = 301.0
+offset_right = 869.0
+offset_bottom = 401.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("13_wbr80")
+texture_pressed = ExtResource("14_2aoeb")
+texture_hover = ExtResource("14_2aoeb")
+
+[node name="PlantButton" type="TextureButton" parent="PacManFrog" unique_id=162214195]
+layout_mode = 0
+offset_left = 691.0
+offset_top = 393.0
+offset_right = 869.0
+offset_bottom = 493.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("30_1jl4i")
+texture_pressed = ExtResource("31_vpjwy")
+texture_hover = ExtResource("31_vpjwy")
+
+[node name="ClueSet1" type="TextureRect" parent="PacManFrog" unique_id=1290069436]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("35_5kfvu")
+
+[node name="ClueSet2" type="TextureRect" parent="PacManFrog" unique_id=1144424883]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("36_b1j7q")
+
+[node name="ClueSet3" type="TextureRect" parent="PacManFrog" unique_id=1265145978]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("37_ttf72")
+
+[node name="TreeFrog" type="Control" parent="." unique_id=2074877315]
+visible = false
+anchors_preset = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+
+[node name="PlantButton" type="TextureButton" parent="TreeFrog" unique_id=607574247]
+layout_mode = 0
+offset_left = 772.0
+offset_top = 253.0
+offset_right = 950.0
+offset_bottom = 353.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("30_1jl4i")
+texture_pressed = ExtResource("31_vpjwy")
+texture_hover = ExtResource("31_vpjwy")
+
+[node name="BowlButton" type="TextureButton" parent="TreeFrog" unique_id=229584409]
+layout_mode = 0
+offset_left = 772.0
+offset_top = 345.0
+offset_right = 950.0
+offset_bottom = 445.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("13_wbr80")
+texture_pressed = ExtResource("14_2aoeb")
+texture_hover = ExtResource("14_2aoeb")
+
+[node name="DecorButton" type="TextureButton" parent="TreeFrog" unique_id=372230370]
+layout_mode = 0
+offset_left = 772.0
+offset_top = 437.0
+offset_right = 950.0
+offset_bottom = 537.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("25_kxqc1")
+texture_pressed = ExtResource("26_l6v6u")
+texture_hover = ExtResource("26_l6v6u")
+
+[node name="ClueSet1" type="TextureRect" parent="TreeFrog" unique_id=266859959]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("38_5tiyi")
+
+[node name="ClueSet2" type="TextureRect" parent="TreeFrog" unique_id=1201774734]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("39_yuimu")
+
+[node name="ClueSet3" type="TextureRect" parent="TreeFrog" unique_id=174947325]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("40_1nnk3")
 
 [connection signal="mouse_entered" from="PauseButton" to="." method="_on_pause_button_mouse_entered"]
 [connection signal="mouse_exited" from="PauseButton" to="." method="_on_pause_button_mouse_exited"]

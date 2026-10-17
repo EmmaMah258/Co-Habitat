@@ -5,11 +5,11 @@
 [ext_resource type="Texture2D" uid="uid://srjyyfdpf2wr" path="res://assets/ui/next_day.png" id="2_i8w2w"]
 [ext_resource type="Texture2D" uid="uid://coq4jclcsjsgs" path="res://assets/ui/next_day_selected.png" id="4_jgqkt"]
 [ext_resource type="Texture2D" uid="uid://c7p238r4a22ga" path="res://assets/ui/bell.png" id="4_n8bdy"]
-[ext_resource type="Texture2D" uid="uid://b22shvefh76vn" path="res://assets/ui/Pause_Selected.png" id="4_u7nn0"]
-[ext_resource type="Texture2D" uid="uid://b5sli1sdlkp04" path="res://assets/ui/Settings_Selected.png" id="6_2dyfr"]
-[ext_resource type="Texture2D" uid="uid://dqsfc6wfv5w1c" path="res://assets/ui/Shop_Selected.png" id="8_yuma1"]
-[ext_resource type="Texture2D" uid="uid://d0tfr7dj5koiq" path="res://assets/ui/here_notes.png" id="9_3ukq0"]
-[ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat_Selected.png" id="10_d34x5"]
+[ext_resource type="Texture2D" uid="uid://b22shvefh76vn" path="res://assets/ui/Other/Pause_Selected.png" id="4_u7nn0"]
+[ext_resource type="Texture2D" uid="uid://b5sli1sdlkp04" path="res://assets/ui/Other/Settings_Selected.png" id="6_2dyfr"]
+[ext_resource type="Texture2D" uid="uid://dqsfc6wfv5w1c" path="res://assets/ui/Shop/Shop_Selected.png" id="8_yuma1"]
+[ext_resource type="Texture2D" uid="uid://d0tfr7dj5koiq" path="res://assets/ui/Notes/here_notes.png" id="9_3ukq0"]
+[ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat/Habitat_Selected.png" id="10_d34x5"]
 
 [node name="Notebook" type="Control" unique_id=416858532]
 layout_mode = 3

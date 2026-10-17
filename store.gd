@@ -105,16 +105,16 @@ var closed_sign_hover_texture  = preload(
 # ==================================================
 
 const TUTORIAL_CUSTOMERS = [
-	preload("res://assets/characters/Emma_Front.png"),
-	preload("res://assets/characters/Claire_Front.png"),
-	preload("res://assets/characters/Paige_Front.png"),
-	preload("res://assets/characters/Zuri_Front.png"),
-	preload("res://assets/characters/Sophie_Front.png"),
-	preload("res://assets/characters/Elliot_Front.png"),
-	preload("res://assets/characters/Milo_Front.png"),
-	preload("res://assets/characters/Damian_Front.png"),
-	preload("res://assets/characters/Beckett_Front.png"),
-	preload("res://assets/characters/Grant_Front.png")
+	preload("res://assets/characters/Emma/Emma_Front.png"),
+	preload("res://assets/characters/Claire/Claire_Front.png"),
+	preload("res://assets/characters/Paige/Paige_Front.png"),
+	preload("res://assets/characters/Zuri/Zuri_Front.png"),
+	preload("res://assets/characters/Sophie/Sophie_Front.png"),
+	preload("res://assets/characters/Elliot/Elliot_Front.png"),
+	preload("res://assets/characters/Milo/Milo_Front.png"),
+	preload("res://assets/characters/Damian/Damian_Front.png"),
+	preload("res://assets/characters/Beckett/Beckett_Front.png"),
+	preload("res://assets/characters/Grant/Grant_Front.png")
 ]
 
 # Character names below are used to load the corresponding
@@ -549,20 +549,16 @@ func restore_customer_at_counter() -> void:
 	update_bell_visibility()
 
 
-# Supports _Walk1/_Walk2 and the older _Walking1/_Walking2
-# filenames used by Beckett and Grant in the shared project ZIP.
 func get_customer_texture(
 	customer_name: String, direction: String, frame: int = 0
 ) -> Texture2D:
-	var stem: String = "res://assets/characters/%s_%s" % [
-		customer_name, direction
+	var stem: String = "res://assets/characters/%s/%s_%s" % [
+		customer_name, customer_name, direction
 	]
 	var path: String = stem + ".png"
 
 	if frame != 0:
 		path = "%s_Walk%d.png" % [stem, frame]
-		if not ResourceLoader.exists(path):
-			path = "%s_Walking%d.png" % [stem, frame]
 
 	var result: Texture2D = load(path) as Texture2D
 	if result == null:

@@ -17,12 +17,12 @@
 [ext_resource type="Texture2D" uid="uid://srjyyfdpf2wr" path="res://assets/ui/next_day.png" id="12_0sk1s"]
 [ext_resource type="Texture2D" uid="uid://c7p238r4a22ga" path="res://assets/ui/bell.png" id="16_afjsh"]
 [ext_resource type="Texture2D" uid="uid://l7y775vmr8mt" path="res://assets/ui/buy.png" id="16_hi8wy"]
-[ext_resource type="Texture2D" uid="uid://b22shvefh76vn" path="res://assets/ui/Pause_Selected.png" id="16_jq5oj"]
+[ext_resource type="Texture2D" uid="uid://b22shvefh76vn" path="res://assets/ui/Other/Pause_Selected.png" id="16_jq5oj"]
 [ext_resource type="Texture2D" uid="uid://coq4jclcsjsgs" path="res://assets/ui/next_day_selected.png" id="16_w4qhq"]
-[ext_resource type="Texture2D" uid="uid://b5sli1sdlkp04" path="res://assets/ui/Settings_Selected.png" id="18_acacy"]
-[ext_resource type="Texture2D" uid="uid://bqrpcuh26u6o6" path="res://assets/ui/here_shop.png" id="20_qdyly"]
-[ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat_Selected.png" id="22_pqk1f"]
-[ext_resource type="Texture2D" uid="uid://glinvi35gi86" path="res://assets/ui/Notes_Selected.png" id="24_dwow2"]
+[ext_resource type="Texture2D" uid="uid://b5sli1sdlkp04" path="res://assets/ui/Other/Settings_Selected.png" id="18_acacy"]
+[ext_resource type="Texture2D" uid="uid://bqrpcuh26u6o6" path="res://assets/ui/Shop/here_shop.png" id="20_qdyly"]
+[ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat/Habitat_Selected.png" id="22_pqk1f"]
+[ext_resource type="Texture2D" uid="uid://glinvi35gi86" path="res://assets/ui/Notes/Notes_Selected.png" id="24_dwow2"]
 
 [node name="Store" type="Control" unique_id=2061438730]
 layout_mode = 3

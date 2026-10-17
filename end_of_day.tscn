@@ -3,9 +3,9 @@
 [ext_resource type="Texture2D" uid="uid://1wxwyen1pcul" path="res://assets/backgrounds/end_of_day_background.png" id="1_744yq"]
 [ext_resource type="Script" uid="uid://7clgcryo64ds" path="res://end_of_day.gd" id="1_sqf1k"]
 [ext_resource type="FontFile" uid="uid://dx0s38h6jijqb" path="res://assets/fonts/Myfont-Regular.ttf" id="3_45e74"]
-[ext_resource type="Texture2D" uid="uid://b2wdokx1356pq" path="res://assets/ui/EoD_Resume_Selected.png" id="4_o77vo"]
-[ext_resource type="Texture2D" uid="uid://cmj4jgx576du1" path="res://assets/ui/EoD_Settings_Selected.png" id="6_eih0u"]
-[ext_resource type="Texture2D" uid="uid://um6ntgkifjy1" path="res://assets/ui/EoD_MainMenu_Selected.png" id="8_vtuk3"]
+[ext_resource type="Texture2D" uid="uid://b2wdokx1356pq" path="res://assets/ui/Other/EoD_Resume_Selected.png" id="4_o77vo"]
+[ext_resource type="Texture2D" uid="uid://cmj4jgx576du1" path="res://assets/ui/Other/EoD_Settings_Selected.png" id="6_eih0u"]
+[ext_resource type="Texture2D" uid="uid://um6ntgkifjy1" path="res://assets/ui/Other/EoD_MainMenu_Selected.png" id="8_vtuk3"]
 
 [node name="EndOfDay" type="Control" unique_id=1480552215]
 layout_mode = 3

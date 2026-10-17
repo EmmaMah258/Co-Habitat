@@ -2,9 +2,9 @@
 
 [ext_resource type="Script" uid="uid://dmhpec6a5mnmf" path="res://pause.gd" id="1_aq7p1"]
 [ext_resource type="Texture2D" uid="uid://de2lk220buf36" path="res://assets/backgrounds/paused_background.png" id="2_6eyaj"]
-[ext_resource type="Texture2D" uid="uid://ddmn8bpimdysk" path="res://assets/ui/Pause_Resume_Selected.png" id="4_56vcw"]
-[ext_resource type="Texture2D" uid="uid://4543pl1crx7q" path="res://assets/ui/Pause_Settings_Selected.png" id="6_w2ufp"]
-[ext_resource type="Texture2D" uid="uid://7r8tmwvp74mk" path="res://assets/ui/Pause_MainMenu_Selected.png" id="8_a1xvq"]
+[ext_resource type="Texture2D" uid="uid://ddmn8bpimdysk" path="res://assets/ui/Other/Pause_Resume_Selected.png" id="4_56vcw"]
+[ext_resource type="Texture2D" uid="uid://4543pl1crx7q" path="res://assets/ui/Other/Pause_Settings_Selected.png" id="6_w2ufp"]
+[ext_resource type="Texture2D" uid="uid://7r8tmwvp74mk" path="res://assets/ui/Other/Pause_MainMenu_Selected.png" id="8_a1xvq"]
 
 [node name="Pause" type="Control" unique_id=1650943690]
 layout_mode = 3

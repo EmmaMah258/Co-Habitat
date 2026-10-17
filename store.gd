@@ -100,6 +100,55 @@ var closed_sign_hover_texture  = preload(
 )
 
 
+# ==========================================
+# CUSTOMER DISCOVERY POPUP
+# ==========================================
+
+const DISCOVERY_ANIMAL_NAMES = {
+	"python": "Ball Pythons",
+	"corn": "Corn Snakes",
+	"gecko": "Crested Geckos",
+	"chameleon": "Chameleons",
+	"pacman": "Pac-Man Frogs",
+	"treefrog": "Red-Eyed Tree Frogs"
+}
+
+var discovery_popup: AcceptDialog
+
+
+# ==========================================
+# CREATE DISCOVERY POPUP
+# ==========================================
+
+func setup_discovery_popup() -> void:
+
+	discovery_popup = AcceptDialog.new()
+
+	discovery_popup.title = "New Discovery!"
+	discovery_popup.ok_button_text = "Awesome!"
+
+	add_child(discovery_popup)
+
+
+# ==========================================
+# SHOW DISCOVERY POPUP
+# ==========================================
+
+func show_discovery_popup(animal_id: String) -> void:
+
+	var animal_name: String = str(
+		DISCOVERY_ANIMAL_NAMES.get(animal_id, "an animal")
+	)
+
+	discovery_popup.dialog_text = (
+		"You've earned a new clue about "
+		+ animal_name + "!\n\n"
+		+ "Check your notebook to discover what you've learned!"
+	)
+
+	discovery_popup.popup_centered(Vector2i(470, 190))
+
+
 # ==================================================
 # DAY 0 SHOPPING CUSTOMERS
 # ==================================================
@@ -220,6 +269,9 @@ func _ready() -> void:
 	update_tutorial_customer()
 
 	print("Current time: ", GameClock.get_time_string())
+	
+	# Prepare the discovery popup
+	setup_discovery_popup()
 
 func _exit_tree() -> void:
 	if (
@@ -491,7 +543,8 @@ func update_tutorial_customer() -> void:
 
 func cancel_tutorial_customer() -> void:
 	customer_motion_state = CustomerMotion.NONE
-
+	CustomerAlerts.set_customer_at_counter(false)
+	
 	# Closing the shop/day ends the current arrival. A new arrival should
 	# be allowed to walk in and announce itself next time.
 	var needs_save: bool = (
@@ -514,7 +567,6 @@ func cancel_tutorial_customer() -> void:
 	customer_interact_button.hide()
 	bell_notification.hide()
 	CustomerAlerts.cancel_customer()
-
 
 func show_waiting_customer() -> void:
 	if customer_motion_state != CustomerMotion.NONE:
@@ -540,6 +592,8 @@ func restore_customer_at_counter() -> void:
 	var customer_name: String = TUTORIAL_CUSTOMER_NAMES[tutorial_customer_index]
 
 	customer_motion_state = CustomerMotion.WAITING
+	CustomerAlerts.set_customer_at_counter(true)
+
 	customer_image.position = CUSTOMER_COUNTER_POSITION
 	customer_image.size = CUSTOMER_COUNTER_SIZE
 	customer_image.texture = get_customer_texture(customer_name, "Front")
@@ -579,7 +633,8 @@ func start_customer_walk_in() -> void:
 	var customer_name: String = TUTORIAL_CUSTOMER_NAMES[tutorial_customer_index]
 
 	customer_motion_state = CustomerMotion.ENTERING
-
+	CustomerAlerts.set_customer_at_counter(false)
+	
 	# Continue from the saved walking progress.
 	var progress: float = clampf(
 		tutorial_customer_walk_progress, 0.0, 0.999
@@ -713,6 +768,7 @@ func on_customer_walk_finished() -> void:
 
 	if customer_motion_state == CustomerMotion.ENTERING:
 		customer_motion_state = CustomerMotion.WAITING
+		CustomerAlerts.set_customer_at_counter(true)
 		tutorial_customer_walk_progress = 1.0
 		customer_image.position = CUSTOMER_COUNTER_POSITION
 		customer_image.size = CUSTOMER_COUNTER_SIZE
@@ -766,12 +822,34 @@ func _on_customer_interact_button_pressed() -> void:
 	tutorial_customer_exit_pending = true
 	tutorial_customer_exit_progress = 0.0
 
+
 	# Record the purchase exactly once, before any day transition.
 	tutorial_customer_served = true
 	MoneyManager.add_shopping_sale(1500)
 	save_store_state()
+
+	# ==========================================
+	# AWARD ONE RANDOM ANIMAL CLUE
+	# ==========================================
+
+	var new_clue: Dictionary = NotebookClues.grant_random_clue()
+
+	if not new_clue.is_empty():
+
+		# Show the reward inside the actual game!
+		show_discovery_popup(str(new_clue["animal"]))
+
+	else:
+		print("All animal clues have already been earned!")
+
+	# ==========================================
+	# FINISH CUSTOMER INTERACTION
+	# ==========================================
+
+	CustomerAlerts.set_customer_at_counter(false)
 	CustomerAlerts.cancel_customer()
 	update_tutorial_hint()
+
 
 	# Hide the purchase button immediately.
 	customer_interact_button.hide()
@@ -1026,10 +1104,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func update_bell_visibility() -> void:
 	bell_notification.visible = (
 		CustomerAlerts.customer_waiting
+		and CustomerAlerts.customer_at_counter
 		and customer_motion_state == CustomerMotion.WAITING
 		and CustomerAlerts.notifications_enabled()
 	)
-
 
 func _on_bell_notification_pressed() -> void:
 	if customer_image.visible:

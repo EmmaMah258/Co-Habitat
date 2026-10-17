@@ -108,6 +108,23 @@ func is_revealed(animal_id: String, clue_index: int) -> bool:
 
 
 # ==========================================
+# CHECK FOR NEW NOTEBOOK DISCOVERIES
+# ==========================================
+
+func has_unread_clues() -> bool:
+
+	for animal_id in ANIMAL_IDS:
+
+		for i in range(CLUES_PER_ANIMAL):
+
+			# Earned but not yet added to notebook
+			if is_earned(animal_id, i) and not is_revealed(animal_id, i):
+				return true
+
+	# No unread discoveries remaining
+	return false
+	
+# ==========================================
 # AWARD A SPECIFIC CLUE
 # ==========================================
 

@@ -14,6 +14,7 @@
 [ext_resource type="Texture2D" uid="uid://dqsfc6wfv5w1c" path="res://assets/ui/Shop/Shop_Selected.png" id="8_fdhcl"]
 [ext_resource type="Texture2D" uid="uid://bwsbeaexh2s4i" path="res://assets/ui/Habitat/here_habitat.png" id="12_j4uew"]
 [ext_resource type="Texture2D" uid="uid://glinvi35gi86" path="res://assets/ui/Notes/Notes_Selected.png" id="12_st2gh"]
+[ext_resource type="Script" uid="uid://cpespjlxkir3l" path="res://notes_discovery_bell.gd" id="15_ik73f"]
 
 [node name="Habitat" type="Control" unique_id=1543112616]
 layout_mode = 3
@@ -169,6 +170,19 @@ offset_right = 40.0
 offset_bottom = 40.0
 mouse_filter = 2
 texture = ExtResource("12_st2gh")
+
+[node name="NotesDiscoveryBell" type="TextureButton" parent="." unique_id=1162314786]
+visible = false
+layout_mode = 0
+offset_left = 791.0
+offset_top = 55.0
+offset_right = 911.0
+offset_bottom = 175.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("4_x6vap")
+texture_pressed = ExtResource("4_x6vap")
+texture_hover = ExtResource("4_x6vap")
+script = ExtResource("15_ik73f")
 
 [connection signal="mouse_entered" from="PauseButton" to="." method="_on_pause_button_mouse_entered"]
 [connection signal="mouse_exited" from="PauseButton" to="." method="_on_pause_button_mouse_exited"]

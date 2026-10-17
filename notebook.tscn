@@ -10,6 +10,7 @@
 [ext_resource type="Texture2D" uid="uid://dqsfc6wfv5w1c" path="res://assets/ui/Shop/Shop_Selected.png" id="8_yuma1"]
 [ext_resource type="Texture2D" uid="uid://d0tfr7dj5koiq" path="res://assets/ui/Notes/here_notes.png" id="9_3ukq0"]
 [ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat/Habitat_Selected.png" id="10_d34x5"]
+[ext_resource type="Script" uid="uid://cpespjlxkir3l" path="res://notes_discovery_bell.gd" id="11_rycwx"]
 
 [node name="Notebook" type="Control" unique_id=416858532]
 layout_mode = 3
@@ -154,6 +155,19 @@ offset_bottom = 630.0
 focus_mode = 0
 mouse_default_cursor_shape = 2
 flat = true
+
+[node name="NotesDiscoveryBell" type="TextureButton" parent="." unique_id=292494134]
+visible = false
+layout_mode = 0
+offset_left = 791.0
+offset_top = 55.0
+offset_right = 911.0
+offset_bottom = 175.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("4_n8bdy")
+texture_pressed = ExtResource("4_n8bdy")
+texture_hover = ExtResource("4_n8bdy")
+script = ExtResource("11_rycwx")
 
 [connection signal="mouse_entered" from="PauseButton" to="." method="_on_pause_button_mouse_entered"]
 [connection signal="mouse_exited" from="PauseButton" to="." method="_on_pause_button_mouse_exited"]

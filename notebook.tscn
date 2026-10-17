@@ -10,7 +10,7 @@
 [ext_resource type="Texture2D" uid="uid://dqsfc6wfv5w1c" path="res://assets/ui/Shop/Shop_Selected.png" id="8_yuma1"]
 [ext_resource type="Texture2D" uid="uid://d0tfr7dj5koiq" path="res://assets/ui/Notes/here_notes.png" id="9_3ukq0"]
 [ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat/Habitat_Selected.png" id="10_d34x5"]
-[ext_resource type="Script" uid="uid://cpespjlxkir3l" path="res://notes_discovery_bell.gd" id="11_rycwx"]
+[ext_resource type="Script" uid="uid://bn0vy1mbjfypf" path="res://notes_discovery_bell.gd" id="11_rycwx"]
 
 [node name="Notebook" type="Control" unique_id=416858532]
 layout_mode = 3

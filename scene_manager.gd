@@ -1,6 +1,13 @@
 
 extends Node
 
+# Notebook page to open when entering from the cover
+var notebook_start_page: int = 0
+
+# -1 means the notebook is closed
+# Otherwise, remember the last open page
+var notebook_last_page: int = -1
+
 # Keeps track of previously visited screens.
 var history: Array[String] = []
 
@@ -33,3 +40,28 @@ func go_back() -> void:
 # Clears navigation history when starting a new game.
 func clear_history() -> void:
 	history.clear()
+
+
+
+# ==========================================
+# OPEN LAST VISITED NOTEBOOK PAGE
+# ==========================================
+
+func open_notebook() -> void:
+
+	# Get the saved page from NotebookClues
+	notebook_last_page = NotebookClues.last_page
+
+	# If the notebook was closed, show the cover
+	if notebook_last_page == -1:
+
+		notebook_start_page = 0
+
+		go_to("res://notebook.tscn")
+
+	else:
+
+		# Reopen the exact page the player last visited
+		notebook_start_page = notebook_last_page
+
+		go_to("res://open_notes.tscn")

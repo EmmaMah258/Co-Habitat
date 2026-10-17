@@ -79,12 +79,6 @@ const ANIMAL_CLUES = {
 
 const CLUE_BUTTON_FOLDER = "res://assets/ui/Notes/clueButtons/"
 
-# One save file for every animal
-const CLUE_SAVE_PATH = "user://notebook_clues.json"
-
-# Store all earned and revealed clues
-var clue_progress: Dictionary = {}
-
 # Store the buttons, textures, and note nodes
 var clue_widgets: Dictionary = {}
 
@@ -301,18 +295,14 @@ func setup_animal_clues() -> void:
 # CLICK ANY ANIMAL CLUE
 # ==========================================
 
+
 func on_animal_clue_pressed(
 	animal_id: String,
 	clue_index: int
 ) -> void:
 
-	var progress: Dictionary = clue_progress[animal_id]
-
-	var earned: Array = progress["earned"]
-	var revealed: Array = progress["revealed"]
-
-	# Gray button: undiscovered clue
-	if not earned[clue_index]:
+	# Gray button: the clue hasn't been earned
+	if not NotebookClues.is_earned(animal_id, clue_index):
 
 		var animal_name: String = animal_id
 
@@ -332,19 +322,10 @@ func on_animal_clue_pressed(
 		clue_dialog.popup_centered()
 		return
 
-	# Already added to notebook
-	if revealed[clue_index]:
-		return
+	# Yellow button: reveal the earned clue
+	NotebookClues.reveal_clue(animal_id, clue_index)
 
-	# Add the handwritten note
-	revealed[clue_index] = true
-
-	# Save all progress
-	save_all_clues()
-
-	# Refresh the notebook
 	update_animal_clues()
-
 
 # ==========================================
 # UPDATE ALL ANIMAL CLUE PAGES
@@ -352,19 +333,14 @@ func on_animal_clue_pressed(
 
 func update_animal_clues() -> void:
 
-	# Only the current animal's group should be visible
+	# Show only the current animal's clue group
 	for page_index in clue_page_nodes:
 
 		var group: Control = clue_page_nodes[page_index]
 		group.visible = current_page == page_index
 
-	# Refresh every animal's buttons and notes
+	# Update all clue buttons and notes
 	for animal_id in clue_widgets:
-
-		var progress: Dictionary = clue_progress[animal_id]
-
-		var earned: Array = progress["earned"]
-		var revealed: Array = progress["revealed"]
 
 		var entries: Array = clue_widgets[animal_id]
 
@@ -375,54 +351,34 @@ func update_animal_clues() -> void:
 			var button: TextureButton = entry["button"]
 			var note: TextureRect = entry["note"]
 
-			# Hide button after adding its note
-			button.visible = not revealed[i]
+			# Read saved progress from the Autoload
+			var earned: bool = NotebookClues.is_earned(
+				animal_id, i
+			)
 
-			# Show handwritten note after revealing
-			note.visible = revealed[i]
+			var revealed: bool = NotebookClues.is_revealed(
+				animal_id, i
+			)
 
-			# Pick the correct gray or yellow artwork
-			if earned[i]:
+			# Revealed notes stay visible
+			note.visible = revealed
+
+			# Revealed buttons disappear
+			button.visible = not revealed
+
+			# Earned clues display yellow artwork
+			if earned:
 
 				button.texture_normal = entry["yellow"]
 				button.texture_hover = entry["yellow_hover"]
 				button.texture_pressed = entry["yellow_hover"]
 
+			# Locked clues display gray artwork
 			else:
 
 				button.texture_normal = entry["gray"]
 				button.texture_hover = entry["gray_hover"]
 				button.texture_pressed = entry["gray_hover"]
-
-
-# ==========================================
-# AWARD A CLUE TO ANY ANIMAL
-# ==========================================
-
-func grant_animal_clue(
-	animal_id: String,
-	clue_index: int
-) -> void:
-
-	# Make sure the animal and clue exist
-	if not clue_progress.has(animal_id):
-		return
-
-	if clue_index < 0 or clue_index >= 3:
-		return
-
-	var progress: Dictionary = clue_progress[animal_id]
-	var earned: Array = progress["earned"]
-
-	# Don't award duplicate clues
-	if earned[clue_index]:
-		return
-
-	# Mark this clue as earned
-	earned[clue_index] = true
-
-	save_all_clues()
-	update_animal_clues()
 
 
 # ==========================================
@@ -438,17 +394,44 @@ func _ready() -> void:
 	update_bell_appearance()
 	_on_customer_waiting_changed(CustomerAlerts.customer_waiting)
 
-	# Load progress for all six animals
-	load_all_clues()
-
-	# Create our existing notebook tabs
+	# Create the notebook tabs
 	create_notebook_tabs()
 
-	# Set up every animal clue page that's ready
+	# Set up all six animal pages
 	setup_animal_clues()
 
-	# Display the current notebook page
+	# Listen for newly earned or revealed clues
+	NotebookClues.clues_changed.connect(
+		_on_notebook_clues_changed
+	)
+	
+	# The player is now looking at the closed notebook
+	SceneManager.notebook_last_page = -1
+
+
+	# ==========================================
+	# OPEN NOTEBOOK AT REQUESTED PAGE
+	# ==========================================
+
+	# Get the page selected from the closed notebook
+	current_page = clampi(
+		SceneManager.notebook_start_page,
+		0,
+		NOTEBOOK_PAGES.size() - 1
+	)
+
+	# Reset the starting page for next time
+	SceneManager.notebook_start_page = 0
+
+	# Display the requested page
 	show_current_page()
+
+	
+
+# Refresh the notebook whenever clue progress changes
+func _on_notebook_clues_changed(_animal_id: String) -> void:
+	update_animal_clues()
+
 
 # ==========================================
 # NOTIFICATIONS
@@ -618,16 +601,21 @@ func on_notebook_tab_pressed(tab_index: int) -> void:
 # NOTEBOOK PAGES
 # ==========================================
 
-
 func show_current_page() -> void:
+
+	# Remember the page during this session
+	SceneManager.notebook_last_page = current_page
+
+	# Save the page permanently
+	NotebookClues.set_last_page(current_page)
 
 	# Display the correct notebook page
 	notebook_background.texture = NOTEBOOK_PAGES[current_page]
 
-	# Update the notebook tabs
+	# Update notebook tabs
 	update_notebook_tabs()
 
-	# Update the currently visible animal's clues
+	# Update animal clue buttons and notes
 	update_animal_clues()
 
 
@@ -645,131 +633,6 @@ func _on_left_page_pressed() -> void:
 		show_current_page()
 	else:
 		SceneManager.go_to("res://notebook.tscn")
-
-
-# ==========================================
-# READ A CLUE SAVE FILE
-# ==========================================
-
-func read_clue_file(path: String) -> Variant:
-
-	if not FileAccess.file_exists(path):
-		return null
-
-	var file := FileAccess.open(path, FileAccess.READ)
-
-	if file == null:
-		return null
-
-	return JSON.parse_string(file.get_as_text())
-
-
-# ==========================================
-# APPLY SAVED ANIMAL PROGRESS
-# ==========================================
-
-func apply_saved_clues(
-	animal_id: String,
-	saved_data: Variant
-) -> void:
-
-	if not clue_progress.has(animal_id):
-		return
-
-	if not saved_data is Dictionary:
-		return
-
-	var earned_raw: Variant = saved_data.get("earned", [])
-	var revealed_raw: Variant = saved_data.get("revealed", [])
-
-	var earned: Array = [false, false, false]
-	var revealed: Array = [false, false, false]
-
-	for i in range(3):
-
-		if earned_raw is Array and i < earned_raw.size():
-			earned[i] = earned_raw[i] == true
-
-		if revealed_raw is Array and i < revealed_raw.size():
-			revealed[i] = revealed_raw[i] == true
-
-		# Revealed always means earned
-		if revealed[i]:
-			earned[i] = true
-
-	clue_progress[animal_id] = {
-		"earned": earned,
-		"revealed": revealed
-	}
-
-
-# ==========================================
-# LOAD ALL ANIMAL CLUES
-# ==========================================
-
-func load_all_clues() -> void:
-
-	# Prepare empty progress for all six animals
-	for page_index in ANIMAL_CLUES:
-
-		var animal_id: String = str(
-			ANIMAL_CLUES[page_index]["id"]
-		)
-
-		clue_progress[animal_id] = {
-			"earned": [false, false, false],
-			"revealed": [false, false, false]
-		}
-
-	# Try loading the new combined save
-	var saved: Variant = read_clue_file(CLUE_SAVE_PATH)
-
-	if saved is Dictionary:
-
-		for animal_id in clue_progress:
-
-			if saved.has(animal_id):
-				apply_saved_clues(animal_id, saved[animal_id])
-
-		return
-
-	# ----------------------------------
-	# IMPORT EXISTING OLD SAVE FILES
-	# ----------------------------------
-
-	var old_python: Variant = read_clue_file(
-		"user://python_clues.json"
-	)
-
-	var old_corn: Variant = read_clue_file(
-		"user://corn_clues.json"
-	)
-
-	apply_saved_clues("python", old_python)
-	apply_saved_clues("corn", old_corn)
-
-	# Save imported progress in the new format
-	save_all_clues()
-
-
-# ==========================================
-# SAVE ALL ANIMAL CLUES
-# ==========================================
-
-func save_all_clues() -> void:
-
-	var file := FileAccess.open(
-		CLUE_SAVE_PATH,
-		FileAccess.WRITE
-	)
-
-	if file == null:
-		push_error("Could not save notebook clues!")
-		return
-
-	file.store_string(JSON.stringify(clue_progress))
-
-
 
 # ==========================================
 # BUTTON HOVER EFFECTS

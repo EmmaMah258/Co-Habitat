@@ -56,7 +56,7 @@ func _on_shop_button_pressed() -> void:
 	SceneManager.go_to("res://store.tscn")
 
 func _on_notes_button_pressed() -> void:
-	SceneManager.go_to("res://notebook.tscn")
+	SceneManager.open_notebook()
 	
 func _on_next_day_button_pressed() -> void:
 	GameClock.summary_day = GameClock.get_day()

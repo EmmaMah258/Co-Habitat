@@ -525,9 +525,9 @@ mouse_filter = 2
 [node name="PlantButton" type="TextureButton" parent="TreeFrog" unique_id=607574247]
 layout_mode = 0
 offset_left = 772.0
-offset_top = 253.0
+offset_top = 207.0
 offset_right = 950.0
-offset_bottom = 353.0
+offset_bottom = 307.0
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("30_1jl4i")
 texture_pressed = ExtResource("31_vpjwy")
@@ -536,9 +536,9 @@ texture_hover = ExtResource("31_vpjwy")
 [node name="BowlButton" type="TextureButton" parent="TreeFrog" unique_id=229584409]
 layout_mode = 0
 offset_left = 772.0
-offset_top = 345.0
+offset_top = 299.0
 offset_right = 950.0
-offset_bottom = 445.0
+offset_bottom = 399.0
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("13_wbr80")
 texture_pressed = ExtResource("14_2aoeb")
@@ -547,9 +547,9 @@ texture_hover = ExtResource("14_2aoeb")
 [node name="DecorButton" type="TextureButton" parent="TreeFrog" unique_id=372230370]
 layout_mode = 0
 offset_left = 772.0
-offset_top = 437.0
+offset_top = 391.0
 offset_right = 950.0
-offset_bottom = 537.0
+offset_bottom = 491.0
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("25_kxqc1")
 texture_pressed = ExtResource("26_l6v6u")

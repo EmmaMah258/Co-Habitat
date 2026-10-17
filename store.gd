@@ -246,7 +246,7 @@ func _on_habitat_button_pressed() -> void:
 
 
 func _on_notes_button_pressed() -> void:
-	SceneManager.go_to("res://notebook.tscn")
+	SceneManager.open_notebook()
 
 
 # ==================================================

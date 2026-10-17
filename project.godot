@@ -21,6 +21,7 @@ SceneManager="*uid://cybrqnqtarijs"
 GameClock="*uid://cfaby712p68nd"
 MoneyManager="*uid://jaa6dlq8vvx2"
 CustomerAlerts="*uid://bn0aj520fyiee"
+NotebookClues="*uid://deqbi7t4clch6"
 
 [display]
 

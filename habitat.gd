@@ -126,8 +126,13 @@ func _on_tank_selection_confirmed() -> void:
 	selected_tank = pending_tank
 	pending_tank = ""
 
+	
 	save_tank_selection()
 	update_tank_buttons()
+
+	# Selecting and preparing the enclosure costs 10 minutes.
+	GameClock.advance_time(10)
+
 
 	print("Confirmed tank: ", selected_tank)
 
@@ -187,6 +192,7 @@ func update_tank_buttons() -> void:
 func _ready() -> void:
 	CustomerAlerts.waiting_changed.connect(_on_customer_waiting_changed)
 	GameClock.time_changed.connect(_on_time_changed)
+	tank_confirmation_dialog.add_to_group("clock_pause")
 	update_balance_label()
 	update_bell_appearance()
 	_on_customer_waiting_changed(CustomerAlerts.customer_waiting)

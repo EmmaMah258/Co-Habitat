@@ -1,6 +1,47 @@
 extends Control
 
 
+var clock_label: Label
+
+
+func setup_clock_label() -> void:
+
+	clock_label = Label.new()
+	clock_label.name = "ClockLabel"
+	clock_label.position = Vector2(982, 72)
+	clock_label.size = Vector2(270, 36)
+	clock_label.z_index = 10
+
+	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	clock_label.add_theme_font_size_override(
+		"font_size", 24
+	)
+
+	clock_label.add_theme_color_override(
+		"font_color", Color.WHITE
+	)
+
+	clock_label.add_theme_color_override(
+		"font_outline_color", Color.BLACK
+	)
+
+	clock_label.add_theme_constant_override(
+		"outline_size", 4
+	)
+
+	add_child(clock_label)
+	update_clock_label()
+
+
+func update_clock_label() -> void:
+
+	if clock_label != null:
+		clock_label.text = GameClock.get_time_string()
+
+
+
 # ==================================================
 # DAY 0 TUTORIAL
 # ==================================================
@@ -150,7 +191,8 @@ var discovery_popup: AcceptDialog
 func setup_discovery_popup() -> void:
 
 	discovery_popup = AcceptDialog.new()
-
+	discovery_popup.add_to_group("clock_pause")
+	
 	discovery_popup.title = "New Discovery!"
 	discovery_popup.ok_button_text = "Awesome!"
 
@@ -272,6 +314,12 @@ func _ready() -> void:
 
 	# Load saved store information.
 	load_store_state()
+	
+	setup_clock_label()
+
+	# Resume automatic time for an already-open store.
+	if open_toggle.button_pressed:
+		GameClock.start_clock()
 
 	# Update store appearance.
 	update_store_visuals()
@@ -419,8 +467,15 @@ func _on_open_toggle_toggled(toggled_on: bool) -> void:
 	update_tutorial_hint()
 	update_next_day_button()
 	# Save before requesting an arrival: the autoload checks this file.
+	
 	save_store_state()
+
+	# Start the automatic clock after the first opening.
+	if toggled_on:
+		GameClock.start_clock()
+
 	update_tutorial_customer()
+
 
 
 # ==================================================
@@ -444,6 +499,8 @@ func update_store_visuals() -> void:
 
 	# Check whether Next Day should be visible.
 	update_next_day_button()
+	
+	update_clock_label()
 
 
 
@@ -547,16 +604,17 @@ func update_tutorial_hint() -> void:
 				)
 
 
-
 func tutorial_shelf_restocked() -> void:
 
 	if GameClock.get_day() == 0:
-
 		if tutorial_step == TutorialStep.RESTOCK:
 			tutorial_step = TutorialStep.OPEN_STORE
 
 	update_tutorial_hint()
 	save_store_state()
+
+	# Every restocked shelf costs 5 in-game minutes.
+	GameClock.advance_time(5)
 
 
 # ==================================================

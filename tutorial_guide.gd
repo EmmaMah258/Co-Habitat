@@ -64,6 +64,7 @@ func show_message(
 		return
 
 	var dialog := AcceptDialog.new()
+	dialog.add_to_group("clock_pause")
 	dialog.title = heading
 	dialog.dialog_text = message
 	dialog.ok_button_text = "Got it!"

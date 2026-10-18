@@ -4,27 +4,123 @@ extends Node
 signal time_changed
 signal day_ended(day_number: int)
 
+# ==================================================
+# CLOCK SETTINGS
+# ==================================================
+
 const SAVE_PATH = "user://clock_state.cfg"
+
 const MINUTES_PER_DAY = 1440
-const START_TIME = 420 # Day 0, 7:00 AM
-const MORNING_START = 420 # 7:00 AM
+const START_TIME = 420       # 7:00 AM
+const MORNING_START = 420    # 7:00 AM
+const EVENING_START = 1140  # 7:00 PM
+
+# Change this to adjust the clock's speed.
+# 2 real seconds = 1 in-game minute.
+const SECONDS_PER_GAME_MINUTE = 2.0
+
+# Time runs only on gameplay screens.
+const GAMEPLAY_SCENES = [
+	"res://store.tscn",
+	"res://habitat.tscn",
+	"res://notebook.tscn",
+	"res://open_notes.tscn"
+]
 
 var total_minutes: int = START_TIME
-
 var summary_day: int = 0
 
+# Day 0 starts counting after opening the shop.
+var clock_started: bool = false
+
+# Stores leftover real-world seconds.
+var seconds_accumulator: float = 0.0
+
+
+# ==================================================
+# INITIALIZATION
+# ==================================================
 
 func _ready() -> void:
 	load_clock()
 
+
+# ==================================================
+# AUTOMATIC TIME
+# ==================================================
+
+func _process(delta: float) -> void:
+
+	# Don't rush the beginning of the Day 0 tutorial.
+	if get_day() == 0 and not clock_started:
+		return
+
+	# No time progression in menus.
+	var current_scene: Node = get_tree().current_scene
+
+	if current_scene == null:
+		return
+
+	if not GAMEPLAY_SCENES.has(
+		current_scene.scene_file_path
+	):
+		return
+
+	# Pause while reading marked tutorial dialogs.
+	for popup in get_tree().get_nodes_in_group("clock_pause"):
+		if popup is Window and popup.visible:
+			return
+
+	seconds_accumulator += delta
+
+	if seconds_accumulator < SECONDS_PER_GAME_MINUTE:
+		return
+
+	var minutes_to_add: int = int(
+		seconds_accumulator / SECONDS_PER_GAME_MINUTE
+	)
+
+	seconds_accumulator = fmod(
+		seconds_accumulator,
+		SECONDS_PER_GAME_MINUTE
+	)
+
+	advance_time(minutes_to_add)
+
+
+# ==================================================
+# START THE CLOCK
+# ==================================================
+
+func start_clock() -> void:
+
+	if clock_started:
+		return
+
+	clock_started = true
+	save_clock()
+
+
+# ==================================================
+# ADVANCE TIME THROUGH ACTIONS
+# ==================================================
 
 
 func advance_time(minutes: int) -> void:
 	if minutes <= 0:
 		return
 
-	var previous_day = get_day()
+	# Remember which day we're currently on.
+	var previous_day: int = get_day()
 
+	# Remember which screen we're currently viewing.
+	var current_scene: Node = get_tree().current_scene
+	var current_scene_path: String = ""
+
+	if current_scene != null:
+		current_scene_path = current_scene.scene_file_path
+
+	# Advance time normally, with no evening cutoff.
 	total_minutes += minutes
 
 	save_clock()
@@ -32,21 +128,41 @@ func advance_time(minutes: int) -> void:
 
 	# Did we cross midnight?
 	if get_day() > previous_day:
+
+		# Save the completed day for the summary.
 		summary_day = previous_day
+
+		# Notify existing systems that the day ended.
 		day_ended.emit(previous_day)
 
+		# The Store already handles this signal.
+		# Handle the transition from other gameplay screens too.
+		if (
+			current_scene_path in GAMEPLAY_SCENES
+			and current_scene_path != "res://store.tscn"
+		):
+			SceneManager.go_to("res://end_of_day.tscn")
 
+
+
+# ==================================================
+# TIME INFORMATION
+# ==================================================
 
 func get_day() -> int:
 	return int(total_minutes / float(MINUTES_PER_DAY))
 
 
+func get_minutes_today() -> int:
+	return total_minutes % MINUTES_PER_DAY
+
+
 func get_hour() -> int:
-	return int((total_minutes % MINUTES_PER_DAY) / 60.0)
+	return int(get_minutes_today() / 60.0)
 
 
 func get_minute() -> int:
-	return total_minutes % 60
+	return get_minutes_today() % 60
 
 
 func is_night() -> bool:
@@ -54,14 +170,17 @@ func is_night() -> bool:
 
 
 func get_time_string() -> String:
-	var hour = get_hour()
-	var minute = get_minute()
 
-	var period = "AM"
+	var hour: int = get_hour()
+	var minute: int = get_minute()
+
+	var period: String = "AM"
+
 	if hour >= 12:
 		period = "PM"
 
-	var display_hour = hour % 12
+	var display_hour: int = hour % 12
+
 	if display_hour == 0:
 		display_hour = 12
 
@@ -73,38 +192,90 @@ func get_time_string() -> String:
 	]
 
 
+# ==================================================
+# SAVE CLOCK
+# ==================================================
+
 func save_clock() -> void:
-	var config = ConfigFile.new()
 
-	config.set_value("clock", "total_minutes", total_minutes)
-	var error = config.save(SAVE_PATH)
+	var config := ConfigFile.new()
 
-	if error != OK:
+	config.set_value(
+		"clock",
+		"total_minutes",
+		total_minutes
+	)
+
+	config.set_value(
+		"clock",
+		"clock_started",
+		clock_started
+	)
+
+	if config.save(SAVE_PATH) != OK:
 		push_error("Could not save game clock!")
 
 
+# ==================================================
+# LOAD CLOCK
+# ==================================================
+
 func load_clock() -> void:
-	var config = ConfigFile.new()
 
-	if config.load(SAVE_PATH) == OK:
-		total_minutes = int(
-			config.get_value("clock", "total_minutes", START_TIME)
+	var config := ConfigFile.new()
+
+	if config.load(SAVE_PATH) != OK:
+		return
+
+	total_minutes = int(
+		config.get_value(
+			"clock", "total_minutes", START_TIME
 		)
+	)
 
+	clock_started = bool(
+		config.get_value(
+			"clock", "clock_started", false
+		)
+	)
+
+
+# ==================================================
+# RESET FOR NEW GAME
+# ==================================================
 
 func reset_clock() -> void:
+
 	total_minutes = START_TIME
+	summary_day = 0
+	clock_started = false
+	seconds_accumulator = 0.0
+
 	save_clock()
 	time_changed.emit()
 
-func go_to_next_morning() -> void:
-	var current_day_index = get_day()
-	var minutes_today = total_minutes % MINUTES_PER_DAY
 
-	if minutes_today < MORNING_START:
-		total_minutes = current_day_index * MINUTES_PER_DAY + MORNING_START
+# ==================================================
+# NEXT MORNING
+# ==================================================
+
+func go_to_next_morning() -> void:
+
+	var current_day_index: int = get_day()
+
+	if get_minutes_today() < MORNING_START:
+		total_minutes = (
+			current_day_index * MINUTES_PER_DAY
+			+ MORNING_START
+		)
 	else:
-		total_minutes = (current_day_index + 1) * MINUTES_PER_DAY + MORNING_START
+		total_minutes = (
+			(current_day_index + 1) * MINUTES_PER_DAY
+			+ MORNING_START
+		)
+
+	seconds_accumulator = 0.0
+	clock_started = true
 
 	save_clock()
 	time_changed.emit()

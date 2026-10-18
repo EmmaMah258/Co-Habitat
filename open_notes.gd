@@ -8,6 +8,18 @@ extends Control
 var bell_texture: Texture2D = preload("res://assets/ui/bell.png")
 
 
+const NOTEBOOK_PAGES_HELP_TEXT = """READING YOUR CRITTER NOTEBOOK
+
+Use the page edges to flip forward or back. The tabs jump between animal groups, Tips, and Other.
+
+On animal pages, each little clue button represents one thing you can learn:
+
+GRAY = You have not discovered that note yet. Help customers to earn more clues.
+YELLOW = You've earned a clue! Click the yellow button to reveal the handwritten note.
+
+Once you reveal a note, it stays visible and is saved for next time."""
+
+
 # ==========================================
 # NOTEBOOK PAGES
 # ==========================================
@@ -426,7 +438,19 @@ func _ready() -> void:
 	# Display the requested page
 	show_current_page()
 
-	
+	TutorialGuide.add_help_button(
+		self,
+		"Reading the Notebook",
+		NOTEBOOK_PAGES_HELP_TEXT
+	)
+
+	TutorialGuide.show_once(
+		self,
+		"notebook_pages",
+		"How Notebook Clues Work",
+		NOTEBOOK_PAGES_HELP_TEXT
+	)
+
 
 # Refresh the notebook whenever clue progress changes
 func _on_notebook_clues_changed(_animal_id: String) -> void:

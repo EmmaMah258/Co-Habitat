@@ -13,6 +13,18 @@ extends Control
 
 const HABITAT_SAVE_PATH = "user://habitat_state.cfg"
 
+
+const HABITAT_HELP_TEXT = """HABITAT BUILDER
+
+Different animals need different living spaces, so choosing an enclosure is an important first step.
+
+You can choose a long or tall tank. Read the confirmation carefully: once you confirm a tank, that choice is saved and cannot be changed for this habitat.
+
+Need animal-care ideas? Visit the Critter Notebook to learn about hides, water, heat, plants, and other needs. 
+
+More habitat-building features will be added as the game grows."""
+
+
 var selected_tank: String = ""
 var pending_tank: String = ""
 
@@ -185,6 +197,21 @@ func _ready() -> void:
 	)
 
 	load_tank_selection()
+	
+	
+	TutorialGuide.add_help_button(
+		self,
+		"Habitat Guide",
+		HABITAT_HELP_TEXT
+	)
+
+	TutorialGuide.show_once(
+		self,
+		"first_habitat",
+		"Welcome to the Habitat!",
+		HABITAT_HELP_TEXT
+	)
+
 
 
 func _on_pause_button_mouse_entered() -> void:

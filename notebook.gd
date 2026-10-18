@@ -7,6 +7,17 @@ extends Control
 var bell_texture: Texture2D = preload("res://assets/ui/bell.png")
 
 
+const NOTEBOOK_COVER_HELP_TEXT = """CRITTER NOTEBOOK
+
+This is where you keep everything you learn about your animals.
+
+Click the notebook cover to open the pages, or use the tabs to jump to Snakes, Lizards, Frogs, Tips, or Other.
+
+Helping customers can earn animal-care clues. A small bell appears by the Notes button when there is a new note ready to discover.
+
+Your discoveries and the last page you visited are saved automatically."""
+
+
 # ==========================================
 # CLOSED NOTEBOOK TABS
 # ==========================================
@@ -63,6 +74,20 @@ func _ready() -> void:
 
 	# Save the closed cover as the last visited location
 	NotebookClues.set_last_page(-1)
+	
+	TutorialGuide.add_help_button(
+		self,
+		"Critter Notebook Guide",
+		NOTEBOOK_COVER_HELP_TEXT
+	)
+
+	TutorialGuide.show_once(
+		self,
+		"notebook_cover",
+		"Your Critter Notebook!",
+		NOTEBOOK_COVER_HELP_TEXT
+	)
+
 
 
 func _on_customer_waiting_changed(is_waiting: bool) -> void:

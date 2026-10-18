@@ -6,7 +6,7 @@ signal waiting_changed(is_waiting: bool)
 const SAVE_PATH = "user://store_state.cfg"
 const SETTINGS_SAVE_PATH = "user://settings.cfg"
 
-const ARRIVAL_DELAY = 2.0
+const ARRIVAL_DELAY = 10.0
 const CUSTOMER_WALK_SECONDS = 1.8
 
 var customer_waiting: bool = false

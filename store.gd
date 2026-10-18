@@ -13,6 +13,34 @@ enum TutorialStep {
 
 var tutorial_step: int = TutorialStep.RESTOCK
 
+
+const STORE_WELCOME_TEXT = """Welcome to Co-Habitat! You're in charge of a little pet supply store.
+
+First, tap a red ! above an empty shelf to restock it. Then click the sign on the doors to open your shop.
+
+Customers walk to the counter, even while you're looking at another screen. A bell will appear once someone reaches the counter.
+
+Help customers to earn money and discover animal-care clues. Your Critter Notebook keeps track of what you've learned!"""
+
+
+const STORE_HELP_TEXT = """STORE BASICS
+
+1. Tap a red ! to restock an empty shelf.
+2. Click the door sign to open or close your shop.
+3. A customer may arrive while you're visiting another screen.
+4. When a customer reaches the counter, a bell appears. Click the customer to complete the sale.
+5. Sales earn money and may teach you something new for your Critter Notebook.
+
+The balance in the top right shows the money available to your store."""
+
+
+const CUSTOMER_HELP_TEXT = """Your first customer has reached the counter!
+
+The bell appears only after someone finishes walking up. Tap the customer to complete their purchase.
+
+You can explore your Notebook or Habitat while a customer is still walking. They'll keep approaching the counter in the background."""
+
+
 @onready var tutorial_label: Label = $TutorialLabel
 
 
@@ -140,12 +168,14 @@ func show_discovery_popup(animal_id: String) -> void:
 	)
 
 	discovery_popup.dialog_text = (
-		"You've earned a new clue about "
-		+ animal_name + "!\n\n"
-		+ "Check your notebook to discover what you've learned!"
+		"Your customer bought $15.00 in supplies!\n\n"
+		+ "You earned a clue about " + animal_name + "!\n\n"
+		+ "Open the Critter Notebook. Yellow clue buttons mean "
+		+ "a note is ready to reveal. Gray buttons mean "
+		+ "you haven't discovered that note yet."
 	)
 
-	discovery_popup.popup_centered(Vector2i(470, 190))
+	discovery_popup.popup_centered(Vector2i(580, 270))
 
 
 # ==================================================
@@ -266,6 +296,20 @@ func _ready() -> void:
 	# Restore tutorial progress.
 	update_tutorial_hint()
 	update_tutorial_customer()
+	
+	
+	# Add help button and first-time welcome.
+	TutorialGuide.add_help_button(
+		self, "Store Guide", STORE_HELP_TEXT
+	)
+
+	if tutorial_step == TutorialStep.RESTOCK:
+		TutorialGuide.show_once(
+			self,
+			"welcome_store",
+			"Welcome to Co-Habitat!",
+			STORE_WELCOME_TEXT
+		)
 
 	print("Current time: ", GameClock.get_time_string())
 	
@@ -348,10 +392,11 @@ func _on_open_toggle_toggled(toggled_on: bool) -> void:
 
 		# Give the player a friendly reminder!
 		tutorial_label.show()
+		
 		tutorial_label.text = (
-			"We should probably stock the store "
-			+ "a little first! Tap a red ! to restock a shelf."
+		    "Stock a shelf first! Tap any red ! before opening."
 		)
+
 
 		print("Cannot open yet! Restock a shelf first.")
 
@@ -457,9 +502,10 @@ func update_balance_label() -> void:
 # TUTORIAL INSTRUCTIONS
 # ==================================================
 
+
 func update_tutorial_hint() -> void:
 
-	# The tutorial only appears on Day 0.
+	# Only show introductory objectives on Day 0.
 	if GameClock.get_day() != 0 or tutorial_customer_served:
 		tutorial_label.hide()
 		return
@@ -470,22 +516,36 @@ func update_tutorial_hint() -> void:
 
 		TutorialStep.RESTOCK:
 			tutorial_label.text = (
-				"Welcome to Co-Habitat! "
-				+ "Tap a red ! to restock a shelf."
+				"DAY 0: Tap a red ! to restock an empty shelf."
 			)
 
 		TutorialStep.OPEN_STORE:
 			tutorial_label.text = (
-				"Great job! Now tap the sign "
-				+ "on the door to OPEN the shop."
+				"Great job! Now click the door sign to OPEN the shop."
 			)
 
 		TutorialStep.FREE_EXPLORE:
-			tutorial_label.text = (
-				"You're doing great! Feel free "
-				+ "to explore the Habitat builder "
-				+ "and Critter Notebook."
-			)
+
+			if not open_toggle.button_pressed:
+				tutorial_label.text = (
+					"Store closed. Use the door sign when you're ready."
+				)
+
+			elif CustomerAlerts.customer_at_counter:
+				tutorial_label.text = (
+					"A customer is here! Click the green button above them to make a sale."
+				)
+
+			elif CustomerAlerts.customer_waiting:
+				tutorial_label.text = (
+					"A customer is coming! Wait for them to reach the counter."
+				)
+
+			else:
+				tutorial_label.text = (
+					"Store is open! Explore Habitat or Notebook while you wait."
+				)
+
 
 
 func tutorial_shelf_restocked() -> void:
@@ -617,6 +677,17 @@ func restore_customer_at_counter() -> void:
 	customer_image.show()
 	customer_interact_button.show()
 	update_bell_visibility()
+	
+	
+	update_tutorial_hint()
+
+	TutorialGuide.show_once(
+		self,
+		"counter_customer",
+		"Your First Customer!",
+		CUSTOMER_HELP_TEXT
+	)
+
 
 
 func get_customer_texture(
@@ -802,6 +873,15 @@ func on_customer_walk_finished() -> void:
 	
 		# Update the global customer state
 		CustomerAlerts.mark_counter_reached()
+		
+		update_tutorial_hint()
+
+		TutorialGuide.show_once(
+			self,
+			"counter_customer",
+			"Your First Customer!",
+			CUSTOMER_HELP_TEXT
+		)
 
 
 	elif customer_motion_state == CustomerMotion.EXITING:
@@ -1141,6 +1221,8 @@ func _on_bell_notification_pressed() -> void:
 		
 
 func _on_customer_waiting_changed(is_waiting: bool) -> void:
+	
+	update_tutorial_hint()
 
 	if not is_waiting:
 		bell_notification.hide()

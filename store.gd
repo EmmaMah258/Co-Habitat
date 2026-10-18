@@ -1,5 +1,6 @@
 extends Control
 
+const RESTOCK_COST_CENTS: int = 500
 
 var clock_label: Label
 
@@ -59,6 +60,8 @@ const STORE_WELCOME_TEXT = """Welcome to Co-Habitat! You're in charge of a littl
 
 First, tap a red ! above an empty shelf to restock it. Then click the sign on the doors to open your shop.
 
+Restocking costs $5 per shelf and takes 5 in-game minutes, so spend wisely!
+
 Customers walk to the counter, even while you're looking at another screen. A bell will appear once someone reaches the counter.
 
 Help customers to earn money and discover animal-care clues. Your Critter Notebook keeps track of what you've learned!"""
@@ -66,7 +69,7 @@ Help customers to earn money and discover animal-care clues. Your Critter Notebo
 
 const STORE_HELP_TEXT = """STORE BASICS
 
-1. Tap a red ! to restock an empty shelf.
+1. Tap a red ! to restock an empty shelf. Each shelf costs $5 and takes 5 in-game minutes.
 2. Click the door sign to open or close your shop.
 3. A customer may arrive while you're visiting another screen.
 4. When a customer reaches the counter, a bell appears. Click the customer to complete the sale.
@@ -397,26 +400,56 @@ func _on_notes_button_pressed() -> void:
 # ==================================================
 
 func _on_shelf_1_restock_button_pressed() -> void:
-	shelf_1.show()
-	shelf_1_button.hide()
-	tutorial_shelf_restocked()
+	try_restock_shelf(shelf_1, shelf_1_button)
 
 
 func _on_shelf_2_restock_button_pressed() -> void:
-	shelf_2.show()
-	shelf_2_button.hide()
-	tutorial_shelf_restocked()
+	try_restock_shelf(shelf_2, shelf_2_button)
 
 
 func _on_shelf_3_restock_button_pressed() -> void:
-	shelf_3.show()
-	shelf_3_button.hide()
-	tutorial_shelf_restocked()
+	try_restock_shelf(shelf_3, shelf_3_button)
 
 
 func _on_shelf_4_restock_button_pressed() -> void:
-	shelf_4.show()
-	shelf_4_button.hide()
+	try_restock_shelf(shelf_4, shelf_4_button)
+
+
+func try_restock_shelf(
+	shelf: TextureRect,
+	restock_button: TextureButton
+) -> void:
+
+	# Don't charge for an already stocked shelf.
+	if shelf.visible:
+		return
+
+	# Try to purchase the supplies.
+	if not MoneyManager.spend(RESTOCK_COST_CENTS):
+
+		var dialog := AcceptDialog.new()
+		dialog.title = "Not Enough Money!"
+		dialog.dialog_text = (
+			"Restocking this shelf costs "
+			+ MoneyManager.format_money(RESTOCK_COST_CENTS)
+			+ ".\n\nYour current balance is "
+			+ MoneyManager.format_money(
+				MoneyManager.balance_cents
+			)
+			+ "."
+		)
+
+		add_child(dialog)
+		dialog.add_to_group("clock_pause")
+		dialog.popup_hide.connect(dialog.queue_free)
+		dialog.popup_centered(Vector2i(500, 200))
+		return
+
+	# The purchase succeeded!
+	shelf.show()
+	restock_button.hide()
+
+	# Save shelf state and apply existing tutorial/time logic.
 	tutorial_shelf_restocked()
 
 

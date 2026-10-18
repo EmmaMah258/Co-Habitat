@@ -437,8 +437,15 @@ func _on_notebook_clues_changed(_animal_id: String) -> void:
 # NOTIFICATIONS
 # ==========================================
 
+
 func _on_customer_waiting_changed(is_waiting: bool) -> void:
-	bell_notification.visible = is_waiting and CustomerAlerts.notifications_enabled()
+
+	# Only notify once the customer reaches the counter
+	bell_notification.visible = (
+		is_waiting
+		and CustomerAlerts.customer_at_counter
+		and CustomerAlerts.notifications_enabled()
+	)
 
 
 func _on_time_changed() -> void:

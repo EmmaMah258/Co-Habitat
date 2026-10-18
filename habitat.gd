@@ -32,8 +32,17 @@ func setup_tank_click_mask(button: TextureButton) -> void:
 
 var bell_texture: Texture2D = preload("res://assets/ui/bell.png")
 
+
+
 func _on_customer_waiting_changed(is_waiting: bool) -> void:
-	bell_notification.visible = is_waiting and CustomerAlerts.notifications_enabled()
+
+	# Only notify once the customer reaches the counter
+	bell_notification.visible = (
+		is_waiting
+		and CustomerAlerts.customer_at_counter
+		and CustomerAlerts.notifications_enabled()
+	)
+
 
 func _on_time_changed() -> void:
 	update_bell_appearance()

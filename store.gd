@@ -533,11 +533,24 @@ func update_tutorial_customer() -> void:
 	if customer_motion_state != CustomerMotion.NONE:
 		return
 
-	# Restore or request an arrival.
+
 	if CustomerAlerts.customer_waiting:
 		show_waiting_customer()
 	else:
+
+		# Choose the customer before they begin arriving
+		# so their identity is saved across scene changes
+		if tutorial_customer_index == -1:
+
+			tutorial_customer_index = randi_range(
+				0,
+				TUTORIAL_CUSTOMER_NAMES.size() - 1
+			)
+
+			save_store_state()
+
 		CustomerAlerts.request_arrival()
+
 
 
 func cancel_tutorial_customer() -> void:
@@ -578,16 +591,22 @@ func show_waiting_customer() -> void:
 		)
 		save_store_state()
 
-	# Scenes are recreated during navigation. If this customer already
-	# reached the counter, restore them there instead of replaying their
-	# entrance (and ringing the notification) on every return.
-	if tutorial_customer_announced:
+	if tutorial_customer_announced or CustomerAlerts.customer_at_counter:
 		restore_customer_at_counter()
 	else:
 		start_customer_walk_in()
 
 
 func restore_customer_at_counter() -> void:
+	
+	# Stop any unfinished visual walking animation
+	if customer_move_tween != null and customer_move_tween.is_running():
+		customer_move_tween.kill()
+
+	# Remember that the customer is at the counter
+	tutorial_customer_announced = true
+	tutorial_customer_walk_progress = 1.0
+
 	var customer_name: String = TUTORIAL_CUSTOMER_NAMES[tutorial_customer_index]
 
 	customer_motion_state = CustomerMotion.WAITING
@@ -631,9 +650,13 @@ func start_customer_walk_in() -> void:
 
 	customer_motion_state = CustomerMotion.ENTERING
 
-	# Continue from the saved walking progress.
 	var progress: float = clampf(
-		tutorial_customer_walk_progress, 0.0, 0.999
+		maxf(
+			tutorial_customer_walk_progress,
+			CustomerAlerts.get_walk_progress()
+		),
+		0.0,
+		0.999
 	)
 
 	tutorial_customer_walk_progress = progress
@@ -776,6 +799,10 @@ func on_customer_walk_finished() -> void:
 			# Save the fact that this arrival was announced across scene changes.
 			save_store_state()
 			print(customer_name, " arrived at the counter! Ring ring!")
+	
+		# Update the global customer state
+		CustomerAlerts.mark_counter_reached()
+
 
 	elif customer_motion_state == CustomerMotion.EXITING:
 		customer_motion_state = CustomerMotion.NONE
@@ -1095,12 +1122,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 						print("Purchased supplies: -$12.00")
 
 
+
 func update_bell_visibility() -> void:
+
 	bell_notification.visible = (
 		CustomerAlerts.customer_waiting
+		and CustomerAlerts.customer_at_counter
 		and customer_motion_state == CustomerMotion.WAITING
 		and CustomerAlerts.notifications_enabled()
 	)
+
 
 
 func _on_bell_notification_pressed() -> void:
@@ -1108,7 +1139,9 @@ func _on_bell_notification_pressed() -> void:
 		print("A customer is waiting at the counter!")
 		customer_interact_button.grab_focus()
 		
+
 func _on_customer_waiting_changed(is_waiting: bool) -> void:
+
 	if not is_waiting:
 		bell_notification.hide()
 		return
@@ -1116,10 +1149,19 @@ func _on_customer_waiting_changed(is_waiting: bool) -> void:
 	if not tutorial_customer_is_eligible():
 		return
 
-	if customer_motion_state == CustomerMotion.NONE:
+	# Customer finished walking, even if we were away
+	if CustomerAlerts.customer_at_counter:
+
+		restore_customer_at_counter()
+
+	# Customer has started entering
+	elif customer_motion_state == CustomerMotion.NONE:
+
 		show_waiting_customer()
-	elif customer_motion_state == CustomerMotion.WAITING:
+
+	else:
 		update_bell_visibility()
+
 
 
 

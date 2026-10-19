@@ -92,6 +92,15 @@ texture_normal = ExtResource("9_fsgxa")
 texture_pressed = ExtResource("8_mxlhg")
 texture_hover = ExtResource("10_hi8wy")
 
+[node name="CustomerImage" type="TextureRect" parent="." unique_id=479567377]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 72.0
+offset_right = 1216.0
+offset_bottom = 720.0
+mouse_filter = 0
+expand_mode = 1
+
 [node name="FrontCounter" type="TextureRect" parent="." unique_id=1361359526]
 layout_mode = 0
 offset_right = 1280.0
@@ -112,15 +121,6 @@ offset_right = 1280.0
 offset_bottom = 720.0
 mouse_filter = 2
 texture = ExtResource("11_nvomd")
-
-[node name="CustomerImage" type="TextureRect" parent="." unique_id=479567377]
-layout_mode = 0
-offset_left = 64.0
-offset_top = 72.0
-offset_right = 1216.0
-offset_bottom = 720.0
-mouse_filter = 0
-expand_mode = 1
 
 [node name="Shelf1RestockButton" type="TextureButton" parent="." unique_id=1195880706]
 layout_mode = 0

@@ -3,8 +3,6 @@ extends Control
 const RESTOCK_COST_CENTS: int = 500
 const REGULAR_CUSTOMER_CLUE_CHANCE: float = 0.20
 
-# At this point along the exit path, the leaving
-# customer moves behind the waiting customer.
 const EXIT_BEHIND_LINE_PROGRESS: float = 0.42
 
 var clock_label: Label
@@ -51,11 +49,6 @@ func update_clock_label() -> void:
 # TWO-LANE CUSTOMER MOVEMENT
 # ==================================================
 
-# Full-canvas sprite positions for the center aisle.
-# Index 0 is checkout.
-# Indices 1-3 are the waiting line.
-# Index 4 is the entrance at the doors.
-
 const LINE_POSITIONS = [
 	Vector2(64, 72),
 	Vector2(370, 128),
@@ -72,8 +65,6 @@ const LINE_SIZES = [
 	Vector2(346, 195)
 ]
 
-# Customers leave on the LEFT.
-# They step sideways first, then walk toward the doors.
 const EXIT_SIDE_POSITION = Vector2(20, 110)
 const EXIT_SIDE_SIZE = Vector2(1000, 563)
 
@@ -107,7 +98,6 @@ func setup_regular_customer_line() -> void:
 
 	add_child(regular_line_layer)
 
-	# Create from back to front for correct layering.
 	for i in range(CustomerLine.MAX_CUSTOMERS - 1, -1, -1):
 
 		var sprite := TextureRect.new()
@@ -151,83 +141,6 @@ func setup_regular_customer_line() -> void:
 
 	add_child(regular_counter_layer)
 
-	
-	# ==========================================
-	# STORE DRAWING ORDER
-	# ==========================================
-
-	# UI stays above all environment layers.
-	var ui_front: Node = shelf_1_button
-
-	# Night windows stay behind the shelves.
-	move_child(night_windows, 1)
-
-	# Door sign stays behind the customers.
-	place_store_layer_before(
-		open_toggle, ui_front
-	)
-
-	# Waiting customers appear in front of shelves.
-	place_store_layer_before(
-		regular_line_layer, ui_front
-	)
-
-	# Leaving customers share the queue depth.
-	place_store_layer_before(
-		regular_exit_layer, ui_front
-	)
-
-	# Checkout customer stays in front of the queue.
-	place_store_layer_before(
-		regular_counter_layer, ui_front
-	)
-
-	# Day 0 tutorial customer.
-	place_store_layer_before(
-		customer_image, ui_front
-	)
-
-	# Front counter stays in front of customers.
-	place_store_layer_before(
-		$FrontCounter, ui_front
-	)
-
-	# NIGHT OVERLAY
-	# Darkens the shelves, waiting customers,
-	# checkout customer, AND front counter.
-	place_store_layer_before(
-		night_overlay, ui_front
-	)
-
-	# LIGHTS OVERLAY
-	# Above the Night Overlay so the lights
-	# remain bright and illuminate the store.
-	place_store_layer_before(
-		lights_overlay, ui_front
-	)
-
-	# Overlays should not block mouse clicks.
-	night_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lights_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	update_regular_customer_visuals()
-
-
-
-
-# Place a store layer directly before another node.
-# This keeps our drawing order predictable.
-func place_store_layer_before(
-	layer: Node,
-	front_node: Node
-) -> void:
-
-	var target_index: int = front_node.get_index()
-
-	if layer.get_index() < target_index:
-		target_index -= 1
-
-	move_child(layer, target_index)
 
 # ==================================================
 # CHARACTER TEXTURES
@@ -375,12 +288,6 @@ func update_regular_customer_visuals() -> void:
 	# ==========================================
 	# CHECKOUT CUSTOMER DRAWING ORDER
 	# ==========================================
-
-	# The front customer stays behind the lights
-	# while walking toward checkout.
-	#
-	# Once they reach the counter, move their
-	# sprite ABOVE the lights overlay.
 
 	if not regular_line_sprites.is_empty():
 
@@ -922,8 +829,14 @@ func _ready() -> void:
 
 	print("Current time: ", GameClock.get_time_string())
 	
+	
 	# Prepare the discovery popup
 	setup_discovery_popup()
+
+	# Apply the store drawing order after
+	# all customer layers have been created.
+	setup_store_draw_order()
+
 
 func _exit_tree() -> void:
 	if (
@@ -1073,6 +986,110 @@ func _on_open_toggle_toggled(toggled_on: bool) -> void:
 	update_tutorial_customer()
 
 
+# ==================================================
+# STORE DRAWING ORDER
+# ==================================================
+
+func setup_store_draw_order() -> void:
+
+	# Night windows sit behind store objects.
+	night_windows.z_as_relative = false
+	night_windows.z_index = 1
+
+	# Shelf items stay behind customers.
+	for shelf in [shelf_1, shelf_2, shelf_3, shelf_4]:
+		shelf.z_as_relative = false
+		shelf.z_index = 2
+
+	# Walking, waiting, and departing customers.
+	# Keep both at the same Z so move_child()
+	# can still control who appears in front.
+	regular_line_layer.z_as_relative = false
+	regular_line_layer.z_index = 10
+
+	regular_exit_layer.z_as_relative = false
+	regular_exit_layer.z_index = 10
+	
+	# Door sign should be in front of the window art,
+	# but still under the night darkening overlay.
+	open_toggle.z_as_relative = false
+	open_toggle.z_index = 10
+
+	# Checkout customers stay in front of the queue,
+	# but BEHIND the counter and night overlay.
+	regular_counter_layer.z_as_relative = false
+	regular_counter_layer.z_index = 11
+
+	# Day 0 tutorial customer.
+	customer_image.z_as_relative = false
+	customer_image.z_index = 11
+
+	# Find the foreground counter image.
+	# Supports FrontCounter and CounterFront naming.
+	var front_counter_found: bool = false
+
+	for candidate in find_children(
+		"*", "CanvasItem", true, false
+	):
+		var visual := candidate as CanvasItem
+		var node_name := str(visual.name).to_lower()
+		node_name = node_name.replace("_", "")
+		node_name = node_name.replace(" ", "")
+		node_name = node_name.replace("-", "")
+
+		if (
+			node_name.contains("frontcounter")
+			or node_name.contains("counterfront")
+		):
+			visual.z_as_relative = false
+			visual.z_index = 20
+			front_counter_found = true
+
+	if not front_counter_found:
+		push_warning(
+			"Front counter not found. Check its node name!"
+		)
+
+	# Night darkness covers customers AND counter.
+	night_overlay.z_as_relative = false
+	night_overlay.z_index = 30
+	night_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	# Lights appear ABOVE the darkness.
+	lights_overlay.z_as_relative = false
+	lights_overlay.z_index = 40
+	lights_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	night_windows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	# ALL notifications and interactive alert buttons
+	# appear ABOVE BOTH overlays.
+	for candidate in find_children(
+		"*", "CanvasItem", true, false
+	):
+		var visual := candidate as CanvasItem
+		var node_name := str(visual.name).to_lower()
+		node_name = node_name.replace("_", "")
+		node_name = node_name.replace(" ", "")
+		node_name = node_name.replace("-", "")
+
+		if (
+			node_name.contains("notification")
+			or node_name.contains("bell")
+			or node_name.contains("restockbutton")
+			or node_name.contains("interactbutton")
+			or node_name == "nextdaybutton"
+		):
+			visual.z_as_relative = false
+			visual.z_index = 50
+
+	# Keep the clock and balance readable at night.
+	clock_label.z_as_relative = false
+	clock_label.z_index = 50
+
+	balance_label.z_as_relative = false
+	balance_label.z_index = 50
+
 
 # ==================================================
 # DAY / NIGHT VISUALS
@@ -1086,12 +1103,6 @@ func update_store_visuals() -> void:
 	night_overlay.visible = is_night
 	night_windows.visible = is_night
 	lights_overlay.visible = is_night
-
-	# OPEN / CLOSED sign.
-	# Button pressed = Store OPEN = Red CLOSED sign.
-	# Button normal = Store CLOSED = Green OPEN sign.
-
-	update_open_toggle_appearance()
 
 	# Check whether Next Day should be visible.
 	update_next_day_button()

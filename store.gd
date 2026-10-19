@@ -515,8 +515,7 @@ The bell appears only after someone finishes walking up. Tap the customer to com
 You can explore your Notebook or Habitat while a customer is still walking. They'll keep approaching the counter in the background."""
 
 
-@onready var tutorial_label: Label = $TutorialLabel
-
+@onready var tutorial_label: Label = get_node_or_null("TutorialLabel") as Label
 
 # ==================================================
 # SAVE FILE
@@ -800,6 +799,9 @@ func _ready() -> void:
 	CustomerAlerts.waiting_changed.connect(
 		_on_customer_waiting_changed
 	)
+
+	# Restore the yellow tutorial instructions.
+	setup_yellow_tutorial_label()
 
 	# Restore tutorial progress.
 	update_tutorial_hint()
@@ -1163,9 +1165,48 @@ func update_balance_label() -> void:
 
 
 # ==================================================
-# TUTORIAL INSTRUCTIONS
+# YELLOW TUTORIAL INSTRUCTIONS
 # ==================================================
 
+func setup_yellow_tutorial_label() -> void:
+
+	# Restore the label if it was deleted from the scene.
+	if not is_instance_valid(tutorial_label):
+
+		tutorial_label = Label.new()
+		tutorial_label.name = "TutorialLabel"
+
+		tutorial_label.position = Vector2(150, 20)
+		tutorial_label.size = Vector2(850, 75)
+
+		tutorial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tutorial_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+		tutorial_label.add_theme_font_size_override(
+			"font_size", 24
+		)
+
+		add_child(tutorial_label)
+
+	# Keep the instructions yellow.
+	tutorial_label.add_theme_color_override(
+		"font_color", Color.YELLOW
+	)
+
+	tutorial_label.add_theme_color_override(
+		"font_outline_color", Color.BLACK
+	)
+
+	tutorial_label.add_theme_constant_override(
+		"outline_size", 4
+	)
+
+	# Instructions must appear ABOVE the night overlay.
+	tutorial_label.z_as_relative = false
+	tutorial_label.z_index = 60
+
+	tutorial_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func update_tutorial_hint() -> void:
 

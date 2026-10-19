@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://bi8u7ysp0rtsa"]
+[gd_scene format=3 uid="uid://cbo36jqhg6krm"]
 
 [ext_resource type="Texture2D" uid="uid://c0vcvv4760xm7" path="res://assets/backgrounds/tank_select_background.png" id="1_3d8m1"]
 [ext_resource type="Script" uid="uid://dylmaopyyatbx" path="res://habitat.gd" id="1_jy8ym"]

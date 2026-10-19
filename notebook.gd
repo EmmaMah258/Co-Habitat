@@ -60,6 +60,11 @@ var closed_tab_buttons: Array[TextureButton] = []
 func _ready() -> void:
 
 	CustomerAlerts.waiting_changed.connect(_on_customer_waiting_changed)
+	
+	CustomerLine.line_changed.connect(
+		_on_regular_line_changed
+	)
+	
 	GameClock.time_changed.connect(_on_time_changed)
 
 	update_balance_label()
@@ -90,14 +95,29 @@ func _ready() -> void:
 
 
 
+
 func _on_customer_waiting_changed(is_waiting: bool) -> void:
 
-	# Only notify once the customer reaches the counter
-	bell_notification.visible = (
+	var tutorial_customer_ready: bool = (
 		is_waiting
 		and CustomerAlerts.customer_at_counter
+	)
+
+	var regular_customer_ready: bool = (
+		CustomerLine.front_ready()
+	)
+
+	bell_notification.visible = (
+		(tutorial_customer_ready or regular_customer_ready)
 		and CustomerAlerts.notifications_enabled()
 	)
+
+
+func _on_regular_line_changed() -> void:
+	_on_customer_waiting_changed(
+		CustomerAlerts.customer_waiting
+	)
+
 
 
 func _on_time_changed() -> void:

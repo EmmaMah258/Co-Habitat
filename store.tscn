@@ -40,27 +40,34 @@ offset_right = 40.0
 offset_bottom = 40.0
 texture = ExtResource("2_3hi0p")
 
+[node name="NightWindows" type="TextureRect" parent="." unique_id=782854940]
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = ExtResource("8_q7j3g")
+
 [node name="Shelf1" type="TextureRect" parent="." unique_id=1928164791]
 visible = false
 layout_mode = 0
-offset_right = 40.0
-offset_bottom = 40.0
+offset_right = 1280.0
+offset_bottom = 720.0
 mouse_filter = 2
 texture = ExtResource("3_a4gqu")
 
 [node name="Shelf2" type="TextureRect" parent="." unique_id=1675974315]
 visible = false
 layout_mode = 0
-offset_right = 40.0
-offset_bottom = 40.0
+offset_right = 1280.0
+offset_bottom = 720.0
 mouse_filter = 2
 texture = ExtResource("4_mxlhg")
 
 [node name="Shelf3" type="TextureRect" parent="." unique_id=52521686]
 visible = false
 layout_mode = 0
-offset_right = 40.0
-offset_bottom = 40.0
+offset_right = 1280.0
+offset_bottom = 720.0
 mouse_filter = 2
 texture = ExtResource("5_fsgxa")
 
@@ -71,13 +78,6 @@ offset_right = 1280.0
 offset_bottom = 720.0
 mouse_filter = 2
 texture = ExtResource("6_ecxbg")
-
-[node name="NightWindows" type="TextureRect" parent="." unique_id=782854940]
-layout_mode = 0
-offset_right = 1280.0
-offset_bottom = 720.0
-mouse_filter = 2
-texture = ExtResource("8_q7j3g")
 
 [node name="OpenToggle" type="TextureButton" parent="." unique_id=551265722]
 layout_mode = 0
@@ -91,6 +91,20 @@ button_pressed = true
 texture_normal = ExtResource("9_fsgxa")
 texture_pressed = ExtResource("8_mxlhg")
 texture_hover = ExtResource("10_hi8wy")
+
+[node name="FrontCounter" type="TextureRect" parent="." unique_id=1361359526]
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = ExtResource("7_hayl1")
+
+[node name="NightOverlay" type="TextureRect" parent="." unique_id=1452367303]
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = ExtResource("7_ecxbg")
 
 [node name="LightsOverlay" type="TextureRect" parent="." unique_id=1635812335]
 layout_mode = 0
@@ -107,20 +121,6 @@ offset_right = 1216.0
 offset_bottom = 720.0
 mouse_filter = 0
 expand_mode = 1
-
-[node name="FrontCounter" type="TextureRect" parent="." unique_id=1361359526]
-layout_mode = 0
-offset_right = 1280.0
-offset_bottom = 720.0
-mouse_filter = 2
-texture = ExtResource("7_hayl1")
-
-[node name="NightOverlay" type="TextureRect" parent="." unique_id=1452367303]
-layout_mode = 0
-offset_right = 1280.0
-offset_bottom = 720.0
-mouse_filter = 2
-texture = ExtResource("7_ecxbg")
 
 [node name="Shelf1RestockButton" type="TextureButton" parent="." unique_id=1195880706]
 layout_mode = 0

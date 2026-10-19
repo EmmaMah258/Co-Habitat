@@ -1,6 +1,11 @@
 extends Control
 
 const RESTOCK_COST_CENTS: int = 500
+const REGULAR_CUSTOMER_CLUE_CHANCE: float = 0.20
+
+# At this point along the exit path, the leaving
+# customer moves behind the waiting customer.
+const EXIT_BEHIND_LINE_PROGRESS: float = 0.42
 
 var clock_label: Label
 
@@ -42,6 +47,524 @@ func update_clock_label() -> void:
 		clock_label.text = GameClock.get_time_string()
 
 
+# ==================================================
+# TWO-LANE CUSTOMER MOVEMENT
+# ==================================================
+
+# Full-canvas sprite positions for the center aisle.
+# Index 0 is checkout.
+# Indices 1-3 are the waiting line.
+# Index 4 is the entrance at the doors.
+
+const LINE_POSITIONS = [
+	Vector2(64, 72),
+	Vector2(370, 128),
+	Vector2(470, 126),
+	Vector2(530, 139),
+	Vector2(467, 160)
+]
+
+const LINE_SIZES = [
+	Vector2(1152, 648),
+	Vector2(780, 439),
+	Vector2(560, 315),
+	Vector2(420, 236),
+	Vector2(346, 195)
+]
+
+# Customers leave on the LEFT.
+# They step sideways first, then walk toward the doors.
+const EXIT_SIDE_POSITION = Vector2(20, 110)
+const EXIT_SIDE_SIZE = Vector2(1000, 563)
+
+const EXIT_DOOR_POSITION = Vector2(420, 160)
+const EXIT_DOOR_SIZE = Vector2(346, 195)
+
+var regular_line_layer: Control
+var regular_exit_layer: Control
+var regular_counter_layer: Control
+
+var regular_line_sprites: Array[TextureRect] = []
+var regular_exit_sprites: Array[TextureRect] = []
+
+var regular_texture_cache: Dictionary = {}
+
+
+# ==================================================
+# CREATE THE TWO VISUAL LAYERS
+# ==================================================
+
+
+func setup_regular_customer_line() -> void:
+
+	# ==========================================
+	# INCOMING AND WAITING CUSTOMERS
+	# ==========================================
+
+	regular_line_layer = Control.new()
+	regular_line_layer.name = "RegularCustomerLine"
+	regular_line_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	add_child(regular_line_layer)
+
+	# Create from back to front for correct layering.
+	for i in range(CustomerLine.MAX_CUSTOMERS - 1, -1, -1):
+
+		var sprite := TextureRect.new()
+		sprite.name = "LineCustomer%d" % i
+		sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sprite.stretch_mode = TextureRect.STRETCH_SCALE
+		sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		regular_line_layer.add_child(sprite)
+		regular_line_sprites.insert(0, sprite)
+
+	# ==========================================
+	# DEPARTING CUSTOMERS
+	# ==========================================
+
+	regular_exit_layer = Control.new()
+	regular_exit_layer.name = "RegularCustomerExits"
+	regular_exit_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	add_child(regular_exit_layer)
+
+	for i in range(CustomerLine.MAX_CUSTOMERS):
+
+		var sprite := TextureRect.new()
+		sprite.name = "ExitingCustomer%d" % i
+		sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sprite.stretch_mode = TextureRect.STRETCH_SCALE
+		sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		regular_exit_layer.add_child(sprite)
+		regular_exit_sprites.append(sprite)
+
+	
+	# ==========================================
+	# CHECKOUT CUSTOMER LAYER
+	# ==========================================
+
+	regular_counter_layer = Control.new()
+	regular_counter_layer.name = "RegularCounterCustomer"
+	regular_counter_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	add_child(regular_counter_layer)
+
+	
+	# ==========================================
+	# STORE DRAWING ORDER
+	# ==========================================
+
+	# UI stays above all environment layers.
+	var ui_front: Node = shelf_1_button
+
+	# Night windows stay behind the shelves.
+	move_child(night_windows, 1)
+
+	# Door sign stays behind the customers.
+	place_store_layer_before(
+		open_toggle, ui_front
+	)
+
+	# Waiting customers appear in front of shelves.
+	place_store_layer_before(
+		regular_line_layer, ui_front
+	)
+
+	# Leaving customers share the queue depth.
+	place_store_layer_before(
+		regular_exit_layer, ui_front
+	)
+
+	# Checkout customer stays in front of the queue.
+	place_store_layer_before(
+		regular_counter_layer, ui_front
+	)
+
+	# Day 0 tutorial customer.
+	place_store_layer_before(
+		customer_image, ui_front
+	)
+
+	# Front counter stays in front of customers.
+	place_store_layer_before(
+		$FrontCounter, ui_front
+	)
+
+	# NIGHT OVERLAY
+	# Darkens the shelves, waiting customers,
+	# checkout customer, AND front counter.
+	place_store_layer_before(
+		night_overlay, ui_front
+	)
+
+	# LIGHTS OVERLAY
+	# Above the Night Overlay so the lights
+	# remain bright and illuminate the store.
+	place_store_layer_before(
+		lights_overlay, ui_front
+	)
+
+	# Overlays should not block mouse clicks.
+	night_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lights_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	update_regular_customer_visuals()
+
+
+
+
+# Place a store layer directly before another node.
+# This keeps our drawing order predictable.
+func place_store_layer_before(
+	layer: Node,
+	front_node: Node
+) -> void:
+
+	var target_index: int = front_node.get_index()
+
+	if layer.get_index() < target_index:
+		target_index -= 1
+
+	move_child(layer, target_index)
+
+# ==================================================
+# CHARACTER TEXTURES
+# ==================================================
+
+func get_regular_customer_texture(
+	customer_name: String,
+	direction: String,
+	frame: int
+) -> Texture2D:
+
+	var key: String = "%s_%s_%d" % [
+		customer_name,
+		direction,
+		frame
+	]
+
+	if not regular_texture_cache.has(key):
+		regular_texture_cache[key] = get_customer_texture(
+			customer_name,
+			direction,
+			frame
+		)
+
+	return regular_texture_cache[key]
+
+
+# ==================================================
+# SMOOTH QUEUE POSITIONING
+# ==================================================
+
+func get_line_transform(depth: float) -> Dictionary:
+
+	depth = clampf(depth, 0.0, 4.0)
+
+	var index: int = clampi(
+		int(floor(depth)),
+		0,
+		LINE_POSITIONS.size() - 2
+	)
+
+	var fraction: float = depth - float(index)
+
+	return {
+		"position": LINE_POSITIONS[index].lerp(
+			LINE_POSITIONS[index + 1],
+			fraction
+		),
+		"size": LINE_SIZES[index].lerp(
+			LINE_SIZES[index + 1],
+			fraction
+		)
+	}
+
+
+# ==================================================
+# LEFT-SIDE EXIT PATH
+# ==================================================
+
+func get_exit_transform(progress: float) -> Dictionary:
+
+	progress = clampf(progress, 0.0, 1.0)
+
+	var position_now: Vector2
+	var size_now: Vector2
+
+	# First, step left away from the checkout line.
+	if progress < 0.22:
+
+		var side_fraction: float = progress / 0.22
+
+		position_now = CUSTOMER_COUNTER_POSITION.lerp(
+			EXIT_SIDE_POSITION,
+			side_fraction
+		)
+
+		size_now = CUSTOMER_COUNTER_SIZE.lerp(
+			EXIT_SIDE_SIZE,
+			side_fraction
+		)
+
+	# Then walk straight back toward the doors.
+	else:
+
+		var walk_fraction: float = (
+			progress - 0.22
+		) / 0.78
+
+		position_now = EXIT_SIDE_POSITION.lerp(
+			EXIT_DOOR_POSITION,
+			walk_fraction
+		)
+
+		size_now = EXIT_SIDE_SIZE.lerp(
+			EXIT_DOOR_SIZE,
+			walk_fraction
+		)
+
+	return {
+		"position": position_now,
+		"size": size_now
+	}
+
+
+# ==================================================
+# QUEUE NOTIFICATIONS
+# ==================================================
+
+func _on_regular_customer_line_changed() -> void:
+	update_regular_customer_visuals()
+
+
+# ==================================================
+# DRAW BOTH CUSTOMER LANES
+# ==================================================
+
+
+func get_regular_walk_frame() -> int:
+
+	var step: int = int(
+		Time.get_ticks_msec() / 160.0
+	) % 4
+
+	match step:
+		0:
+			return 1  # Walk1
+		2:
+			return 2  # Walk2
+		_:
+			return 0  # Standing frame
+
+
+func update_regular_customer_visuals() -> void:
+
+	if not is_instance_valid(regular_line_layer):
+		return
+
+	var regular_mode: bool = (
+		(GameClock.get_day() > 0 or CustomerLine.tutorial_completed)
+		and not tutorial_customer_exit_pending
+		and customer_motion_state != CustomerMotion.EXITING
+	)
+	
+	
+	# ==========================================
+	# CHECKOUT CUSTOMER DRAWING ORDER
+	# ==========================================
+
+	# The front customer stays behind the lights
+	# while walking toward checkout.
+	#
+	# Once they reach the counter, move their
+	# sprite ABOVE the lights overlay.
+
+	if not regular_line_sprites.is_empty():
+
+		var front_sprite: TextureRect = regular_line_sprites[0]
+
+		var target_layer: Control = regular_line_layer
+
+		if regular_mode and CustomerLine.front_ready():
+			target_layer = regular_counter_layer
+
+		# Only switch parents when needed.
+		if front_sprite.get_parent() != target_layer:
+			front_sprite.reparent(target_layer, false)
+	
+	# ==========================================
+	# DYNAMIC CUSTOMER LAYER ORDER
+	# ==========================================
+
+	# By default, the exit layer stays behind the line.
+	var leaving_should_be_in_front: bool = false
+
+	# Check how far the departing customer has walked.
+	if not CustomerLine.leaving_customers.is_empty():
+
+		var exit_progress: float = float(
+			CustomerLine.leaving_customers[0].get(
+				"progress", 0.0
+			)
+		)
+
+		# Keep them in front until they pass our
+		# chosen point along the exit path.
+		leaving_should_be_in_front = (
+			exit_progress < EXIT_BEHIND_LINE_PROGRESS
+		)
+
+	# Check the current drawing order.
+	var exit_is_in_front: bool = (
+		regular_exit_layer.get_index()
+		> regular_line_layer.get_index()
+	)
+
+	# Only reorder when the desired order changes.
+	if leaving_should_be_in_front != exit_is_in_front:
+
+		move_child(
+			regular_exit_layer,
+			regular_line_layer.get_index()
+		)
+
+	# ==========================================
+	# INCOMING AND WAITING CUSTOMERS
+	# ==========================================
+
+	for i in range(regular_line_sprites.size()):
+
+		var sprite: TextureRect = regular_line_sprites[i]
+
+		if (
+			not regular_mode
+			or i >= CustomerLine.customers.size()
+		):
+			sprite.hide()
+			continue
+
+		var entry: Dictionary = CustomerLine.customers[i]
+		var customer_name: String = str(entry["name"])
+		var depth: float = float(entry.get("depth", 4.0))
+
+		var transform_data: Dictionary
+
+		# Empty line? Walk directly from the doors to checkout!
+		if i == 0 and bool(entry.get("direct_to_counter", false)):
+
+			var progress: float = clampf(
+				1.0 - depth / 4.0,
+				0.0,
+				1.0
+			)
+
+			# Same smooth movement used by the Day 0 customer.
+			var eased_progress: float = (
+				1.0 - cos(PI * progress)
+			) / 2.0
+
+			transform_data = {
+				"position": CUSTOMER_DOOR_POSITION.lerp(
+					CUSTOMER_COUNTER_POSITION,
+					eased_progress
+				),
+				"size": CUSTOMER_DOOR_SIZE.lerp(
+					CUSTOMER_COUNTER_SIZE,
+					eased_progress
+				)
+			}
+
+		else:
+			# Otherwise, follow the normal queue positions.
+			transform_data = get_line_transform(depth)
+
+		# Compare the customer's position with their actual
+		# destination, not just their index in the line.
+		var target_depth: float = float(
+			entry.get("target_depth", float(i))
+		)
+
+		var moving: bool = (
+			abs(depth - target_depth) > 0.01
+		)
+
+		# Frame 0 is the stationary Front.png image.
+		var frame: int = 0
+
+		# Only animate while actually moving.
+		if moving:
+			frame = get_regular_walk_frame()
+
+		sprite.position = transform_data["position"]
+		sprite.size = transform_data["size"]
+
+		sprite.texture = get_regular_customer_texture(
+			customer_name,
+			"Front",
+			frame
+		)
+
+		sprite.show()
+
+	# ==========================================
+	# DEPARTING CUSTOMERS
+	# ==========================================
+
+	for i in range(regular_exit_sprites.size()):
+
+		var sprite: TextureRect = regular_exit_sprites[i]
+
+		if (
+			not regular_mode
+			or i >= CustomerLine.leaving_customers.size()
+		):
+			sprite.hide()
+			continue
+
+		var entry: Dictionary = CustomerLine.leaving_customers[i]
+		var customer_name: String = str(entry["name"])
+
+		var progress: float = float(
+			entry.get("progress", 0.0)
+		)
+
+		var transform_data: Dictionary = get_exit_transform(
+			progress
+		)
+
+		var frame: int = 0
+
+		if float(entry.get("wait", 0.0)) <= 0.0:
+			frame = get_regular_walk_frame()
+
+		sprite.position = transform_data["position"]
+		sprite.size = transform_data["size"]
+
+		sprite.texture = get_regular_customer_texture(
+			customer_name,
+			"Back",
+			frame
+		)
+
+		sprite.show()
+
+	# ==========================================
+	# CHECKOUT BUTTON AND BELL
+	# ==========================================
+
+	if regular_mode:
+
+		var customer_ready: bool = CustomerLine.front_ready()
+
+		customer_interact_button.visible = customer_ready
+
+		bell_notification.visible = (
+			customer_ready
+			and CustomerAlerts.notifications_enabled()
+		)
 
 # ==================================================
 # DAY 0 TUTORIAL
@@ -185,6 +708,7 @@ const DISCOVERY_ANIMAL_NAMES = {
 }
 
 var discovery_popup: AcceptDialog
+var all_clues_message_seen: bool = false
 
 
 # ==========================================
@@ -206,14 +730,22 @@ func setup_discovery_popup() -> void:
 # SHOW DISCOVERY POPUP
 # ==========================================
 
-func show_discovery_popup(animal_id: String) -> void:
+
+func show_discovery_popup(
+	animal_id: String,
+	amount_cents: int = 1500
+) -> void:
 
 	var animal_name: String = str(
 		DISCOVERY_ANIMAL_NAMES.get(animal_id, "an animal")
 	)
 
+	discovery_popup.title = "New Discovery!"
+
 	discovery_popup.dialog_text = (
-		"Your customer bought $15.00 in supplies!\n\n"
+		"Your customer bought "
+		+ MoneyManager.format_money(amount_cents)
+		+ " in supplies!\n\n"
 		+ "You earned a clue about " + animal_name + "!\n\n"
 		+ "Open the Critter Notebook. Yellow clue buttons mean "
 		+ "a note is ready to reveal. Gray buttons mean "
@@ -221,6 +753,17 @@ func show_discovery_popup(animal_id: String) -> void:
 	)
 
 	discovery_popup.popup_centered(Vector2i(580, 270))
+
+
+func all_animal_clues_collected() -> bool:
+
+	for animal_id in NotebookClues.ANIMAL_IDS:
+		for i in range(NotebookClues.CLUES_PER_ANIMAL):
+
+			if not NotebookClues.is_earned(animal_id, i):
+				return false
+
+	return true
 
 
 # ==================================================
@@ -318,6 +861,13 @@ func _ready() -> void:
 	# Load saved store information.
 	load_store_state()
 	
+	# Synchronize regular customers with the saved shop.
+	CustomerLine.set_tutorial_completed(
+		tutorial_customer_served
+		and not tutorial_customer_exit_pending
+	)
+	CustomerLine.set_shop_open(open_toggle.button_pressed)
+	
 	setup_clock_label()
 
 	# Resume automatic time for an already-open store.
@@ -348,6 +898,14 @@ func _ready() -> void:
 	update_tutorial_hint()
 	update_tutorial_customer()
 	
+	
+	# Create the regular checkout line.
+	setup_regular_customer_line()
+
+	CustomerLine.line_changed.connect(
+		_on_regular_customer_line_changed
+	)
+
 	
 	# Add help button and first-time welcome.
 	TutorialGuide.add_help_button(
@@ -501,9 +1059,14 @@ func _on_open_toggle_toggled(toggled_on: bool) -> void:
 	update_next_day_button()
 	# Save before requesting an arrival: the autoload checks this file.
 	
+
 	save_store_state()
 
+	# Start or stop regular customer arrivals.
+	CustomerLine.set_shop_open(toggled_on)
+
 	# Start the automatic clock after the first opening.
+
 	if toggled_on:
 		GameClock.start_clock()
 
@@ -908,27 +1471,27 @@ func start_customer_walk_out() -> void:
 	customer_move_tween.finished.connect(on_customer_walk_finished)
 
 
+
 func set_customer_exit_progress(progress: float) -> void:
+
 	tutorial_customer_exit_progress = progress
 
-	# Match the smooth movement used when entering.
 	var eased_progress: float = (
 		1.0 - cos(PI * progress)
 	) / 2.0
 
-	# Move from counter to doors.
-	customer_image.position = CUSTOMER_COUNTER_POSITION.lerp(
-		CUSTOMER_DOOR_POSITION,
+	# Use the same left-side exit as regular customers.
+	var transform_data: Dictionary = get_exit_transform(
 		eased_progress
 	)
 
-	# Shrink from counter size to door size.
-	customer_image.size = CUSTOMER_COUNTER_SIZE.lerp(
-		CUSTOMER_DOOR_SIZE,
-		eased_progress
-	)
+	customer_image.position = transform_data["position"]
+	customer_image.size = transform_data["size"]
+
 
 func _process(delta: float) -> void:
+	update_regular_customer_visuals()
+	
 	if (
 		customer_motion_state != CustomerMotion.ENTERING
 		and customer_motion_state != CustomerMotion.EXITING
@@ -986,12 +1549,18 @@ func on_customer_walk_finished() -> void:
 		customer_interact_button.hide()
 		bell_notification.hide()
 
-		print(customer_name, " walked back through the glass doors!")
 		walk_frames.clear()
 
 		# Save departure completion BEFORE advancing time.
-		# This prevents duplicate time charges after scene changes.
 		save_store_state()
+
+		# The first tutorial customer must fully leave
+		# before regular customers can begin arriving.
+		if GameClock.get_day() == 0 and tutorial_customer_served:
+			CustomerLine.set_tutorial_completed(true)
+
+		# Update the checkout visuals.
+		update_regular_customer_visuals()
 
 		# Charge the 15 minutes exactly once.
 		GameClock.advance_time(15)
@@ -1000,7 +1569,27 @@ func on_customer_walk_finished() -> void:
 	walk_frames.clear()
 
 
+# ==================================================
+# CUSTOMER CHECKOUT
+# ==================================================
+
 func _on_customer_interact_button_pressed() -> void:
+
+	# Don't allow checkout while the tutorial customer
+	# is still walking out of the store.
+	if (
+		tutorial_customer_exit_pending
+		or customer_motion_state == CustomerMotion.EXITING
+	):
+		return
+
+	# Regular customers use our new checkout system.
+	if GameClock.get_day() > 0 or tutorial_customer_served:
+		if CustomerLine.front_ready():
+			checkout_regular_customer()
+		return
+
+	# Make sure our tutorial customer is ready.
 	if (
 		not tutorial_customer_is_eligible()
 		or customer_motion_state != CustomerMotion.WAITING
@@ -1008,48 +1597,55 @@ func _on_customer_interact_button_pressed() -> void:
 	):
 		return
 
-	var customer_name: String = TUTORIAL_CUSTOMER_NAMES[tutorial_customer_index]
-	customer_motion_state = CustomerMotion.EXITING
+	var customer_name: String = TUTORIAL_CUSTOMER_NAMES[
+		tutorial_customer_index
+	]
 
-	# Remember that the customer needs to leave.
+	# ==========================================
+	# PROCESS THE TUTORIAL PURCHASE
+	# ==========================================
+
+	# Mark the customer as leaving immediately.
+	customer_motion_state = CustomerMotion.EXITING
 	tutorial_customer_exit_pending = true
 	tutorial_customer_exit_progress = 0.0
 
-
-	# Record the purchase exactly once, before any day transition.
+	# Record the purchase exactly once.
 	tutorial_customer_served = true
 	MoneyManager.add_shopping_sale(1500)
 	save_store_state()
 
+	print(customer_name, " purchased $15.00 in supplies!")
+
 	# ==========================================
-	# AWARD ONE RANDOM ANIMAL CLUE
+	# AWARD AN ANIMAL CLUE
 	# ==========================================
 
 	var new_clue: Dictionary = NotebookClues.grant_random_clue()
 
 	if not new_clue.is_empty():
-
-		# Show the reward inside the actual game!
 		show_discovery_popup(str(new_clue["animal"]))
-
 	else:
-		print("All animal clues have already been earned!")
+		discovery_popup.title = "Purchase Complete!"
+		discovery_popup.dialog_text = (
+			customer_name
+			+ " purchased $15.00 in supplies!"
+		)
+		discovery_popup.popup_centered(Vector2i(500, 200))
 
 	# ==========================================
-	# FINISH CUSTOMER INTERACTION
+	# FINISH THE TUTORIAL CHECKOUT
 	# ==========================================
 
+	# Remove the tutorial notification.
 	CustomerAlerts.cancel_customer()
 	update_tutorial_hint()
 
-
-	# Hide the purchase button immediately.
+	# Prevent another purchase during departure.
 	customer_interact_button.hide()
 	bell_notification.hide()
 
-	print(customer_name, " purchased $15.00 of supplies!")
-
-	# Let the customer linger before leaving.
+	# Let the customer linger at the counter briefly.
 	await get_tree().create_timer(
 		CUSTOMER_AFTER_PURCHASE_DELAY
 	).timeout
@@ -1057,8 +1653,110 @@ func _on_customer_interact_button_pressed() -> void:
 	if not is_inside_tree():
 		return
 
+	# Finally, begin walking back toward the doors!
 	start_customer_walk_out()
 
+
+# ==================================================
+# REGULAR CUSTOMER CHECKOUT
+# ==================================================
+
+func checkout_regular_customer() -> void:
+
+	# Only serve someone who has reached the counter.
+	if not CustomerLine.front_ready():
+		return
+
+	var customer: Dictionary = CustomerLine.serve_front()
+
+	if customer.is_empty():
+		return
+
+	var customer_name: String = str(customer["name"])
+	var purchase_amount: int = int(
+		customer["amount_cents"]
+	)
+
+	# ==========================================
+	# RANDOMIZED PURCHASE
+	# ==========================================
+
+	MoneyManager.add_shopping_sale(purchase_amount)
+
+	print(
+		customer_name,
+		" purchased ",
+		MoneyManager.format_money(purchase_amount),
+		" in supplies!"
+	)
+
+
+	# ==========================================
+	# RANDOM ANIMAL CLUE
+	# ==========================================
+
+	var new_clue: Dictionary = {}
+
+	# Only 20% of regular customers share a clue.
+	if (
+		not all_animal_clues_collected()
+		and randf() < REGULAR_CUSTOMER_CLUE_CHANCE
+	):
+		new_clue = NotebookClues.grant_random_clue()
+
+
+	if not new_clue.is_empty():
+
+		# Was this the final animal clue?
+		if all_animal_clues_collected():
+
+			all_clues_message_seen = true
+			save_store_state()
+
+			discovery_popup.title = "All Clues Collected!"
+			discovery_popup.dialog_text = (
+				"Congratulations!\n\n"
+				+ "You've earned all 18 animal-care clues!\n\n"
+				+ "Visit your Critter Notebook to reveal "
+				+ "any notes you haven't read yet."
+			)
+
+			discovery_popup.popup_centered(Vector2i(580, 260))
+
+		else:
+			show_discovery_popup(
+				str(new_clue["animal"]),
+				purchase_amount
+			)
+
+	# Existing saves may already have all the clues.
+	# Display this message once, then never again.
+	elif (
+		all_animal_clues_collected()
+		and not all_clues_message_seen
+	):
+
+		all_clues_message_seen = true
+		save_store_state()
+
+		discovery_popup.title = "All Clues Collected!"
+		discovery_popup.dialog_text = (
+			"You've earned all 18 animal-care clues!\n\n"
+			+ "Customers will continue purchasing supplies, "
+			+ "but there are no more clues to discover."
+		)
+
+		discovery_popup.popup_centered(Vector2i(580, 240))
+
+	# Otherwise, there is no clue popup.
+	# The customer still pays their random amount.
+
+
+	# Update checkout and customer line visuals.
+	update_regular_customer_visuals()
+
+	# Every purchase takes 15 in-game minutes.
+	GameClock.advance_time(15)
 
 # ==================================================
 # SAVE STORE STATE
@@ -1121,6 +1819,12 @@ func save_store_state() -> void:
 	config.set_value(
 		"store", "tutorial_customer_exit_progress",
 		tutorial_customer_exit_progress
+	)
+
+	config.set_value(
+		"store",
+		"all_clues_message_seen",
+		all_clues_message_seen
 	)
 
 	# Save everything AFTER setting all values.
@@ -1237,6 +1941,15 @@ func load_store_state() -> void:
 		1.0
 	)
 	
+
+	all_clues_message_seen = bool(
+		config.get_value(
+			"store",
+			"all_clues_message_seen",
+			false
+		)
+	)
+
 	print("Store state loaded!")
 
 

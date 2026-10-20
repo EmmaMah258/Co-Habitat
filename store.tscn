@@ -244,6 +244,7 @@ theme_override_font_sizes/font_size = 30
 text = "1"
 
 [node name="CustomerInteractButton" type="TextureButton" parent="." unique_id=546081074]
+visible = false
 layout_mode = 0
 offset_left = 581.0
 offset_top = 65.0

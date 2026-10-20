@@ -10,11 +10,8 @@ signal line_changed
 const SAVE_PATH = "user://customer_line_state.cfg"
 const STORE_SAVE_PATH = "user://store_state.cfg"
 
-const MIN_ARRIVAL_SECONDS: float = 12.0
-const MAX_ARRIVAL_SECONDS: float = 25.0
-
-#const MIN_ARRIVAL_SECONDS: float = 60.0
-#const MAX_ARRIVAL_SECONDS: float = 120.0
+const MIN_ARRIVAL_SECONDS: float = 15.0
+const MAX_ARRIVAL_SECONDS: float = 60.0
 
 const WALK_SECONDS: float = 1.8
 const MAX_CUSTOMERS: int = 4
@@ -54,7 +51,14 @@ var saved_day: int = -1
 var last_front_ready: bool = false
 var save_elapsed: float = 0.0
 
+# Customers leaving because the store closed.
+var closing_customers: Array[Dictionary] = []
 
+const CLOSING_EXIT_SECONDS: float = 1.8
+const CLOSING_TURN_SECONDS: float = 0.25
+const CLOSING_EXIT_GAP_SECONDS: float = 0.35
+
+var closing_gap_left: float = 0.0
 # ==================================================
 # STARTUP
 # ==================================================
@@ -98,46 +102,102 @@ func _process(delta: float) -> void:
 		saved_day = GameClock.get_day()
 		save_line()
 
-	if not can_receive_customers():
-		return
-
 	var scene := get_tree().current_scene
 
-	if scene == null:
-		return
-
-	if not GAMEPLAY_SCENES.has(scene.scene_file_path):
+	if scene == null or not GAMEPLAY_SCENES.has(scene.scene_file_path):
 		return
 
 	if get_tree().paused:
 		return
 
-	# Pause arrivals while reading tutorial dialogs.
 	for popup in get_tree().get_nodes_in_group("clock_pause"):
 		if popup is Window and popup.visible:
 			return
 
-	## Keep customers walking even when the Store isn't visible.
-	#for i in range(customers.size()):
-		#var entry: Dictionary = customers[i]
-		#var walking: float = float(entry.get("walk", 0.0))
-#
-		#if walking < WALK_SECONDS:
-			#entry["walk"] = minf(walking + delta, WALK_SECONDS)
-			#customers[i] = entry
-#
-	## The next customer steps up after a purchase.
-	#if front_step_left > 0.0:
-		#front_step_left = maxf(0.0, front_step_left - delta)
-	
+	# Customers who already bought something
+	# finish leaving, even when the shop is closed.
+	for i in range(leaving_customers.size() - 1, -1, -1):
+
+		var leaving: Dictionary = leaving_customers[i]
+		var wait_left: float = float(leaving.get("wait", 0.0))
+
+		if wait_left > 0.0:
+			leaving["wait"] = maxf(0.0, wait_left - delta)
+		else:
+			leaving["progress"] = minf(
+				1.0,
+				float(leaving.get("progress", 0.0))
+				+ delta / EXIT_SECONDS
+			)
+
+		if float(leaving.get("progress", 0.0)) >= 1.0:
+			print(leaving["name"], " left the store!")
+			leaving_customers.remove_at(i)
+		else:
+			leaving_customers[i] = leaving
+
 	# ==========================================
-	# INCOMING CUSTOMERS
+	# CUSTOMERS LEAVING AFTER CLOSING
 	# ==========================================
 
-	# Each customer has a depth:
-	# 4 = doors, 3/2/1 = waiting, 0 = checkout.
-	# Depth changes smoothly, even when the Store
-	# screen isn't currently visible.
+	# Finish anyone already leaving after a sale first.
+	if not closing_customers.is_empty() and leaving_customers.is_empty():
+
+		if closing_gap_left > 0.0:
+			closing_gap_left = maxf(
+				0.0, closing_gap_left - delta
+			)
+
+		else:
+			# Only the first customer moves.
+			var departing: Dictionary = closing_customers[0]
+
+			var turn_left: float = float(
+				departing.get("turn_left", 0.0)
+			)
+
+			if turn_left > 0.0:
+				departing["turn_left"] = maxf(
+					0.0, turn_left - delta
+				)
+
+			else:
+				departing["exit_progress"] = minf(
+					1.0,
+					float(departing.get("exit_progress", 0.0))
+					+ delta / CLOSING_EXIT_SECONDS
+				)
+
+			if float(departing.get("exit_progress", 0.0)) >= 1.0:
+
+				print(departing["name"], " left after closing!")
+
+				closing_customers.remove_at(0)
+
+				# Small separation between departing customers.
+				closing_gap_left = CLOSING_EXIT_GAP_SECONDS
+
+				line_changed.emit()
+
+			else:
+				closing_customers[0] = departing
+
+	# No regular arrivals or checkout movement while
+	# the store is closed or still emptying.
+	if not can_receive_customers() or not closing_customers.is_empty():
+
+		save_elapsed += delta
+
+		if save_elapsed >= 1.0:
+			save_elapsed = 0.0
+			save_line()
+
+		return
+
+	# ==========================================
+	# NORMAL INCOMING QUEUE
+	# ==========================================
+
 	for i in range(customers.size()):
 
 		var entry: Dictionary = customers[i]
@@ -148,12 +208,11 @@ func _process(delta: float) -> void:
 
 		var target: float = float(i)
 
-		# If the front spot is temporarily "holding",
-		# keep everybody one place back in line.
 		if front_step_left > 0.0:
 			target = minf(float(i + 1), 4.0)
 
 		entry["target_depth"] = target
+
 		entry["depth"] = move_toward(
 			depth,
 			target,
@@ -162,44 +221,10 @@ func _process(delta: float) -> void:
 
 		customers[i] = entry
 
-
-	# ==========================================
-	# DEPARTING CUSTOMERS
-	# ==========================================
-
-	# Keep completed customers moving independently
-	# of the waiting line.
-	for i in range(leaving_customers.size() - 1, -1, -1):
-
-		var entry: Dictionary = leaving_customers[i]
-
-		var wait_left: float = float(
-			entry.get("wait", 0.0)
-		)
-
-		if wait_left > 0.0:
-			entry["wait"] = maxf(
-				0.0,
-				wait_left - delta
-			)
-
-		else:
-			entry["progress"] = minf(
-				1.0,
-				float(entry.get("progress", 0.0))
-				+ delta / EXIT_SECONDS
-			)
-
-		if float(entry.get("progress", 0.0)) >= 1.0:
-			print(entry["name"], " left the store!")
-			leaving_customers.remove_at(i)
-		else:
-			leaving_customers[i] = entry
-	
-	# Count down the waiting time.
 	if front_step_left > 0.0:
-		front_step_left = maxf(0.0, front_step_left - delta)
-
+		front_step_left = maxf(
+			0.0, front_step_left - delta
+		)
 
 	var ready_now: bool = front_ready()
 
@@ -208,7 +233,7 @@ func _process(delta: float) -> void:
 		line_changed.emit()
 		save_line()
 
-	# Schedule arrivals independently of checkout.
+	# Schedule regular arrivals.
 	if customers.size() < MAX_CUSTOMERS:
 
 		if arrival_seconds_left < 0.0:
@@ -220,13 +245,11 @@ func _process(delta: float) -> void:
 			add_random_customer()
 			schedule_next_customer()
 
-	# Periodically save walking and timer progress.
 	save_elapsed += delta
 
 	if save_elapsed >= 1.0:
 		save_elapsed = 0.0
 		save_line()
-
 
 # ==================================================
 # STORE ACCESS
@@ -242,16 +265,50 @@ func can_receive_customers() -> bool:
 	)
 
 
+
 func set_shop_open(value: bool) -> void:
+
 	if shop_open == value:
 		return
 
 	shop_open = value
 
 	if not value:
-		clear_line()
+
+		# Stop new arrivals.
+		arrival_seconds_left = -1.0
+		front_step_left = 0.0
+		last_front_ready = false
+
+		# Keep everybody's current position.
+		for customer in customers:
+
+			var closing: Dictionary = customer.duplicate(true)
+
+			closing["exit_progress"] = 0.0
+			closing["turn_left"] = CLOSING_TURN_SECONDS
+
+			closing_customers.append(closing)
+
+		customers.clear()
+
+		# Depth 4 is closest to the entrance.
+		# Depth 0 is the checkout counter.
+		# Therefore, the person nearer the door
+		# should leave first.
+		closing_customers.sort_custom(
+			func(a: Dictionary, b: Dictionary) -> bool:
+				return float(a.get("depth", 4.0)) > float(b.get("depth", 4.0))
+		)
+
+		closing_gap_left = 0.0
+
 	elif arrival_seconds_left < 0.0:
 		schedule_next_customer()
+
+	save_line()
+	line_changed.emit()
+
 
 
 func set_tutorial_completed(value: bool) -> void:
@@ -321,6 +378,10 @@ func add_random_customer() -> void:
 
 
 func front_ready() -> bool:
+
+	if not shop_open or not closing_customers.is_empty():
+		return false
+
 	if customers.is_empty():
 		return false
 
@@ -328,7 +389,6 @@ func front_ready() -> bool:
 		float(customers[0].get("depth", 4.0)) <= 0.01
 		and front_step_left <= 0.0
 	)
-
 
 
 func get_walk_fraction(index: int) -> float:
@@ -396,6 +456,8 @@ func serve_front() -> Dictionary:
 func clear_line() -> void:
 	customers.clear()
 	leaving_customers.clear()
+	closing_customers.clear()
+	closing_gap_left = 0.0
 	arrival_seconds_left = -1.0
 	front_step_left = 0.0
 	last_front_ready = false
@@ -418,6 +480,8 @@ func save_line() -> void:
 	config.set_value("line", "day", saved_day)
 	config.set_value("line", "customers", customers)
 	config.set_value("line", "leaving", leaving_customers)
+	config.set_value("line", "closing", closing_customers)
+	config.set_value("line", "closing_gap", closing_gap_left)
 	config.set_value(
 		"line", "next_arrival", arrival_seconds_left
 	)
@@ -484,6 +548,17 @@ func load_line() -> void:
 		if entry is Dictionary:
 			leaving_customers.append(entry.duplicate(true))
 
+	var saved_closing: Array = config.get_value(
+		"line", "closing", []
+	)
+
+	for entry in saved_closing:
+		if entry is Dictionary:
+			closing_customers.append(entry.duplicate(true))
+
+	closing_gap_left = float(
+		config.get_value("line", "closing_gap", 0.0)
+	)
 
 	arrival_seconds_left = float(
 		config.get_value("line", "next_arrival", -1.0)

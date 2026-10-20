@@ -54,7 +54,7 @@ const LINE_POSITIONS = [
 	Vector2(370, 128),
 	Vector2(470, 126),
 	Vector2(530, 139),
-	Vector2(467, 160)
+	Vector2(520, 160)
 ]
 
 const LINE_SIZES = [
@@ -197,6 +197,76 @@ func get_line_transform(depth: float) -> Dictionary:
 
 
 # ==================================================
+# GET A CUSTOMER'S ACTUAL QUEUE POSITION
+# ==================================================
+
+func get_regular_customer_start_transform(
+	entry: Dictionary
+) -> Dictionary:
+
+	var depth: float = float(
+		entry.get("depth", 4.0)
+	)
+
+	# Direct customers follow the door-to-counter route.
+	if bool(entry.get("direct_to_counter", false)):
+
+		var progress: float = clampf(
+			1.0 - depth / 4.0, 0.0, 1.0
+		)
+
+		var eased: float = (
+			1.0 - cos(PI * progress)
+		) / 2.0
+
+		return {
+			"position": CUSTOMER_DOOR_POSITION.lerp(
+				CUSTOMER_COUNTER_POSITION, eased
+			),
+			"size": CUSTOMER_DOOR_SIZE.lerp(
+				CUSTOMER_COUNTER_SIZE, eased
+			)
+		}
+
+	return get_line_transform(depth)
+
+
+# ==================================================
+# WALK OUT FROM WHERE THE CUSTOMER WAS STANDING
+# ==================================================
+
+func get_closing_customer_transform(
+	entry: Dictionary
+) -> Dictionary:
+
+	var starting: Dictionary = get_regular_customer_start_transform(
+		entry
+	)
+
+	var progress: float = clampf(
+		float(entry.get("exit_progress", 0.0)),
+		0.0,
+		1.0
+	)
+
+	var eased: float = (
+		1.0 - cos(PI * progress)
+	) / 2.0
+
+	var start_position: Vector2 = starting["position"]
+	var start_size: Vector2 = starting["size"]
+
+	return {
+		"position": start_position.lerp(
+			EXIT_DOOR_POSITION, eased
+		),
+		"size": start_size.lerp(
+			EXIT_DOOR_SIZE, eased
+		)
+	}
+
+
+# ==================================================
 # LEFT-SIDE EXIT PATH
 # ==================================================
 
@@ -244,7 +314,6 @@ func get_exit_transform(progress: float) -> Dictionary:
 		"size": size_now
 	}
 
-
 # ==================================================
 # QUEUE NOTIFICATIONS
 # ==================================================
@@ -284,6 +353,13 @@ func update_regular_customer_visuals() -> void:
 		and customer_motion_state != CustomerMotion.EXITING
 	)
 	
+	var displaying_closing: bool = not CustomerLine.closing_customers.is_empty()
+
+	var display_customers: Array[Dictionary] = (
+		CustomerLine.closing_customers
+		if displaying_closing
+		else CustomerLine.customers
+	)
 	
 	# ==========================================
 	# CHECKOUT CUSTOMER DRAWING ORDER
@@ -302,6 +378,40 @@ func update_regular_customer_visuals() -> void:
 		if front_sprite.get_parent() != target_layer:
 			front_sprite.reparent(target_layer, false)
 	
+	
+	# ==========================================
+	# CLOSE-ONLY CUSTOMER DRAWING ORDER
+	# ==========================================
+
+	# When closing, customers are stored in
+	# door-first order so they can leave first.
+	# Visually, we want the opposite:
+	# counter customer in front, door customer behind.
+
+	var customer_draw_order: Array[TextureRect] = (
+		regular_line_sprites.duplicate()
+	)
+
+	# During normal gameplay, keep the original order.
+	if not displaying_closing:
+		customer_draw_order.reverse()
+
+	# Rearrange the actual sprites, not the customers.
+	var next_draw_index: int = 0
+
+	for sprite in customer_draw_order:
+
+		if sprite.get_parent() != regular_line_layer:
+			continue
+
+		if sprite.get_index() != next_draw_index:
+			regular_line_layer.move_child(
+				sprite,
+				next_draw_index
+			)
+
+		next_draw_index += 1
+
 	# ==========================================
 	# DYNAMIC CUSTOMER LAYER ORDER
 	# ==========================================
@@ -309,8 +419,10 @@ func update_regular_customer_visuals() -> void:
 	# By default, the exit layer stays behind the line.
 	var leaving_should_be_in_front: bool = false
 
-	# Check how far the departing customer has walked.
-	if not CustomerLine.leaving_customers.is_empty():
+	if (
+		not displaying_closing
+		and not CustomerLine.leaving_customers.is_empty()
+	):
 
 		var exit_progress: float = float(
 			CustomerLine.leaving_customers[0].get(
@@ -338,8 +450,9 @@ func update_regular_customer_visuals() -> void:
 			regular_line_layer.get_index()
 		)
 
+	
 	# ==========================================
-	# INCOMING AND WAITING CUSTOMERS
+	# WAITING / CLOSING CUSTOMERS
 	# ==========================================
 
 	for i in range(regular_line_sprites.size()):
@@ -348,73 +461,67 @@ func update_regular_customer_visuals() -> void:
 
 		if (
 			not regular_mode
-			or i >= CustomerLine.customers.size()
+			or i >= display_customers.size()
 		):
 			sprite.hide()
 			continue
 
-		var entry: Dictionary = CustomerLine.customers[i]
+		var entry: Dictionary = display_customers[i]
 		var customer_name: String = str(entry["name"])
 		var depth: float = float(entry.get("depth", 4.0))
 
 		var transform_data: Dictionary
+		var frame: int = 0
+		var direction: String = "Front"
 
-		# Empty line? Walk directly from the doors to checkout!
-		if i == 0 and bool(entry.get("direct_to_counter", false)):
+		if displaying_closing:
 
-			var progress: float = clampf(
-				1.0 - depth / 4.0,
-				0.0,
-				1.0
-			)
+			# Everybody immediately turns around.
+			direction = "Back"
 
-			# Same smooth movement used by the Day 0 customer.
-			var eased_progress: float = (
-				1.0 - cos(PI * progress)
-			) / 2.0
+			if i == 0:
 
-			transform_data = {
-				"position": CUSTOMER_DOOR_POSITION.lerp(
-					CUSTOMER_COUNTER_POSITION,
-					eased_progress
-				),
-				"size": CUSTOMER_DOOR_SIZE.lerp(
-					CUSTOMER_COUNTER_SIZE,
-					eased_progress
+				# Only the first person walks.
+				transform_data = get_closing_customer_transform(
+					entry
 				)
-			}
+
+				if float(entry.get("exit_progress", 0.0)) > 0.0:
+					frame = get_regular_walk_frame()
+
+			else:
+
+				# Everyone else stays where they are.
+				transform_data = get_regular_customer_start_transform(
+					entry
+				)
 
 		else:
-			# Otherwise, follow the normal queue positions.
-			transform_data = get_line_transform(depth)
 
-		# Compare the customer's position with their actual
-		# destination, not just their index in the line.
-		var target_depth: float = float(
-			entry.get("target_depth", float(i))
-		)
+			# Existing normal queue movement.
+			transform_data = get_regular_customer_start_transform(
+				entry
+			)
 
-		var moving: bool = (
-			abs(depth - target_depth) > 0.01
-		)
+			var target_depth: float = float(
+				entry.get("target_depth", float(i))
+			)
 
-		# Frame 0 is the stationary Front.png image.
-		var frame: int = 0
-
-		# Only animate while actually moving.
-		if moving:
-			frame = get_regular_walk_frame()
+			if abs(depth - target_depth) > 0.01:
+				frame = get_regular_walk_frame()
 
 		sprite.position = transform_data["position"]
 		sprite.size = transform_data["size"]
 
 		sprite.texture = get_regular_customer_texture(
 			customer_name,
-			"Front",
+			direction,
 			frame
 		)
 
 		sprite.show()
+
+
 
 	# ==========================================
 	# DEPARTING CUSTOMERS
@@ -724,7 +831,7 @@ const CUSTOMER_COUNTER_POSITION = Vector2(64, 72)
 const CUSTOMER_COUNTER_SIZE = Vector2(1152, 648)
 
 # A small customer centered inside the glass doors.
-const CUSTOMER_DOOR_POSITION = Vector2(467, 160)
+const CUSTOMER_DOOR_POSITION = Vector2(520, 160)
 const CUSTOMER_DOOR_SIZE = Vector2(346, 195)
 
 const CUSTOMER_WALK_SECONDS = 1.8
@@ -742,6 +849,10 @@ var tutorial_customer_walk_progress: float = 0.0
 
 var tutorial_customer_exit_pending: bool = false
 var tutorial_customer_exit_progress: float = 0.0
+
+var tutorial_closing_departure: bool = false
+var tutorial_exit_origin_position: Vector2 = CUSTOMER_COUNTER_POSITION
+var tutorial_exit_origin_size: Vector2 = CUSTOMER_COUNTER_SIZE
 
 # ==================================================
 # INITIALIZATION
@@ -969,6 +1080,24 @@ func _on_open_toggle_toggled(toggled_on: bool) -> void:
 
 	else:
 		print("The store is now CLOSED!")
+
+		if (
+			GameClock.get_day() == 0
+			and not tutorial_customer_served
+			and tutorial_customer_index >= 0
+			and customer_image.visible
+			and customer_motion_state in [
+				CustomerMotion.ENTERING,
+				CustomerMotion.WAITING
+			]
+		):
+			tutorial_closing_departure = true
+			tutorial_exit_origin_position = customer_image.position
+			tutorial_exit_origin_size = customer_image.size
+			tutorial_customer_exit_progress = 0.0
+
+			CustomerAlerts.cancel_customer()
+			start_customer_walk_out()
 
 	update_tutorial_hint()
 	update_next_day_button()
@@ -1512,6 +1641,9 @@ func start_customer_walk_out() -> void:
 
 	customer_move_tween = create_tween()
 	customer_move_tween.set_trans(Tween.TRANS_LINEAR)
+	
+	if tutorial_closing_departure and progress <= 0.001:
+		customer_move_tween.tween_interval(0.25)
 
 	customer_move_tween.tween_method(
 		set_customer_exit_progress,
@@ -1532,13 +1664,26 @@ func set_customer_exit_progress(progress: float) -> void:
 		1.0 - cos(PI * progress)
 	) / 2.0
 
-	# Use the same left-side exit as regular customers.
-	var transform_data: Dictionary = get_exit_transform(
-		eased_progress
-	)
+	if tutorial_closing_departure:
 
-	customer_image.position = transform_data["position"]
-	customer_image.size = transform_data["size"]
+		customer_image.position = tutorial_exit_origin_position.lerp(
+			EXIT_DOOR_POSITION,
+			eased_progress
+		)
+
+		customer_image.size = tutorial_exit_origin_size.lerp(
+			EXIT_DOOR_SIZE,
+			eased_progress
+		)
+
+	else:
+
+		var transform_data: Dictionary = get_exit_transform(
+			eased_progress
+		)
+
+		customer_image.position = transform_data["position"]
+		customer_image.size = transform_data["size"]
 
 
 func _process(delta: float) -> void:
@@ -1548,6 +1693,15 @@ func _process(delta: float) -> void:
 		customer_motion_state != CustomerMotion.ENTERING
 		and customer_motion_state != CustomerMotion.EXITING
 	):
+		return
+		
+	# Face away while pausing before walking out.
+	if tutorial_closing_departure and tutorial_customer_exit_progress <= 0.0:
+		if tutorial_customer_index >= 0:
+			customer_image.texture = get_customer_texture(
+				TUTORIAL_CUSTOMER_NAMES[tutorial_customer_index],
+				"Back"
+			)
 		return
 
 	if walk_frames.is_empty():
@@ -1592,6 +1746,14 @@ func on_customer_walk_finished() -> void:
 
 	elif customer_motion_state == CustomerMotion.EXITING:
 		customer_motion_state = CustomerMotion.NONE
+		
+		var left_due_to_closing: bool = tutorial_closing_departure
+		tutorial_closing_departure = false
+
+		if left_due_to_closing:
+			tutorial_customer_index = -1
+			tutorial_customer_announced = false
+			tutorial_customer_walk_progress = 0.0
 
 		# Customer has completely left the store.
 		tutorial_customer_exit_pending = false
@@ -1614,7 +1776,16 @@ func on_customer_walk_finished() -> void:
 		# Update the checkout visuals.
 		update_regular_customer_visuals()
 
-		# Charge the 15 minutes exactly once.
+		# Leaving because the store closed is not a sale.
+		if left_due_to_closing:
+			update_tutorial_hint()
+
+			if open_toggle.button_pressed:
+				update_tutorial_customer()
+
+			return
+
+		# Only a completed purchase costs 15 minutes.
 		GameClock.advance_time(15)
 		return
 
@@ -1872,6 +2043,21 @@ func save_store_state() -> void:
 		"store", "tutorial_customer_exit_progress",
 		tutorial_customer_exit_progress
 	)
+	
+	config.set_value(
+		"store", "tutorial_closing_departure",
+		tutorial_closing_departure
+	)
+
+	config.set_value(
+		"store", "tutorial_exit_origin_position",
+		tutorial_exit_origin_position
+	)
+
+	config.set_value(
+		"store", "tutorial_exit_origin_size",
+		tutorial_exit_origin_size
+	)
 
 	config.set_value(
 		"store",
@@ -1993,6 +2179,19 @@ func load_store_state() -> void:
 		1.0
 	)
 	
+	tutorial_closing_departure = bool(config.get_value(
+		"store", "tutorial_closing_departure", false
+	))
+
+	tutorial_exit_origin_position = config.get_value(
+		"store", "tutorial_exit_origin_position",
+		CUSTOMER_COUNTER_POSITION
+	)
+
+	tutorial_exit_origin_size = config.get_value(
+		"store", "tutorial_exit_origin_size",
+		CUSTOMER_COUNTER_SIZE
+	)
 
 	all_clues_message_seen = bool(
 		config.get_value(

@@ -1,6 +1,19 @@
 extends Control
 
 const RESTOCK_COST_CENTS: int = 500
+
+
+const SHELF_CAPACITY: int = 8
+
+# Remaining items on each of the four shelves.
+var shelf_stock: Array[int] = [0, 0, 0, 0]
+var shelf_stock_labels: Array[Label] = []
+
+# Register display
+var register_sale_label: Label
+var last_sale_amount_cents: int = -1
+
+
 const REGULAR_CUSTOMER_CLUE_CHANCE: float = 0.20
 
 const EXIT_BEHIND_LINE_PROGRESS: float = 0.42
@@ -878,6 +891,8 @@ func _ready() -> void:
 	# Load saved store information.
 	load_store_state()
 	
+	setup_shelf_stock_labels()
+	
 	# Synchronize regular customers with the saved shop.
 	CustomerLine.set_tutorial_completed(
 		tutorial_customer_served
@@ -939,9 +954,6 @@ func _ready() -> void:
 			"Welcome to Co-Habitat!",
 			STORE_WELCOME_TEXT
 		)
-
-	print("Current time: ", GameClock.get_time_string())
-	
 	
 	# Prepare the discovery popup
 	setup_discovery_popup()
@@ -950,7 +962,8 @@ func _ready() -> void:
 	# all customer layers have been created.
 	setup_store_draw_order()
 
-
+	setup_register_sale_label()
+	
 func _exit_tree() -> void:
 	if (
 		customer_motion_state == CustomerMotion.ENTERING
@@ -980,6 +993,115 @@ func _on_notes_button_pressed() -> void:
 
 
 # ==================================================
+# SHELF INVENTORY
+# ==================================================
+
+func get_shelf_images() -> Array[TextureRect]:
+	return [shelf_1, shelf_2, shelf_3, shelf_4]
+
+
+func get_restock_buttons() -> Array[TextureButton]:
+	return [
+		shelf_1_button,
+		shelf_2_button,
+		shelf_3_button,
+		shelf_4_button
+	]
+
+
+func setup_shelf_stock_labels() -> void:
+	var buttons: Array[TextureButton] = get_restock_buttons()
+	
+	# Horizontal adjustments for each shelf's stock label.
+	var shelf_label_x_adjustments: Array[float] = [
+		0.0,   # Shelf 1 - stay
+		35.0,  # Shelf 2 - move RIGHT
+		-55.0, # Shelf 3 - move LEFT
+		0.0    # Shelf 4 - stay
+	]
+	
+	# Y positions just underneath each shelf.
+	var shelf_label_y: Array[float] = [
+		408.0, # Shelf 1
+		458.0, # Shelf 2
+		460.0, # Shelf 3
+		408.0  # Shelf 4
+	]
+
+	for i in range(4):
+		var stock_label := Label.new()
+		stock_label.name = "Shelf%dStockLabel" % [i + 1]
+		stock_label.position = Vector2(
+			buttons[i].position.x + shelf_label_x_adjustments[i],
+			shelf_label_y[i]
+		)
+		stock_label.size = Vector2(120, 32)
+		stock_label.horizontal_alignment = (
+			HORIZONTAL_ALIGNMENT_CENTER
+		)
+		stock_label.mouse_filter = (
+			Control.MOUSE_FILTER_IGNORE
+		)
+		stock_label.z_as_relative = false
+		stock_label.z_index = 50
+
+		stock_label.add_theme_font_size_override(
+			"font_size", 20
+		)
+		stock_label.add_theme_color_override(
+			"font_color", Color.WHITE
+		)
+		stock_label.add_theme_color_override(
+			"font_outline_color", Color.BLACK
+		)
+		stock_label.add_theme_constant_override(
+			"outline_size", 4
+		)
+
+		add_child(stock_label)
+		shelf_stock_labels.append(stock_label)
+
+	refresh_shelf_visuals()
+
+
+func refresh_shelf_visuals() -> void:
+	var shelves: Array[TextureRect] = get_shelf_images()
+	var buttons: Array[TextureButton] = get_restock_buttons()
+
+	for i in range(4):
+		var has_stock: bool = shelf_stock[i] > 0
+
+		shelves[i].visible = has_stock
+		buttons[i].visible = not has_stock
+
+		if i < shelf_stock_labels.size():
+			shelf_stock_labels[i].visible = has_stock
+			shelf_stock_labels[i].text = "%d/%d" % [
+				shelf_stock[i],
+				SHELF_CAPACITY
+			]
+
+
+func take_one_item_from_stock() -> bool:
+	var available_shelves: Array[int] = []
+
+	for i in range(4):
+		if shelf_stock[i] > 0:
+			available_shelves.append(i)
+
+	if available_shelves.is_empty():
+		return false
+
+	var index: int = available_shelves.pick_random()
+
+	shelf_stock[index] -= 1
+
+	refresh_shelf_visuals()
+	save_store_state()
+
+	return true
+
+# ==================================================
 # SHELF RESTOCKING
 # ==================================================
 
@@ -1001,12 +1123,15 @@ func _on_shelf_4_restock_button_pressed() -> void:
 
 func try_restock_shelf(
 	shelf: TextureRect,
-	restock_button: TextureButton
+	_restock_button: TextureButton
 ) -> void:
+	
+	var shelf_index: int = get_shelf_images().find(shelf)
 
-	# Don't charge for an already stocked shelf.
-	if shelf.visible:
+	# Only allow empty shelves to be restocked.
+	if shelf_index == -1 or shelf_stock[shelf_index] > 0:
 		return
+
 
 	# Try to purchase the supplies.
 	if not MoneyManager.spend(RESTOCK_COST_CENTS):
@@ -1029,9 +1154,11 @@ func try_restock_shelf(
 		dialog.popup_centered(Vector2i(500, 200))
 		return
 
-	# The purchase succeeded!
-	shelf.show()
-	restock_button.hide()
+
+	# The shelf is now completely restocked.
+	shelf_stock[shelf_index] = SHELF_CAPACITY
+	refresh_shelf_visuals()
+
 
 	# Save shelf state and apply existing tutorial/time logic.
 	tutorial_shelf_restocked()
@@ -1061,9 +1188,6 @@ func _on_open_toggle_toggled(toggled_on: bool) -> void:
 		tutorial_label.text = (
 		    "Stock a shelf first! Tap any red ! before opening."
 		)
-
-
-		print("Cannot open yet! Restock a shelf first.")
 
 		update_next_day_button()
 		save_store_state()
@@ -1729,7 +1853,6 @@ func on_customer_walk_finished() -> void:
 			tutorial_customer_announced = true
 			# Save the fact that this arrival was announced across scene changes.
 			save_store_state()
-			print(customer_name, " arrived at the counter! Ring ring!")
 	
 		# Update the global customer state
 		CustomerAlerts.mark_counter_reached()
@@ -1827,18 +1950,30 @@ func _on_customer_interact_button_pressed() -> void:
 	# ==========================================
 	# PROCESS THE TUTORIAL PURCHASE
 	# ==========================================
+	
+	# The tutorial customer also buys one item.
+	if not take_one_item_from_stock():
+		discovery_popup.title = "Out of Stock!"
+		discovery_popup.dialog_text = (
+			"Restock a shelf before serving this customer."
+		)
+		discovery_popup.popup_centered(Vector2i(500, 200))
+		return
+
 
 	# Mark the customer as leaving immediately.
 	customer_motion_state = CustomerMotion.EXITING
 	tutorial_customer_exit_pending = true
 	tutorial_customer_exit_progress = 0.0
 
-	# Record the purchase exactly once.
+	
 	tutorial_customer_served = true
-	MoneyManager.add_shopping_sale(1500)
-	save_store_state()
 
-	print(customer_name, " purchased $15.00 in supplies!")
+	MoneyManager.add_shopping_sale(1500)
+
+	# Display the tutorial purchase on the register!
+	show_purchase_amount(1500)
+
 
 	# ==========================================
 	# AWARD AN ANIMAL CLUE
@@ -1904,15 +2039,24 @@ func checkout_regular_customer() -> void:
 	# RANDOMIZED PURCHASE
 	# ==========================================
 
+	# Every completed shopping purchase needs inventory.
+	if not take_one_item_from_stock():
+		discovery_popup.title = "Out of Stock!"
+		discovery_popup.dialog_text = (
+			"There are no supplies left on the shelves!\n\n"
+			+ customer_name
+			+ " left without making a purchase."
+		)
+
+		discovery_popup.popup_centered(Vector2i(540, 210))
+
+		update_regular_customer_visuals()
+		GameClock.advance_time(15)
+		return
+
+
 	MoneyManager.add_shopping_sale(purchase_amount)
-
-	print(
-		customer_name,
-		" purchased ",
-		MoneyManager.format_money(purchase_amount),
-		" in supplies!"
-	)
-
+	show_purchase_amount(purchase_amount)
 
 	# ==========================================
 	# RANDOM ANIMAL CLUE
@@ -1981,6 +2125,64 @@ func checkout_regular_customer() -> void:
 	# Every purchase takes 15 in-game minutes.
 	GameClock.advance_time(15)
 
+
+# ==================================================
+# REGISTER PURCHASE DISPLAY
+# ==================================================
+
+func setup_register_sale_label() -> void:
+	register_sale_label = Label.new()
+	register_sale_label.name = "RegisterSaleLabel"
+
+	# Position inside the register screen.
+	register_sale_label.position = Vector2(970, 496)
+	register_sale_label.size = Vector2(78, 34)
+
+	register_sale_label.horizontal_alignment = (
+		HORIZONTAL_ALIGNMENT_CENTER
+	)
+	register_sale_label.vertical_alignment = (
+		VERTICAL_ALIGNMENT_CENTER
+	)
+
+	register_sale_label.mouse_filter = (
+		Control.MOUSE_FILTER_IGNORE
+	)
+
+	# Keep the amount visible over the counter.
+	register_sale_label.z_as_relative = false
+	register_sale_label.z_index = 50
+
+	register_sale_label.add_theme_font_size_override(
+		"font_size", 18
+	)
+
+	register_sale_label.add_theme_color_override(
+		"font_color", Color.BLACK
+	)
+
+	add_child(register_sale_label)
+
+	# Restore the most recent purchase.
+	if last_sale_amount_cents >= 0:
+		register_sale_label.text = (
+			MoneyManager.format_money(last_sale_amount_cents)
+		)
+	else:
+		register_sale_label.text = "--"
+
+
+func show_purchase_amount(amount_cents: int) -> void:
+	last_sale_amount_cents = amount_cents
+
+	if is_instance_valid(register_sale_label):
+		register_sale_label.text = (
+			MoneyManager.format_money(amount_cents)
+		)
+
+	# Remember the amount between scene changes.
+	save_store_state()
+
 # ==================================================
 # SAVE STORE STATE
 # ==================================================
@@ -1998,11 +2200,19 @@ func save_store_state() -> void:
 		open_toggle.button_pressed
 	)
 
-	# Shelf states.
-	config.set_value("store", "shelf_1", shelf_1.visible)
-	config.set_value("store", "shelf_2", shelf_2.visible)
-	config.set_value("store", "shelf_3", shelf_3.visible)
-	config.set_value("store", "shelf_4", shelf_4.visible)
+	# Save numerical inventory for every shelf.
+	for i in range(4):
+		var stock_key: String = "shelf_%d_stock" % [i + 1]
+		var old_key: String = "shelf_%d" % [i + 1]
+
+		config.set_value(
+			"store", stock_key, shelf_stock[i]
+		)
+
+		# Keep the old values for compatibility.
+		config.set_value(
+			"store", old_key, shelf_stock[i] > 0
+		)
 
 	# Tutorial progress.
 	config.set_value(
@@ -2064,6 +2274,14 @@ func save_store_state() -> void:
 		"all_clues_message_seen",
 		all_clues_message_seen
 	)
+	
+	
+	# Save the last purchase shown on the register.
+	config.set_value(
+		"store",
+		"last_sale_amount_cents",
+		last_sale_amount_cents
+	)
 
 	# Save everything AFTER setting all values.
 	var error = config.save(STORE_SAVE_PATH)
@@ -2083,6 +2301,17 @@ func load_store_state() -> void:
 	var config = ConfigFile.new()
 
 	var error = config.load(STORE_SAVE_PATH)
+	
+	
+	# Restore the register's previous purchase.
+	last_sale_amount_cents = int(
+		config.get_value(
+			"store",
+			"last_sale_amount_cents",
+			-1
+		)
+	)
+
 
 	if error != OK:
 		print("No saved store state found. Using defaults.")
@@ -2094,28 +2323,33 @@ func load_store_state() -> void:
 
 	open_toggle.set_pressed_no_signal(is_open)
 
-	# Restore shelves.
-	shelf_1.visible = config.get_value(
-		"store", "shelf_1", false
-	)
+	
+	# Restore inventory, including compatibility
+	# with old saves using true/false shelf values.
+	for i in range(4):
+		var old_key: String = "shelf_%d" % [i + 1]
+		var stock_key: String = "shelf_%d_stock" % [i + 1]
 
-	shelf_2.visible = config.get_value(
-		"store", "shelf_2", false
-	)
+		var was_stocked: bool = bool(
+			config.get_value("store", old_key, false)
+		)
 
-	shelf_3.visible = config.get_value(
-		"store", "shelf_3", false
-	)
+		var default_stock: int = (
+			SHELF_CAPACITY if was_stocked else 0
+		)
 
-	shelf_4.visible = config.get_value(
-		"store", "shelf_4", false
-	)
+		shelf_stock[i] = clampi(
+			int(config.get_value(
+				"store",
+				stock_key,
+				default_stock
+			)),
+			0,
+			SHELF_CAPACITY
+		)
 
-	# Show restock buttons for empty shelves.
-	shelf_1_button.visible = not shelf_1.visible
-	shelf_2_button.visible = not shelf_2.visible
-	shelf_3_button.visible = not shelf_3.visible
-	shelf_4_button.visible = not shelf_4.visible
+	refresh_shelf_visuals()
+
 
 	# Restore tutorial progress.
 	tutorial_step = int(
@@ -2227,37 +2461,6 @@ func _input(event: InputEvent) -> void:
 			print(GameClock.get_time_string())
 			print("Is nighttime: ", GameClock.is_night())
 
-
-# ==================================================
-# TEMPORARY ECONOMY TESTING
-# ==================================================
-
-# 1 = Earn $15 from shopping.
-# 2 = Earn $40 from habitat payment.
-# 3 = Spend $12.
-
-func _unhandled_key_input(event: InputEvent) -> void:
-
-	if event is InputEventKey:
-
-		if event.pressed and not event.echo:
-
-			match event.keycode:
-
-				KEY_1:
-					MoneyManager.add_shopping_sale(1500)
-					print("Shopping sale: +$15.00")
-
-				KEY_2:
-					MoneyManager.add_habitat_income(4000)
-					print("Habitat payment and tip: +$40.00")
-
-				KEY_3:
-					if MoneyManager.spend(1200):
-						print("Purchased supplies: -$12.00")
-
-
-
 func update_bell_visibility() -> void:
 
 	bell_notification.visible = (
@@ -2271,7 +2474,6 @@ func update_bell_visibility() -> void:
 
 func _on_bell_notification_pressed() -> void:
 	if customer_image.visible:
-		print("A customer is waiting at the counter!")
 		customer_interact_button.grab_focus()
 		
 

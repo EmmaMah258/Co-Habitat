@@ -10,8 +10,8 @@ signal line_changed
 const SAVE_PATH = "user://customer_line_state.cfg"
 const STORE_SAVE_PATH = "user://store_state.cfg"
 
-const MIN_ARRIVAL_SECONDS: float = 30.0
-const MAX_ARRIVAL_SECONDS: float = 60.0
+const MIN_ARRIVAL_SECONDS: float = 10.0
+const MAX_ARRIVAL_SECONDS: float = 30.0
 
 const WALK_SECONDS: float = 1.8
 const MAX_CUSTOMERS: int = 4

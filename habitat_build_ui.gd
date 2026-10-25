@@ -553,6 +553,7 @@ func _on_flip_pressed() -> void:
 # ITEMS
 # ==================================================
 
+
 func _on_items_pressed() -> void:
 
 	if not has_substrate:
@@ -563,13 +564,8 @@ func _on_items_pressed() -> void:
 		)
 		return
 
-	TutorialGuide.show_message(
-		habitat_screen,
-		"Habitat Items",
-		"Your enclosure is ready!\n\n"
-		+ "Item selection and placement will be "
-		+ "connected to the Flip grid next."
-	)
+	SceneManager.go_to("res://habitat_items.tscn")
+
 
 
 # ==================================================
@@ -725,7 +721,7 @@ func _update_cell_styles() -> void:
 		)
 
 		var width: int = index % grid_size.x
-		var depth: int = int(index / grid_size.x)
+		var depth: int = floori(float(index) / float(grid_size.x))
 
 		var chosen: bool = (
 			selected_cell == Vector3i(

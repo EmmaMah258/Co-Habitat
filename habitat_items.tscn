@@ -355,6 +355,15 @@ text = "Owned: 0"
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="PlaceButton" type="Button" parent="." unique_id=405795572]
+layout_mode = 0
+offset_left = 1003.0
+offset_top = 515.0
+offset_right = 1155.0
+offset_bottom = 591.0
+mouse_default_cursor_shape = 2
+flat = true
+
 [connection signal="mouse_entered" from="PauseButton" to="." method="_on_pause_button_mouse_entered"]
 [connection signal="mouse_exited" from="PauseButton" to="." method="_on_pause_button_mouse_exited"]
 [connection signal="pressed" from="PauseButton" to="." method="_on_pause_button_pressed"]

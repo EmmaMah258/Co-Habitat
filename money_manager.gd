@@ -49,7 +49,6 @@ func spend(amount_cents: int) -> bool:
 		return false
 
 	if amount_cents > balance_cents:
-		print("Not enough money!")
 		return false
 
 	balance_cents -= amount_cents
@@ -111,7 +110,6 @@ func load_data() -> void:
 	var config = ConfigFile.new()
 
 	if config.load(SAVE_PATH) != OK:
-		print("Starting new economy with $100.")
 		return
 
 	balance_cents = int(config.get_value(

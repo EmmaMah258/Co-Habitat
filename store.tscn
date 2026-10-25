@@ -20,6 +20,7 @@
 [ext_resource type="Texture2D" uid="uid://b22shvefh76vn" path="res://assets/ui/Other/Pause_Selected.png" id="16_jq5oj"]
 [ext_resource type="Texture2D" uid="uid://coq4jclcsjsgs" path="res://assets/ui/next_day_selected.png" id="16_w4qhq"]
 [ext_resource type="Texture2D" uid="uid://b5sli1sdlkp04" path="res://assets/ui/Other/Settings_Selected.png" id="18_acacy"]
+[ext_resource type="Texture2D" uid="uid://ijaage4iyw55" path="res://assets/ui/create.png" id="18_sqkq8"]
 [ext_resource type="Texture2D" uid="uid://bqrpcuh26u6o6" path="res://assets/ui/Shop/here_shop.png" id="20_qdyly"]
 [ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat/Habitat_Selected.png" id="22_pqk1f"]
 [ext_resource type="Texture2D" uid="uid://glinvi35gi86" path="res://assets/ui/Notes/Notes_Selected.png" id="24_dwow2"]
@@ -92,6 +93,13 @@ texture_normal = ExtResource("9_fsgxa")
 texture_pressed = ExtResource("8_mxlhg")
 texture_hover = ExtResource("10_hi8wy")
 
+[node name="FrontCounter" type="TextureRect" parent="." unique_id=1361359526]
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = ExtResource("7_hayl1")
+
 [node name="CustomerImage" type="TextureRect" parent="." unique_id=479567377]
 layout_mode = 0
 offset_left = 64.0
@@ -100,13 +108,6 @@ offset_right = 1216.0
 offset_bottom = 720.0
 mouse_filter = 0
 expand_mode = 1
-
-[node name="FrontCounter" type="TextureRect" parent="." unique_id=1361359526]
-layout_mode = 0
-offset_right = 1280.0
-offset_bottom = 720.0
-mouse_filter = 2
-texture = ExtResource("7_hayl1")
 
 [node name="NightOverlay" type="TextureRect" parent="." unique_id=1452367303]
 layout_mode = 0
@@ -254,6 +255,18 @@ mouse_default_cursor_shape = 2
 texture_normal = ExtResource("16_hi8wy")
 texture_pressed = ExtResource("16_hi8wy")
 texture_hover = ExtResource("16_hi8wy")
+
+[node name="HabitatBuildButton" type="TextureButton" parent="." unique_id=1208224287]
+visible = false
+layout_mode = 0
+offset_left = 581.0
+offset_top = 65.0
+offset_right = 701.0
+offset_bottom = 185.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("18_sqkq8")
+texture_pressed = ExtResource("18_sqkq8")
+texture_hover = ExtResource("18_sqkq8")
 
 [node name="PauseHover" type="TextureRect" parent="." unique_id=224084932]
 visible = false

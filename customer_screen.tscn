@@ -1,0 +1,176 @@
+[gd_scene format=3 uid="uid://0ustfyn7nudt"]
+
+[ext_resource type="Script" uid="uid://cofpgjy2vwh5g" path="res://customer_screen.gd" id="1_o4pjm"]
+[ext_resource type="Texture2D" uid="uid://cmib3adme7uw5" path="res://assets/backgrounds/customer_screen.png" id="2_iclms"]
+[ext_resource type="Texture2D" uid="uid://srjyyfdpf2wr" path="res://assets/ui/next_day.png" id="3_vrlut"]
+[ext_resource type="Texture2D" uid="uid://coq4jclcsjsgs" path="res://assets/ui/next_day_selected.png" id="4_jtd6f"]
+[ext_resource type="Texture2D" uid="uid://b22shvefh76vn" path="res://assets/ui/Other/Pause_Selected.png" id="5_613jm"]
+[ext_resource type="Texture2D" uid="uid://b5sli1sdlkp04" path="res://assets/ui/Other/Settings_Selected.png" id="6_dalkr"]
+[ext_resource type="Texture2D" uid="uid://dqsfc6wfv5w1c" path="res://assets/ui/Shop/Shop_Selected.png" id="7_iclms"]
+[ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat/Habitat_Selected.png" id="8_5dqmg"]
+[ext_resource type="Texture2D" uid="uid://glinvi35gi86" path="res://assets/ui/Notes/Notes_Selected.png" id="9_2m62l"]
+[ext_resource type="Texture2D" uid="uid://c7p238r4a22ga" path="res://assets/ui/bell.png" id="10_m5yxa"]
+[ext_resource type="Script" uid="uid://bn0vy1mbjfypf" path="res://notes_discovery_bell.gd" id="11_tdfqq"]
+[ext_resource type="Texture2D" uid="uid://cjt513h8otkcs" path="res://assets/backgrounds/customer_screen_counter.png" id="12_iclms"]
+
+[node name="CustomerScreen" type="Control" unique_id=2025628119]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_o4pjm")
+
+[node name="Background" type="TextureRect" parent="." unique_id=1311710321]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+texture = ExtResource("2_iclms")
+
+[node name="PauseButton" type="Button" parent="." unique_id=937968011]
+layout_mode = 0
+offset_left = 33.0
+offset_top = 4.0
+offset_right = 91.0
+offset_bottom = 58.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="SettingsButton" type="Button" parent="." unique_id=2060881097]
+layout_mode = 0
+offset_left = 96.0
+offset_top = 4.0
+offset_right = 154.0
+offset_bottom = 58.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="ShopButton" type="Button" parent="." unique_id=656799002]
+layout_mode = 0
+offset_left = 308.0
+offset_top = 3.0
+offset_right = 512.0
+offset_bottom = 57.0
+mouse_filter = 2
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="HabitatButton" type="Button" parent="." unique_id=398095366]
+layout_mode = 0
+offset_left = 526.0
+offset_top = 3.0
+offset_right = 730.0
+offset_bottom = 57.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="NotesButton" type="Button" parent="." unique_id=646883187]
+layout_mode = 0
+offset_left = 745.0
+offset_top = 3.0
+offset_right = 949.0
+offset_bottom = 57.0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="NextDayButton" type="TextureButton" parent="." unique_id=548876021]
+visible = false
+layout_mode = 0
+offset_left = 171.0
+offset_top = -28.0
+offset_right = 291.0
+offset_bottom = 92.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("3_vrlut")
+texture_pressed = ExtResource("4_jtd6f")
+texture_hover = ExtResource("4_jtd6f")
+
+[node name="BalanceLabel" type="Label" parent="." unique_id=1813150407]
+visible = false
+layout_mode = 0
+offset_left = 1096.0
+offset_top = 8.0
+offset_right = 1243.0
+offset_bottom = 52.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 30
+text = "1"
+
+[node name="PauseHover" type="TextureRect" parent="." unique_id=122159889]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("5_613jm")
+
+[node name="SettingsHover" type="TextureRect" parent="." unique_id=607652273]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("6_dalkr")
+
+[node name="ShopHover" type="TextureRect" parent="." unique_id=2052172026]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("7_iclms")
+
+[node name="HabitatHover" type="TextureRect" parent="." unique_id=1580311763]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("8_5dqmg")
+
+[node name="NotesHover" type="TextureRect" parent="." unique_id=163816670]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("9_2m62l")
+
+[node name="BellNotification" type="TextureButton" parent="." unique_id=1766741487]
+visible = false
+layout_mode = 0
+offset_left = 354.0
+offset_top = 55.0
+offset_right = 474.0
+offset_bottom = 175.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("10_m5yxa")
+texture_pressed = ExtResource("10_m5yxa")
+texture_hover = ExtResource("10_m5yxa")
+
+[node name="NotesDiscoveryBell" type="TextureButton" parent="." unique_id=440564613]
+visible = false
+layout_mode = 0
+offset_left = 791.0
+offset_top = 55.0
+offset_right = 911.0
+offset_bottom = 175.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("10_m5yxa")
+texture_pressed = ExtResource("10_m5yxa")
+texture_hover = ExtResource("10_m5yxa")
+script = ExtResource("11_tdfqq")
+
+[node name="Counter" type="TextureRect" parent="." unique_id=1687846199]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+texture = ExtResource("12_iclms")
+
+[connection signal="pressed" from="PauseButton" to="." method="_on_pause_button_pressed"]
+[connection signal="pressed" from="SettingsButton" to="." method="_on_settings_button_pressed"]
+[connection signal="pressed" from="ShopButton" to="." method="_on_shop_button_pressed"]
+[connection signal="pressed" from="HabitatButton" to="." method="_on_habitat_button_pressed"]
+[connection signal="pressed" from="NotesButton" to="." method="_on_notes_button_pressed"]
+[connection signal="pressed" from="NextDayButton" to="." method="_on_next_day_button_pressed"]

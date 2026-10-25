@@ -24,7 +24,8 @@ const GAMEPLAY_SCENES = [
 	"res://store.tscn",
 	"res://habitat.tscn",
 	"res://notebook.tscn",
-	"res://open_notes.tscn"
+	"res://open_notes.tscn",
+    "res://customer_screen.tscn"
 ]
 
 var total_minutes: int = START_TIME

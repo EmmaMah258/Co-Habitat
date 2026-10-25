@@ -7,6 +7,22 @@ extends Control
 @onready var long_tank_button: TextureButton = $LongTankButton
 @onready var tall_tank_button: TextureButton = $TallTankButton
 
+var view_order_button: Button
+
+const EMPTY_HABITAT_TEXTURE: Texture2D = preload(
+	"res://assets/backgrounds/empty_habitat.png"
+)
+
+const TANK_SELECT_TEXTURE: Texture2D = preload(
+	"res://assets/backgrounds/tank_select_background.png"
+)
+
+const HABITAT_BUILD_UI = preload(
+	"res://habitat_build_ui.gd"
+)
+
+var build_ui: Control
+
 # ==================================================
 # TANK SELECTION
 # ==================================================
@@ -111,6 +127,9 @@ func _on_tall_tank_button_pressed() -> void:
 	
 func ask_to_confirm_tank(tank_type: String) -> void:
 
+	if HabitatRequests.get_active_request().is_empty():
+		return
+	
 	# Do not allow changes after confirmation.
 	if selected_tank != "":
 		return
@@ -144,41 +163,60 @@ func _on_tank_selection_confirmed() -> void:
 	
 	save_tank_selection()
 	update_tank_buttons()
+	
+	if is_instance_valid(build_ui):
+		build_ui.call("refresh")
 
 	# Selecting and preparing the enclosure costs 10 minutes.
 	GameClock.advance_time(10)
 
 
-	print("Confirmed tank: ", selected_tank)
-
-
 func save_tank_selection() -> void:
+	var request: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
 
-	var config = ConfigFile.new()
+	if request.is_empty():
+		return
+
+	var day: int = int(request["day"])
+
+	var config := ConfigFile.new()
 	config.load(HABITAT_SAVE_PATH)
 
 	config.set_value(
 		"habitat",
-		"selected_tank",
+		"day_%d_selected_tank" % day,
 		selected_tank
 	)
 
-	config.save(HABITAT_SAVE_PATH)
+	if config.save(HABITAT_SAVE_PATH) != OK:
+		push_error("Could not save tank selection!")
 
 
 func load_tank_selection() -> void:
+	selected_tank = ""
+	pending_tank = ""
 
-	var config = ConfigFile.new()
+	var request: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	if request.is_empty():
+		update_tank_buttons()
+		return
+
+	var day: int = int(request["day"])
+	var config := ConfigFile.new()
 
 	if config.load(HABITAT_SAVE_PATH) == OK:
-		selected_tank = config.get_value(
+		selected_tank = str(config.get_value(
 			"habitat",
-			"selected_tank",
-		    ""
-		)
+			"day_%d_selected_tank" % day,
+			""
+		))
 
 	update_tank_buttons()
-
 
 func update_tank_buttons() -> void:
 
@@ -221,22 +259,121 @@ func _ready() -> void:
 	)
 
 	load_tank_selection()
-	
-	
+	refresh_habitat_order_display()
+	setup_order_notes_button()
+
+	build_ui = HABITAT_BUILD_UI.new() as Control
+	add_child(build_ui)
+	build_ui.call("start", self)
+
+
+	# ==================================================
+	# KEEP NOTIFICATION BELLS ABOVE HABITAT
+	# ==================================================
+
+	for bell in [$BellNotification, $NotesDiscoveryBell]:
+
+		# Make sure the bell receives clicks.
+		bell.mouse_filter = Control.MOUSE_FILTER_STOP
+
+		# Draw above the habitat builder.
+		bell.z_as_relative = false
+		bell.z_index = 100
+
+		# Move after the builder in the scene tree,
+		# so it gets priority for mouse input too.
+		move_child(bell, get_child_count() - 1)
+
 	TutorialGuide.add_help_button(
 		self,
 		"Habitat Guide",
 		HABITAT_HELP_TEXT
 	)
 
-	TutorialGuide.show_once(
-		self,
-		"first_habitat",
-		"Welcome to the Habitat!",
-		HABITAT_HELP_TEXT
+	if HabitatRequests.get_active_request().is_empty():
+		TutorialGuide.show_message(
+			self,
+			"No Custom Habitat Orders",
+			"Wait until a customer orders a custom habitat!"
+		)
+	else:
+		TutorialGuide.show_once(
+			self,
+			"first_habitat",
+			"Welcome to the Habitat Builder!",
+			HABITAT_HELP_TEXT
+		)
+
+
+
+func refresh_habitat_order_display() -> void:
+	var active_order: Dictionary = (
+		HabitatRequests.get_active_request()
 	)
 
+	var has_order: bool = not active_order.is_empty()
 
+	$Background.texture = (
+		TANK_SELECT_TEXTURE
+		if has_order
+		else EMPTY_HABITAT_TEXTURE
+	)
+
+	long_tank_button.visible = has_order
+	tall_tank_button.visible = has_order
+
+
+# ==================================================
+# VIEW CUSTOMER HABITAT ORDER
+# ==================================================
+
+func setup_order_notes_button() -> void:
+
+	# ==========================================
+	# CREATE BUTTON
+	# ==========================================
+
+	view_order_button = Button.new()
+
+	view_order_button.name = "ViewOrderButton"
+	view_order_button.text = "View Order"
+
+	view_order_button.position = Vector2(
+		995, 85
+	)
+
+	view_order_button.size = Vector2(
+		225, 45
+	)
+
+	view_order_button.add_theme_font_size_override(
+		"font_size", 20
+	)
+
+	view_order_button.mouse_default_cursor_shape = (
+		Control.CURSOR_POINTING_HAND
+	)
+
+	view_order_button.z_as_relative = false
+	view_order_button.z_index = 50
+
+	add_child(view_order_button)
+
+	view_order_button.pressed.connect(
+		_on_view_order_pressed
+	)
+
+# ==================================================
+# VIEW CUSTOMER HABITAT ORDER
+# ==================================================
+
+func _on_view_order_pressed() -> void:
+
+	# Only open the order screen if an order exists.
+	if HabitatRequests.get_active_request().is_empty():
+		return
+
+	SceneManager.go_to("res://customer_screen.tscn")
 
 func _on_pause_button_mouse_entered() -> void:
 	$PauseHover.show()

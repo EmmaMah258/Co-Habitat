@@ -93,6 +93,8 @@ var regular_exit_sprites: Array[TextureRect] = []
 
 var regular_texture_cache: Dictionary = {}
 
+var habitat_partner_line: TextureRect
+var habitat_partner_exit: TextureRect
 
 # ==================================================
 # CREATE THE TWO VISUAL LAYERS
@@ -360,6 +362,12 @@ func update_regular_customer_visuals() -> void:
 	if not is_instance_valid(regular_line_layer):
 		return
 
+	if is_instance_valid(habitat_partner_line):
+		habitat_partner_line.hide()
+
+	if is_instance_valid(habitat_partner_exit):
+		habitat_partner_exit.hide()
+
 	var regular_mode: bool = (
 		(GameClock.get_day() > 0 or CustomerLine.tutorial_completed)
 		and not tutorial_customer_exit_pending
@@ -535,6 +543,43 @@ func update_regular_customer_visuals() -> void:
 		sprite.show()
 
 
+		# Day 0 habitat order: Emma and Grant together.
+		if (
+			str(entry.get("kind", "shop")) == "habitat"
+			and int(entry.get("request_day", -1)) == 0
+		):
+			var original_position: Vector2 = sprite.position
+			var pair_spacing: float = sprite.size.x * 0.12
+
+			# Emma on the left.
+			sprite.position = (
+				original_position - Vector2(pair_spacing, 0)
+			)
+
+			# Grant on the right, using the same animation.
+			var target_parent: Control = (
+				sprite.get_parent() as Control
+			)
+
+			if habitat_partner_line.get_parent() != target_parent:
+				habitat_partner_line.reparent(
+					target_parent, false
+				)
+
+			habitat_partner_line.position = (
+				original_position + Vector2(pair_spacing, 0)
+			)
+
+			habitat_partner_line.size = sprite.size
+
+			habitat_partner_line.texture = (
+				get_regular_customer_texture(
+					"Grant", direction, frame
+				)
+			)
+
+			habitat_partner_line.show()
+
 
 	# ==========================================
 	# DEPARTING CUSTOMERS
@@ -578,6 +623,33 @@ func update_regular_customer_visuals() -> void:
 
 		sprite.show()
 
+		# Keep Emma and Grant together when leaving.
+		if (
+			str(entry.get("kind", "shop")) == "habitat"
+			and int(entry.get("request_day", -1)) == 0
+		):
+			var original_position: Vector2 = sprite.position
+			var pair_spacing: float = sprite.size.x * 0.12
+
+			sprite.position = (
+				original_position - Vector2(pair_spacing, 0)
+			)
+
+			habitat_partner_exit.position = (
+				original_position + Vector2(pair_spacing, 0)
+			)
+
+			habitat_partner_exit.size = sprite.size
+
+			habitat_partner_exit.texture = (
+				get_regular_customer_texture(
+					"Grant", "Back", frame
+				)
+			)
+
+			habitat_partner_exit.show()
+
+
 	# ==========================================
 	# CHECKOUT BUTTON AND BELL
 	# ==========================================
@@ -586,12 +658,27 @@ func update_regular_customer_visuals() -> void:
 
 		var customer_ready: bool = CustomerLine.front_ready()
 
-		customer_interact_button.visible = customer_ready
+		var habitat_ready: bool = (
+			customer_ready
+			and CustomerLine.front_is_habitat()
+		)
 
+		# Shopping customers use BUY.
+		customer_interact_button.visible = (
+			customer_ready and not habitat_ready
+		)
+
+		# Habitat customers use CREATE.
+		habitat_build_button.visible = habitat_ready
+
+		# Keep the existing counter bell behavior.
 		bell_notification.visible = (
 			customer_ready
 			and CustomerAlerts.notifications_enabled()
 		)
+
+	else:
+		habitat_build_button.hide()
 
 # ==================================================
 # DAY 0 TUTORIAL
@@ -830,6 +917,7 @@ var tutorial_customer_announced: bool = false
 
 @onready var customer_image: TextureRect = $CustomerImage
 @onready var customer_interact_button: TextureButton = $CustomerInteractButton
+@onready var habitat_build_button: TextureButton = $HabitatBuildButton
 @onready var bell_notification: TextureButton = $BellNotification
 
 var bell_day_texture: Texture2D = preload("res://assets/ui/bell.png")
@@ -936,6 +1024,13 @@ func _ready() -> void:
 	
 	# Create the regular checkout line.
 	setup_regular_customer_line()
+	setup_habitat_pair_sprites()
+	
+	habitat_build_button.hide()
+
+	habitat_build_button.pressed.connect(
+		_on_habitat_build_button_pressed
+	)
 
 	CustomerLine.line_changed.connect(
 		_on_regular_customer_line_changed
@@ -961,6 +1056,9 @@ func _ready() -> void:
 	# Apply the store drawing order after
 	# all customer layers have been created.
 	setup_store_draw_order()
+
+	habitat_build_button.z_as_relative = false
+	habitat_build_button.z_index = 50
 
 	setup_register_sale_label()
 	
@@ -1043,7 +1141,7 @@ func setup_shelf_stock_labels() -> void:
 			Control.MOUSE_FILTER_IGNORE
 		)
 		stock_label.z_as_relative = false
-		stock_label.z_index = 50
+		stock_label.z_index = 29
 
 		stock_label.add_theme_font_size_override(
 			"font_size", 20
@@ -1260,10 +1358,10 @@ func setup_store_draw_order() -> void:
 	# Keep both at the same Z so move_child()
 	# can still control who appears in front.
 	regular_line_layer.z_as_relative = false
-	regular_line_layer.z_index = 10
+	regular_line_layer.z_index = 30
 
 	regular_exit_layer.z_as_relative = false
-	regular_exit_layer.z_index = 10
+	regular_exit_layer.z_index = 30
 	
 	# Door sign should be in front of the window art,
 	# but still under the night darkening overlay.
@@ -1273,37 +1371,15 @@ func setup_store_draw_order() -> void:
 	# Checkout customers stay in front of the queue,
 	# but BEHIND the counter and night overlay.
 	regular_counter_layer.z_as_relative = false
-	regular_counter_layer.z_index = 11
+	regular_counter_layer.z_index = 31
 
 	# Day 0 tutorial customer.
 	customer_image.z_as_relative = false
-	customer_image.z_index = 11
+	customer_image.z_index = 31
 
-	# Find the foreground counter image.
-	# Supports FrontCounter and CounterFront naming.
-	var front_counter_found: bool = false
-
-	for candidate in find_children(
-		"*", "CanvasItem", true, false
-	):
-		var visual := candidate as CanvasItem
-		var node_name := str(visual.name).to_lower()
-		node_name = node_name.replace("_", "")
-		node_name = node_name.replace(" ", "")
-		node_name = node_name.replace("-", "")
-
-		if (
-			node_name.contains("frontcounter")
-			or node_name.contains("counterfront")
-		):
-			visual.z_as_relative = false
-			visual.z_index = 20
-			front_counter_found = true
-
-	if not front_counter_found:
-		push_warning(
-			"Front counter not found. Check its node name!"
-		)
+	# Front counter stays in front of all customers.
+	$FrontCounter.z_as_relative = false
+	$FrontCounter.z_index = 32
 
 	# Night darkness covers customers AND counter.
 	night_overlay.z_as_relative = false
@@ -1331,12 +1407,17 @@ func setup_store_draw_order() -> void:
 		if (
 			node_name.contains("notification")
 			or node_name.contains("bell")
-			or node_name.contains("restockbutton")
 			or node_name.contains("interactbutton")
 			or node_name == "nextdaybutton"
 		):
 			visual.z_as_relative = false
 			visual.z_index = 50
+
+	# Restock icons should be behind customers,
+	# but still in front of the shelves.
+	for button in get_restock_buttons():
+		button.z_as_relative = false
+		button.z_index = 29
 
 	# Keep the clock and balance readable at night.
 	clock_label.z_as_relative = false
@@ -1565,8 +1646,6 @@ func update_tutorial_customer() -> void:
 				0,
 				TUTORIAL_CUSTOMER_NAMES.size() - 1
 			)
-
-			save_store_state()
 
 		CustomerAlerts.request_arrival()
 
@@ -1851,8 +1930,6 @@ func on_customer_walk_finished() -> void:
 
 		if not tutorial_customer_announced:
 			tutorial_customer_announced = true
-			# Save the fact that this arrival was announced across scene changes.
-			save_store_state()
 	
 		# Update the global customer state
 		CustomerAlerts.mark_counter_reached()
@@ -2014,6 +2091,52 @@ func _on_customer_interact_button_pressed() -> void:
 	# Finally, begin walking back toward the doors!
 	start_customer_walk_out()
 
+
+# ==================================================
+# CUSTOM HABITAT ORDER
+# ==================================================
+
+func _on_habitat_build_button_pressed() -> void:
+
+	# Only accept orders at the counter.
+	if not CustomerLine.front_is_habitat():
+		return
+
+	var pending: Dictionary = (
+		HabitatRequests.get_pending_request()
+	)
+
+	if pending.is_empty():
+		return
+
+	var front: Dictionary = CustomerLine.customers[0]
+
+	# Ensure this is the correct scheduled order.
+	if int(front.get("request_day", -1)) != int(
+		pending.get("day", -2)
+	):
+		return
+
+	# Remove the customer from the queue.
+	# They leave without a normal shopping purchase.
+	var served: Dictionary = CustomerLine.serve_front()
+
+	if served.is_empty():
+		return
+
+	# Accept and permanently save this order.
+	var accepted: Dictionary = (
+		HabitatRequests.accept_pending_request()
+	)
+
+	if accepted.is_empty():
+		push_error("Could not accept habitat order!")
+		return
+
+	habitat_build_button.hide()
+
+	# Open the customer's order information screen.
+	SceneManager.go_to("res://customer_screen.tscn")
 
 # ==================================================
 # REGULAR CUSTOMER CHECKOUT
@@ -2397,7 +2520,6 @@ func load_store_state() -> void:
 		and open_toggle.button_pressed
 	):
 		open_toggle.set_pressed_no_signal(false)
-		save_store_state()
 	
 	tutorial_customer_exit_pending = bool(
 		config.get_value(
@@ -2437,30 +2559,6 @@ func load_store_state() -> void:
 
 	print("Store state loaded!")
 
-
-# ==================================================
-# TEMPORARY TIME TESTING
-# ==================================================
-
-# Press T to advance one in-game hour.
-# Remove this when the actual gameplay actions
-# control time.
-
-func _input(event: InputEvent) -> void:
-
-	if event is InputEventKey:
-
-		if (
-			event.pressed
-			and not event.echo
-			and event.keycode == KEY_T
-		):
-
-			GameClock.advance_time(60)
-
-			print(GameClock.get_time_string())
-			print("Is nighttime: ", GameClock.is_night())
-
 func update_bell_visibility() -> void:
 
 	bell_notification.visible = (
@@ -2469,8 +2567,6 @@ func update_bell_visibility() -> void:
 		and customer_motion_state == CustomerMotion.WAITING
 		and CustomerAlerts.notifications_enabled()
 	)
-
-
 
 func _on_bell_notification_pressed() -> void:
 	if customer_image.visible:
@@ -2502,7 +2598,31 @@ func _on_customer_waiting_changed(is_waiting: bool) -> void:
 		update_bell_visibility()
 
 
+func make_habitat_partner_sprite(
+	parent_layer: Control
+) -> TextureRect:
 
+	var sprite := TextureRect.new()
+
+	sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sprite.stretch_mode = TextureRect.STRETCH_SCALE
+	sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	parent_layer.add_child(sprite)
+	sprite.hide()
+
+	return sprite
+
+
+func setup_habitat_pair_sprites() -> void:
+
+	habitat_partner_line = make_habitat_partner_sprite(
+		regular_line_layer
+	)
+
+	habitat_partner_exit = make_habitat_partner_sprite(
+		regular_exit_layer
+	)
 
 
 func _on_pause_button_mouse_entered() -> void:

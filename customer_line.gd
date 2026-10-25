@@ -10,11 +10,13 @@ signal line_changed
 const SAVE_PATH = "user://customer_line_state.cfg"
 const STORE_SAVE_PATH = "user://store_state.cfg"
 
-const MIN_ARRIVAL_SECONDS: float = 5.0
-const MAX_ARRIVAL_SECONDS: float = 25.0
+const MIN_ARRIVAL_SECONDS: float = 30.0
+const MAX_ARRIVAL_SECONDS: float = 60.0
 
 const WALK_SECONDS: float = 1.8
 const MAX_CUSTOMERS: int = 4
+
+const RECENT_CUSTOMER_LIMIT: int = 3
 
 const MIN_PURCHASE_DOLLARS: int = 8
 const MAX_PURCHASE_DOLLARS: int = 40
@@ -28,11 +30,13 @@ const GAMEPLAY_SCENES = [
 	"res://store.tscn",
 	"res://habitat.tscn",
 	"res://notebook.tscn",
-	"res://open_notes.tscn"
+	"res://open_notes.tscn",
+	"res://customer_screen.tscn"
 ]
 
 # Each entry stores name, purchase amount, and walking time.
 var customers: Array[Dictionary] = []
+var recent_customer_names: Array[String] = []
 
 # Customers who have paid and are walking out.
 var leaving_customers: Array[Dictionary] = []
@@ -51,6 +55,9 @@ var saved_day: int = -1
 var last_front_ready: bool = false
 var save_elapsed: float = 0.0
 
+# Tracks the tutorial customer's departure off-screen.
+var tutorial_exit_offscreen_elapsed: float = 0.0
+
 # Customers leaving because the store closed.
 var closing_customers: Array[Dictionary] = []
 
@@ -59,6 +66,7 @@ const CLOSING_TURN_SECONDS: float = 0.25
 const CLOSING_EXIT_GAP_SECONDS: float = 0.35
 
 var closing_gap_left: float = 0.0
+
 # ==================================================
 # STARTUP
 # ==================================================
@@ -114,6 +122,10 @@ func _process(delta: float) -> void:
 		if popup is Window and popup.visible:
 			return
 
+	# Continue the Day 0 tutorial departure
+	# even while visiting another gameplay screen.
+	update_tutorial_exit_offscreen(delta)
+	
 	# Customers who already bought something
 	# finish leaving, even when the shop is closed.
 	for i in range(leaving_customers.size() - 1, -1, -1):
@@ -131,7 +143,6 @@ func _process(delta: float) -> void:
 			)
 
 		if float(leaving.get("progress", 0.0)) >= 1.0:
-			print(leaving["name"], " left the store!")
 			leaving_customers.remove_at(i)
 		else:
 			leaving_customers[i] = leaving
@@ -169,8 +180,6 @@ func _process(delta: float) -> void:
 				)
 
 			if float(departing.get("exit_progress", 0.0)) >= 1.0:
-
-				print(departing["name"], " left after closing!")
 
 				closing_customers.remove_at(0)
 
@@ -329,48 +338,129 @@ func schedule_next_customer() -> void:
 	)
 
 
+
+
 func add_random_customer() -> void:
 
 	if customers.size() >= MAX_CUSTOMERS:
 		return
 
-	# Avoid duplicate characters in the same line.
-	var available_names: Array = CUSTOMER_NAMES.duplicate()
+	# ==========================================
+	# BLOCK RECENT AND CURRENT CUSTOMERS
+	# ==========================================
 
+	var blocked_names: Array[String] = []
+
+	# Nobody from the last 3 arrivals can return yet.
+	for recent_name in recent_customer_names:
+		blocked_names.append(recent_name)
+
+	# Nobody already waiting in line can enter again.
 	for entry in customers:
-		available_names.erase(entry["name"])
+		blocked_names.append(str(entry.get("name", "")))
 
+	# Nobody currently walking out can enter again.
+	for entry in leaving_customers:
+		blocked_names.append(str(entry.get("name", "")))
+
+	# Also check people leaving because we closed.
+	for entry in closing_customers:
+		blocked_names.append(str(entry.get("name", "")))
+
+	# ==========================================
+	# BUILD AVAILABLE CUSTOMER LIST
+	# ==========================================
+
+	var available_names: Array[String] = []
+
+	for available_name in CUSTOMER_NAMES:
+		var candidate: String = str(available_name)
+
+		if not blocked_names.has(candidate):
+			available_names.append(candidate)
+
+	# Never force a duplicate if everyone is unavailable.
+	# The existing arrival timer will try again later.
 	if available_names.is_empty():
-		available_names = CUSTOMER_NAMES.duplicate()
+		return
 
-	var customer_name: String = str(
-		available_names.pick_random()
+	var customer_name: String = available_names.pick_random()
+
+	var customer_kind: String = "shop"
+	var request_day: int = -1
+
+	# ==========================================
+	# CHECK FOR A HABITAT CUSTOMER
+	# ==========================================
+
+	var pending: Dictionary = (
+		HabitatRequests.get_pending_request()
 	)
 
-	var amount: int = (
-		randi_range(
+	var habitat_already_waiting: bool = false
+
+	for entry in customers:
+		if str(entry.get("kind", "shop")) == "habitat":
+			habitat_already_waiting = true
+			break
+
+	# Add only ONE habitat customer to the line.
+	if (
+		not pending.is_empty()
+		and not habitat_already_waiting
+	):
+		var people: Array = pending.get("characters", [])
+
+		if not people.is_empty():
+			var special_name: String = str(people[0])
+
+			# Habitat customers must follow the same
+			# no-duplicates and 3-customer cooldown rules.
+			if available_names.has(special_name):
+				customer_name = special_name
+				customer_kind = "habitat"
+				request_day = int(pending["day"])
+
+	# ==========================================
+	# RANDOM SHOPPING PURCHASE
+	# ==========================================
+
+	var amount: int = 0
+
+	if customer_kind == "shop":
+		amount = randi_range(
 			MIN_PURCHASE_DOLLARS,
 			MAX_PURCHASE_DOLLARS
 		) * 100
-	)
 
-	# If nobody is waiting, walk directly to checkout.
 	var direct_to_counter: bool = customers.is_empty()
+
+	# ==========================================
+	# ADD THE CUSTOMER
+	# ==========================================
 
 	customers.append({
 		"name": customer_name,
+		"kind": customer_kind,
+		"request_day": request_day,
 		"amount_cents": amount,
 		"depth": 4.0,
 		"target_depth": float(customers.size()),
 		"direct_to_counter": direct_to_counter
 	})
 
+	# ==========================================
+	# UPDATE RECENT CUSTOMER HISTORY
+	# ==========================================
 
-	print(customer_name, " entered the store!")
+	recent_customer_names.append(customer_name)
+
+	# Only keep the last 3 arrivals.
+	while recent_customer_names.size() > RECENT_CUSTOMER_LIMIT:
+		recent_customer_names.pop_front()
 
 	save_line()
 	line_changed.emit()
-
 
 # ==================================================
 # CUSTOMER QUEUE
@@ -391,26 +481,18 @@ func front_ready() -> bool:
 	)
 
 
-func get_walk_fraction(index: int) -> float:
+func front_is_habitat() -> bool:
 
-	if index < 0 or index >= customers.size():
-		return 0.0
+	if not front_ready():
+		return false
 
-	return clampf(
-		float(customers[index].get("walk", 0.0))
-		/ WALK_SECONDS,
-		0.0,
-		1.0
+	if customers.is_empty():
+		return false
+
+	return (
+		str(customers[0].get("kind", "shop"))
+		== "habitat"
 	)
-
-
-func get_front_step_fraction() -> float:
-	return clampf(
-		1.0 - front_step_left / WALK_SECONDS,
-		0.0,
-		1.0
-	)
-
 
 
 
@@ -426,9 +508,10 @@ func serve_front() -> Dictionary:
 	# before approaching the counter.
 	front_step_left = COUNTER_WAIT_SECONDS if not customers.is_empty() else 0.0
 
-	# Move the completed customer into the exit lane.
 	leaving_customers.append({
 		"name": str(served["name"]),
+		"kind": str(served.get("kind", "shop")),
+		"request_day": int(served.get("request_day", -1)),
 		"progress": 0.0,
 		"wait": 0.2
 	})
@@ -447,6 +530,145 @@ func serve_front() -> Dictionary:
 	return served
 
 
+
+# ==================================================
+# DAY 0 TUTORIAL CUSTOMER - OFFSCREEN EXIT
+# ==================================================
+
+func update_tutorial_exit_offscreen(delta: float) -> void:
+
+	var current_scene: Node = get_tree().current_scene
+
+	if current_scene == null:
+		return
+
+	# The Store already animates this customer.
+	# Never run both departure systems together.
+	if current_scene.scene_file_path == "res://store.tscn":
+		tutorial_exit_offscreen_elapsed = 0.0
+		return
+
+	# Update the saved progress every 0.1 seconds.
+	tutorial_exit_offscreen_elapsed += delta
+
+	if tutorial_exit_offscreen_elapsed < 0.1:
+		return
+
+	var elapsed: float = tutorial_exit_offscreen_elapsed
+	tutorial_exit_offscreen_elapsed = 0.0
+
+	var config := ConfigFile.new()
+
+	if config.load(STORE_SAVE_PATH) != OK:
+		return
+
+	var exit_pending: bool = bool(
+		config.get_value(
+			"store",
+			"tutorial_customer_exit_pending",
+			false
+		)
+	)
+
+	if not exit_pending:
+		return
+
+	var progress: float = float(
+		config.get_value(
+			"store",
+			"tutorial_customer_exit_progress",
+			0.0
+		)
+	)
+
+	var was_closing: bool = bool(
+		config.get_value(
+			"store",
+			"tutorial_closing_departure",
+			false
+		)
+	)
+
+	var was_served: bool = bool(
+		config.get_value(
+			"store",
+			"tutorial_customer_served",
+			false
+		)
+	)
+
+	# Continue the same 1.8-second departure.
+	progress = minf(
+		1.0,
+		progress + elapsed / EXIT_SECONDS
+	)
+
+	if progress < 1.0:
+
+		config.set_value(
+			"store",
+			"tutorial_customer_exit_progress",
+			progress
+		)
+
+		if config.save(STORE_SAVE_PATH) != OK:
+			push_error("Could not save tutorial exit!")
+
+		return
+
+	# The tutorial customer has reached the door.
+	config.set_value(
+		"store",
+		"tutorial_customer_exit_pending",
+		false
+	)
+
+	config.set_value(
+		"store",
+		"tutorial_customer_exit_progress",
+		0.0
+	)
+
+	config.set_value(
+		"store",
+		"tutorial_closing_departure",
+		false
+	)
+
+	# If they left because the shop closed,
+	# reset the arrival so they can return later.
+	if was_closing:
+
+		config.set_value(
+			"store",
+			"tutorial_customer_index",
+			-1
+		)
+
+		config.set_value(
+			"store",
+			"tutorial_customer_announced",
+			false
+		)
+
+		config.set_value(
+			"store",
+			"tutorial_customer_walk_progress",
+			0.0
+		)
+
+	if config.save(STORE_SAVE_PATH) != OK:
+		push_error("Could not finish tutorial exit!")
+		return
+
+	# A completed tutorial purchase unlocks
+	# the regular customer system.
+	if was_served and not was_closing:
+
+		set_tutorial_completed(true)
+
+		# Apply the normal checkout time cost once.
+		GameClock.advance_time(15)
 
 
 # ==================================================
@@ -479,6 +701,9 @@ func save_line() -> void:
 
 	config.set_value("line", "day", saved_day)
 	config.set_value("line", "customers", customers)
+	config.set_value(
+		"line", "recent_names", recent_customer_names
+	)
 	config.set_value("line", "leaving", leaving_customers)
 	config.set_value("line", "closing", closing_customers)
 	config.set_value("line", "closing_gap", closing_gap_left)
@@ -502,6 +727,26 @@ func load_line() -> void:
 	if config.load(SAVE_PATH) != OK:
 		return
 
+	# ==========================================
+	# RESTORE RECENT CUSTOMER HISTORY
+	# ==========================================
+
+	recent_customer_names.clear()
+
+	var saved_recent: Array = config.get_value(
+		"line", "recent_names", []
+	)
+
+	for saved_name in saved_recent:
+		var customer_name: String = str(saved_name)
+
+		if CUSTOMER_NAMES.has(customer_name):
+			recent_customer_names.append(customer_name)
+
+	# Keep at most the last 3 arrivals.
+	while recent_customer_names.size() > RECENT_CUSTOMER_LIMIT:
+		recent_customer_names.pop_front()
+	
 	var file_day: int = int(
 		config.get_value("line", "day", -1)
 	)

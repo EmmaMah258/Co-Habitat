@@ -16,26 +16,28 @@ const HUMAN_POOL = [
 
 # One new habitat request per day.
 const FUTURE_ANIMAL_TYPES = [
-	"python", "corn", "lizard", "frog"
+	"Ball Python", "Corn Snake", "Lizard", "Frog"
 ]
 
 const ANIMAL_POOLS = {
-	"python": ["Leo", "Lola", "Pie"],
-	"corn": ["Ash", "Elmo", "Lilac", "Topaz"],
-	"lizard": ["Chianti", "Rose", "Sampson", "Tito"],
-	"frog": ["Chomp", "Jewel"]
+	"Ball Python": ["Leo", "Lola", "Pie"],
+	"Corn Snake": ["Ash", "Elmo", "Lilac", "Topaz"],
+	"Lizard": ["Chianti", "Rose", "Sampson", "Tito"],
+	"Frog": ["Chomp", "Jewel"]
 }
 
 const ANIMAL_FOLDERS = {
-	"python": "Snake/BallPython",
-	"corn": "Snake/CornSnake",
-	"lizard": "Lizard",
-	"frog": "Frog"
+	"Ball Python": "Snake/BallPython",
+	"Corn Snake": "Snake/CornSnake",
+	"Lizard": "Lizard",
+	"Frog": "Frog"
 }
 
 var requests: Array[Dictionary] = []
 var completed_days: Array[int] = []
 
+# -1 means there is no accepted habitat order.
+var active_request_day: int = -1
 
 # ==================================================
 # INITIALIZATION
@@ -45,7 +47,12 @@ func _ready() -> void:
 	load_or_create_requests()
 
 
+
 func load_or_create_requests() -> void:
+	requests.clear()
+	completed_days.clear()
+	active_request_day = -1
+
 	var config := ConfigFile.new()
 
 	if config.load(SAVE_PATH) == OK:
@@ -64,15 +71,32 @@ func load_or_create_requests() -> void:
 		for day in saved_completed:
 			completed_days.append(int(day))
 
+		# Restore the accepted habitat request.
+		active_request_day = int(config.get_value(
+			"requests",
+			"active_request_day",
+			-1
+		))
+
 		if requests.size() == 5:
+			# Don't restore a completed request.
+			if (
+				active_request_day != -1
+				and get_request_for_day(
+					active_request_day
+				).is_empty()
+			):
+				active_request_day = -1
+				save_requests()
+
 			return
 
 		requests.clear()
 		completed_days.clear()
+		active_request_day = -1
 
 	generate_requests()
 	save_requests()
-
 
 # ==================================================
 # GENERATE UNIQUE CUSTOMERS
@@ -84,7 +108,7 @@ func generate_requests() -> void:
 	requests.append({
 		"day": 0,
 		"characters": ["Emma", "Grant"],
-		"animal_type": "python",
+		"animal_type": "Ball Python",
 		"animal_name": "Toni",
 		"animal_texture":
 			"res://assets/animals/Snake/BallPython/Toni.png"
@@ -143,17 +167,63 @@ func get_current_request() -> Dictionary:
 # ==================================================
 
 func complete_request_for_day(day: int) -> void:
-
 	if get_request_for_day(day).is_empty():
 		return
 
 	completed_days.append(day)
+
+	if active_request_day == day:
+		active_request_day = -1
+
 	save_requests()
 
 
 func complete_current_request() -> void:
-	complete_request_for_day(GameClock.get_day())
+	if active_request_day != -1:
+		complete_request_for_day(active_request_day)
 
+# ==================================================
+# STORE HABITAT ORDERS
+# ==================================================
+
+func get_pending_request() -> Dictionary:
+	# Finish the current habitat before offering another.
+	if active_request_day != -1:
+		return {}
+
+	# Requests become available on their scheduled day.
+	# Missed requests remain available on later days.
+	for request in requests:
+		var day: int = int(request.get("day", -1))
+
+		if day > GameClock.get_day():
+			continue
+
+		if completed_days.has(day):
+			continue
+
+		return request.duplicate(true)
+
+	return {}
+
+
+func accept_pending_request() -> Dictionary:
+	var request: Dictionary = get_pending_request()
+
+	if request.is_empty():
+		return {}
+
+	active_request_day = int(request["day"])
+	save_requests()
+
+	return request
+
+
+func get_active_request() -> Dictionary:
+	if active_request_day == -1:
+		return {}
+
+	return get_request_for_day(active_request_day)
 
 # ==================================================
 # SAVE REQUESTS
@@ -169,8 +239,57 @@ func save_requests() -> void:
 	config.set_value(
 		"requests", "completed_days", completed_days
 	)
+	
+	config.set_value(
+		"requests",
+		"active_request_day",
+		active_request_day
+	)
 
 	if config.save(SAVE_PATH) != OK:
 		push_error(
 			"Could not save habitat request schedule!"
 		)
+
+
+# ==================================================
+# CUSTOMER HABITAT REQUIREMENTS
+# ==================================================
+
+func get_order_clues(order: Dictionary) -> Array[String]:
+
+	var animal_type: String = str(
+		order.get("animal_type", "")
+	)
+
+	match animal_type:
+
+		"Ball Python":
+			return [
+				"A cozy hiding place",
+				"A bowl of fresh water",
+				"A safe, warm area"
+			]
+
+		"Corn Snake":
+			return [
+				"A secure hiding place",
+				"Branches for exploring",
+				"A warm resting area"
+			]
+
+		"Lizard":
+			return [
+				"Comfortable hiding spots",
+				"Safe plants or decorations",
+				"Fresh water"
+			]
+
+		"Frog":
+			return [
+				"Plants and shelter",
+				"Fresh water",
+				"Safe habitat decorations"
+			]
+
+	return []

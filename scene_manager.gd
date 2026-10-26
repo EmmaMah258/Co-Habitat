@@ -11,6 +11,11 @@ var notebook_last_page: int = -1
 # Keeps track of previously visited screens.
 var history: Array[String] = []
 
+# ==================================================
+# ITEM WAITING TO BE PLACED
+# ==================================================
+
+var pending_habitat_item: Dictionary = {}
 
 # Opens a new screen and remembers the current one.
 func go_to(scene_path: String) -> void:

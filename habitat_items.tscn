@@ -409,3 +409,4 @@ flat = true
 [connection signal="pressed" from="VariantButton3" to="." method="_on_variant_button_3_pressed"]
 [connection signal="pressed" from="VariantButton4" to="." method="_on_variant_button_4_pressed"]
 [connection signal="pressed" from="BuyButton" to="." method="_on_buy_button_pressed"]
+[connection signal="pressed" from="PlaceButton" to="." method="_on_place_button_pressed"]

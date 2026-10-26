@@ -501,7 +501,7 @@ const ITEM_DETAILS = {
 		"name": "Large Blue Mushroom",
 		"description": "A whimsical blue mushroom for fantasy habitats.",
 		"price_cents": 700,
-		"size": Vector3i(2, 1, 2)
+		"size": Vector3i(1, 1, 2)
 	},
 
 	"decor_blueLittleMushroom.png": {
@@ -1397,6 +1397,63 @@ func _on_buy_button_pressed() -> void:
 		") for ",
 		MoneyManager.format_money(price_cents)
 	)
+
+
+# ==================================================
+# PLACE SELECTED ITEM
+# ==================================================
+
+func _on_place_button_pressed() -> void:
+
+	var item: Dictionary = get_selected_item_data()
+
+	if item.is_empty():
+		return
+
+	var filename: String = str(item["filename"])
+	var variant: String = str(
+		item.get("variant", "default")
+	)
+
+	# ==========================================
+	# CHECK INVENTORY
+	# ==========================================
+
+	var quantity: int = HabitatInventory.get_quantity(
+		filename,
+		variant
+	)
+
+	if quantity <= 0:
+		owned_label.text = "Buy this item first!"
+		return
+
+	# ==========================================
+	# CHECK ACTIVE HABITAT
+	# ==========================================
+
+	var request: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	if request.is_empty():
+		owned_label.text = "No active habitat!"
+		return
+
+	# ==========================================
+	# REMEMBER EXACT ITEM AND COLOR
+	# ==========================================
+
+	SceneManager.pending_habitat_item = {
+		"filename": filename,
+		"variant": variant,
+		"name": str(item.get("name", filename)),
+		"size": item.get("size", Vector3i.ONE),
+		"day": int(request.get("day", -1))
+	}
+
+	# Return to the habitat to choose a position.
+	SceneManager.go_to("res://habitat.tscn")
 
 # ==================================================
 # NAVIGATION HOVERS

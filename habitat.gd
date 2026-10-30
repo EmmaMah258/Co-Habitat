@@ -163,6 +163,7 @@ func _on_tank_selection_confirmed() -> void:
 	
 	save_tank_selection()
 	update_tank_buttons()
+	_position_view_order_button()
 	
 	if is_instance_valid(build_ui):
 		build_ui.call("refresh")
@@ -321,48 +322,140 @@ func refresh_habitat_order_display() -> void:
 
 	long_tank_button.visible = has_order
 	tall_tank_button.visible = has_order
+	
+	if is_instance_valid(view_order_button):
+		view_order_button.visible = has_order
 
+# ==================================================
+# HABITAT BUTTON STYLE
+# ==================================================
 
+func style_habitat_action_button(
+	button: Button,
+	accent: bool = false
+) -> void:
+
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_default_cursor_shape = (
+		Control.CURSOR_POINTING_HAND
+	)
+
+	button.add_theme_font_size_override(
+		"font_size", 16
+	)
+
+	for state in ["normal", "hover", "pressed", "disabled"]:
+
+		var style := StyleBoxFlat.new()
+
+		match state:
+			"normal":
+				style.bg_color = (
+					Color("#F5CE86")
+					if accent
+					else Color("#F1E6D1")
+				)
+
+			"hover":
+				style.bg_color = Color("#FFF0B8")
+
+			"pressed":
+				style.bg_color = Color("#D5B978")
+
+			"disabled":
+				style.bg_color = Color("#9C9184")
+
+		style.border_color = Color("#29201C")
+		style.set_border_width_all(3)
+		style.set_corner_radius_all(8)
+
+		style.shadow_color = Color(0, 0, 0, 0.25)
+		style.shadow_size = 2
+		style.shadow_offset = Vector2(0, 2)
+
+		button.add_theme_stylebox_override(
+			state, style
+		)
+
+	button.add_theme_color_override(
+		"font_color", Color("#29201C")
+	)
+
+	button.add_theme_color_override(
+		"font_hover_color", Color("#29201C")
+	)
+
+	button.add_theme_color_override(
+		"font_pressed_color", Color("#29201C")
+	)
+
+	button.add_theme_color_override(
+		"font_disabled_color", Color("#605750")
+	)
+	
 # ==================================================
 # VIEW CUSTOMER HABITAT ORDER
 # ==================================================
 
 func setup_order_notes_button() -> void:
 
-	# ==========================================
-	# CREATE BUTTON
-	# ==========================================
-
 	view_order_button = Button.new()
 
 	view_order_button.name = "ViewOrderButton"
 	view_order_button.text = "View Order"
+	view_order_button.size = Vector2(124, 46)
 
-	view_order_button.position = Vector2(
-		995, 85
+	view_order_button.tooltip_text = (
+		"Review the customer's habitat request."
 	)
 
-	view_order_button.size = Vector2(
-		225, 45
-	)
-
-	view_order_button.add_theme_font_size_override(
-		"font_size", 20
-	)
-
-	view_order_button.mouse_default_cursor_shape = (
-		Control.CURSOR_POINTING_HAND
-	)
+	style_habitat_action_button(view_order_button)
 
 	view_order_button.z_as_relative = false
 	view_order_button.z_index = 50
 
+	# Only show the button when there is an order.
+	view_order_button.visible = (
+		not HabitatRequests.get_active_request().is_empty()
+	)
+
 	add_child(view_order_button)
+
+	_position_view_order_button()
 
 	view_order_button.pressed.connect(
 		_on_view_order_pressed
 	)
+	
+func _position_view_order_button() -> void:
 
+	if not is_instance_valid(view_order_button):
+		return
+
+	view_order_button.size = Vector2(156, 46)
+
+	# Always center horizontally.
+	var center_x: float = (
+		1280.0 - view_order_button.size.x
+	) / 2.0
+
+	if selected_tank in ["long", "tall"]:
+
+		# Between Flip and Items in the bottom toolbar.
+		view_order_button.position = Vector2(
+			center_x,
+			666.0
+		)
+
+	else:
+
+		# While choosing a tank, keep the button
+		# on the empty wall above the enclosures.
+		view_order_button.position = Vector2(
+			center_x,
+			160.0
+		)
+	
 # ==================================================
 # VIEW CUSTOMER HABITAT ORDER
 # ==================================================

@@ -12,6 +12,14 @@ var notebook_last_page: int = -1
 var history: Array[String] = []
 
 # ==================================================
+# REMEMBER HABITAT ITEM STORE
+# ==================================================
+
+var habitat_items_category: int = 0
+var habitat_items_index: int = 0
+var habitat_items_variants: Dictionary = {}
+
+# ==================================================
 # ITEM WAITING TO BE PLACED
 # ==================================================
 
@@ -46,8 +54,6 @@ func go_back() -> void:
 func clear_history() -> void:
 	history.clear()
 
-
-
 # ==========================================
 # OPEN LAST VISITED NOTEBOOK PAGE
 # ==========================================
@@ -70,3 +76,4 @@ func open_notebook() -> void:
 		notebook_start_page = notebook_last_page
 
 		go_to("res://open_notes.tscn")
+		

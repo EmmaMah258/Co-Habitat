@@ -576,13 +576,28 @@ const ITEM_DETAILS = {
 }
 
 # ==================================================
+# INVENTORY INFORMATION
+# ==================================================
+	
+var inventory_popup: PopupPanel
+var inventory_rows: VBoxContainer
+
+# ==================================================
 # INITIALIZATION
 # ==================================================
 
 func _ready() -> void:
 	_create_variant_stars()
-	_show_category(0)
+	_restore_item_browser()
+	_setup_inventory_popup()
 	update_balance_label()
+
+	# Clicking any visible item makes it the
+	# selected item instead of requiring arrows.
+	for slot_index in range(item_slots.size()):
+		item_slots[slot_index].pressed.connect(
+			_on_item_slot_selected.bind(slot_index)
+		)
 
 	MoneyManager.balance_changed.connect(
 		update_balance_label
@@ -1400,7 +1415,7 @@ func _on_buy_button_pressed() -> void:
 
 
 # ==================================================
-# PLACE SELECTED ITEM
+# PLACE THE SELECTED STORE ITEM
 # ==================================================
 
 func _on_place_button_pressed() -> void:
@@ -1410,27 +1425,35 @@ func _on_place_button_pressed() -> void:
 	if item.is_empty():
 		return
 
-	var filename: String = str(item["filename"])
-	var variant: String = str(
-		item.get("variant", "default")
+	_begin_habitat_placement(
+		str(item.get("filename", "")),
+		str(item.get("variant", "default"))
 	)
 
-	# ==========================================
-	# CHECK INVENTORY
-	# ==========================================
 
-	var quantity: int = HabitatInventory.get_quantity(
-		filename,
-		variant
+# ==================================================
+# BEGIN PLACEMENT FROM STORE OR INVENTORY
+# ==================================================
+
+func _begin_habitat_placement(
+	filename: String,
+	variant: String
+) -> void:
+
+	var details: Dictionary = (
+		ITEM_DETAILS.get(filename, {})
 	)
 
-	if quantity <= 0:
-		owned_label.text = "Buy this item first!"
+	if details.is_empty():
+		owned_label.text = "Unknown item!"
 		return
 
-	# ==========================================
-	# CHECK ACTIVE HABITAT
-	# ==========================================
+	if HabitatInventory.get_quantity(
+		filename,
+		variant
+	) <= 0:
+		owned_label.text = "You don't own this item!"
+		return
 
 	var request: Dictionary = (
 		HabitatRequests.get_active_request()
@@ -1440,21 +1463,378 @@ func _on_place_button_pressed() -> void:
 		owned_label.text = "No active habitat!"
 		return
 
-	# ==========================================
-	# REMEMBER EXACT ITEM AND COLOR
-	# ==========================================
-
 	SceneManager.pending_habitat_item = {
 		"filename": filename,
 		"variant": variant,
-		"name": str(item.get("name", filename)),
-		"size": item.get("size", Vector3i.ONE),
+		"name": str(details.get("name", filename)),
+		"size": details.get("size", Vector3i.ONE),
 		"day": int(request.get("day", -1))
 	}
 
-	# Return to the habitat to choose a position.
-	SceneManager.go_to("res://habitat.tscn")
+	if is_instance_valid(inventory_popup):
+		inventory_popup.hide()
 
+	# The habitat builder handles actual placement
+	# and inventory consumption.
+	SceneManager.go_to("res://habitat.tscn")
+	
+# ==================================================
+# RESTORE THE LAST ITEMS SCREEN
+# ==================================================
+
+func _restore_item_browser() -> void:
+
+	current_category = clampi(
+		SceneManager.habitat_items_category,
+		0,
+		ITEM_CATALOG.size() - 1
+	)
+
+	selected_variants = (
+		SceneManager.habitat_items_variants.duplicate(true)
+	)
+
+	var items: Array = ITEM_CATALOG[current_category]
+
+	selected_item_index = 0
+
+	if not items.is_empty():
+		selected_item_index = posmod(
+			SceneManager.habitat_items_index,
+			items.size()
+		)
+
+	background.texture = CATEGORY_TEXTURES[current_category]
+
+	_refresh_item_slots()
+
+
+# ==================================================
+# REMEMBER THE ITEM WHEN LEAVING
+# ==================================================
+
+func _exit_tree() -> void:
+
+	SceneManager.habitat_items_category = current_category
+	SceneManager.habitat_items_index = selected_item_index
+
+	SceneManager.habitat_items_variants = (
+		selected_variants.duplicate(true)
+	)
+
+
+# ==================================================
+# SELECT ONE OF THE FIVE VISIBLE ITEMS
+# ==================================================
+
+func _on_item_slot_selected(slot_index: int) -> void:
+
+	var items: Array = ITEM_CATALOG[current_category]
+
+	if items.is_empty():
+		return
+
+	selected_item_index = (
+		selected_item_index + slot_index
+	) % items.size()
+
+	_refresh_item_slots()
+	
+	
+# ==================================================
+# INVENTORY WINDOW
+# ==================================================
+
+func _setup_inventory_popup() -> void:
+
+	# Button on the Items screen.
+	var inventory_button := Button.new()
+
+	inventory_button.text = "My Inventory"
+	inventory_button.position = Vector2(1025, 615)
+	inventory_button.size = Vector2(180, 42)
+	inventory_button.focus_mode = Control.FOCUS_NONE
+
+	inventory_button.mouse_default_cursor_shape = (
+		Control.CURSOR_POINTING_HAND
+	)
+
+	# Cream-colored button.
+	var button_style := StyleBoxFlat.new()
+	button_style.bg_color = Color("#F5CE86")
+	button_style.border_color = Color("#29201C")
+	button_style.set_border_width_all(3)
+	button_style.set_corner_radius_all(8)
+
+	inventory_button.add_theme_stylebox_override(
+		"normal", button_style
+	)
+
+	var hover_style: StyleBoxFlat = (
+		button_style.duplicate() as StyleBoxFlat
+	)
+
+	hover_style.bg_color = Color("#FFF0B8")
+
+	inventory_button.add_theme_stylebox_override(
+		"hover", hover_style
+	)
+
+	inventory_button.add_theme_color_override(
+		"font_color", Color("#29201C")
+	)
+
+	inventory_button.add_theme_color_override(
+		"font_hover_color", Color("#29201C")
+	)
+
+	add_child(inventory_button)
+
+	inventory_button.pressed.connect(
+		_open_inventory_popup
+	)
+
+	# Create the popup.
+	inventory_popup = PopupPanel.new()
+	inventory_popup.name = "InventoryPopup"
+
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color("#F1E6D1")
+	panel_style.border_color = Color("#29201C")
+	panel_style.set_border_width_all(4)
+	panel_style.set_corner_radius_all(12)
+
+	inventory_popup.add_theme_stylebox_override(
+		"panel", panel_style
+	)
+
+	add_child(inventory_popup)
+
+	var margin := MarginContainer.new()
+
+	margin.set_anchors_and_offsets_preset(
+		Control.PRESET_FULL_RECT
+	)
+
+	margin.add_theme_constant_override(
+		"margin_left", 18
+	)
+	margin.add_theme_constant_override(
+		"margin_right", 18
+	)
+	margin.add_theme_constant_override(
+		"margin_top", 16
+	)
+	margin.add_theme_constant_override(
+		"margin_bottom", 16
+	)
+
+	inventory_popup.add_child(margin)
+
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override(
+		"separation", 12
+	)
+	margin.add_child(layout)
+
+	# Title and close button.
+	var header := HBoxContainer.new()
+	layout.add_child(header)
+
+	var title := Label.new()
+	title.text = "MY INVENTORY"
+	title.add_theme_font_size_override(
+		"font_size", 25
+	)
+	title.add_theme_color_override(
+		"font_color", Color("#29201C")
+	)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	header.add_child(title)
+
+	var close_button := Button.new()
+	close_button.text = "Close"
+	header.add_child(close_button)
+
+	close_button.pressed.connect(
+		_close_inventory_popup
+	)
+
+	# Scrollable owned-item list.
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(760, 355)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+	layout.add_child(scroll)
+
+	inventory_rows = VBoxContainer.new()
+	inventory_rows.custom_minimum_size.x = 735
+
+	inventory_rows.add_theme_constant_override(
+		"separation", 8
+	)
+
+	scroll.add_child(inventory_rows)
+
+
+func _open_inventory_popup() -> void:
+
+	_refresh_inventory_rows()
+
+	inventory_popup.popup_centered(
+		Vector2i(820, 500)
+	)
+
+
+func _close_inventory_popup() -> void:
+	inventory_popup.hide()
+
+
+# ==================================================
+# DISPLAY ALL OWNED ITEMS
+# ==================================================
+
+func _refresh_inventory_rows() -> void:
+
+	for child in inventory_rows.get_children():
+		inventory_rows.remove_child(child)
+		child.queue_free()
+
+	var item_keys: Array = (
+		HabitatInventory.quantities.keys()
+	)
+
+	item_keys.sort()
+
+	var found_any: bool = false
+
+	for item_key in item_keys:
+
+		var parts: PackedStringArray = (
+			str(item_key).split("|")
+		)
+
+		if parts.size() != 2:
+			continue
+
+		var filename: String = parts[0]
+		var variant: String = parts[1]
+
+		var quantity: int = (
+			HabitatInventory.get_quantity(
+				filename,
+				variant
+			)
+		)
+
+		if quantity <= 0:
+			continue
+
+		var details: Dictionary = (
+			ITEM_DETAILS.get(filename, {})
+		)
+
+		if details.is_empty():
+			continue
+
+		found_any = true
+
+		# Item background.
+		var card := PanelContainer.new()
+
+		var card_style := StyleBoxFlat.new()
+		card_style.bg_color = Color("#FFF9EC")
+		card_style.set_corner_radius_all(7)
+		card_style.content_margin_left = 8.0
+		card_style.content_margin_right = 8.0
+		card_style.content_margin_top = 5.0
+		card_style.content_margin_bottom = 5.0
+
+		card.add_theme_stylebox_override(
+			"panel", card_style
+		)
+
+		inventory_rows.add_child(card)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override(
+			"separation", 12
+		)
+		card.add_child(row)
+
+		# Actual item artwork.
+		var picture := TextureRect.new()
+
+		picture.texture = _get_item_preview(
+			filename,
+			variant
+		)
+
+		picture.custom_minimum_size = Vector2(85, 68)
+		picture.expand_mode = (
+			TextureRect.EXPAND_IGNORE_SIZE
+		)
+		picture.stretch_mode = (
+			TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		)
+
+		row.add_child(picture)
+
+		# Item name, color and quantity.
+		var info := Label.new()
+
+		info.text = "%s (%s)\nOwned: %d" % [
+			str(details.get("name", filename)),
+			variant.capitalize(),
+			quantity
+		]
+
+		info.add_theme_color_override(
+			"font_color", Color("#29201C")
+		)
+
+		info.add_theme_font_size_override(
+			"font_size", 18
+		)
+
+		info.size_flags_horizontal = (
+			Control.SIZE_EXPAND_FILL
+		)
+
+		row.add_child(info)
+
+		# Place directly from inventory.
+		var place_button := Button.new()
+
+		place_button.text = "Place"
+		place_button.custom_minimum_size = (
+			Vector2(95, 42)
+		)
+
+		row.add_child(place_button)
+
+		place_button.pressed.connect(
+			_begin_habitat_placement.bind(
+				filename,
+				variant
+			)
+		)
+
+	if not found_any:
+
+		var empty_label := Label.new()
+
+		empty_label.text = (
+			"You don't own any unplaced items yet!"
+		)
+
+		empty_label.add_theme_color_override(
+			"font_color", Color("#29201C")
+		)
+
+		inventory_rows.add_child(empty_label)
+		
 # ==================================================
 # NAVIGATION HOVERS
 # ==================================================

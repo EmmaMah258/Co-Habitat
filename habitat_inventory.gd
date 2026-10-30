@@ -9,12 +9,7 @@ signal inventory_changed
 
 const SAVE_PATH: String = "user://habitat_inventory.cfg"
 
-# Example:
-# "stick_bound.png|pink": 2
-# "plant_heart.png|purple": 1
-
 var quantities: Dictionary = {}
-
 
 # ==================================================
 # INITIALIZATION

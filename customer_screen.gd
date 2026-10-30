@@ -3,6 +3,35 @@ extends Control
 
 var order_clue_labels: Array[Label] = []
 
+const FIRST_ORDER_TUTORIAL: String = """Emma: Hi! This is Toni, our ball python! We'd love a cozy little home for him.
+
+Grant: He needs a good hiding place, fresh water, and somewhere safe to stay warm.
+
+Here's how custom habitats work:
+
+1. Read the customer's three requirements.
+2. Choose a long or tall tank. Your choice is permanent!
+3. Open the tank and use Restock to add substrate.
+4. Click Flip to place hides, bowls, heating, and other supplies.
+5. Check your Notebook if you need animal-care clues!
+
+You can come back and review this order anytime.
+
+Ready? Let's build Toni's home!"""
+
+
+const ORDER_HELP_TEXT: String = """CUSTOM HABITAT ORDERS
+
+Every customer has three habitat requirements.
+
+Read their order carefully before building!
+
+Choose a tank, add substrate, then use Flip and Items to arrange their supplies.
+
+Your Notebook has animal-care clues if you need help.
+
+You can return to this order screen anytime."""
+
 # ==================================================
 # CUSTOMER ORDER SCREEN
 # ==================================================
@@ -66,6 +95,17 @@ func _ready() -> void:
 	# Keep the balance above background artwork.
 	balance_label.z_as_relative = false
 	balance_label.z_index = 50
+
+	# Add our interactive notebook buttons.
+	setup_order_action_buttons()
+
+	# Explain habitat orders automatically once on Day 0.
+	TutorialGuide.show_once(
+		self,
+		"first_customer_habitat_order",
+		"Your First Habitat Order!",
+		FIRST_ORDER_TUTORIAL
+	)
 
 # ==================================================
 # BACKGROUND AND COUNTER LAYERS
@@ -532,7 +572,153 @@ func _go_to_pause() -> void:
 func _go_to_settings() -> void:
 	SceneManager.go_to("res://settings.tscn")
 
+# ==================================================
+# ORDER BUTTON STYLING
+# ==================================================
 
+func _make_order_button_style(
+	background_color: Color
+) -> StyleBoxFlat:
+
+	var style := StyleBoxFlat.new()
+
+	style.bg_color = background_color
+	style.border_color = Color("#29201C")
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(8)
+
+	style.shadow_color = Color(0, 0, 0, 0.25)
+	style.shadow_size = 2
+
+	return style
+
+
+func _style_order_button(
+	button: Button,
+	golden: bool = false
+) -> void:
+
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.mouse_default_cursor_shape = (
+		Control.CURSOR_POINTING_HAND
+	)
+
+	button.add_theme_font_size_override(
+		"font_size", 19
+	)
+
+	button.add_theme_color_override(
+		"font_color", Color("#29201C")
+	)
+	button.add_theme_color_override(
+		"font_hover_color", Color("#29201C")
+	)
+	button.add_theme_color_override(
+		"font_pressed_color", Color("#29201C")
+	)
+
+	button.add_theme_stylebox_override(
+		"normal",
+		_make_order_button_style(
+			Color("#F5CE86") if golden
+			else Color("#F1E6D1")
+		)
+	)
+
+	button.add_theme_stylebox_override(
+		"hover",
+		_make_order_button_style(Color("#FFF0B8"))
+	)
+
+	button.add_theme_stylebox_override(
+		"pressed",
+		_make_order_button_style(Color("#D5B978"))
+	)
+
+	button.z_as_relative = false
+	button.z_index = 60
+
+
+# ==================================================
+# CREATE CUSTOMER ORDER ACTION BUTTONS
+# ==================================================
+
+func setup_order_action_buttons() -> void:
+
+	# Small help button on the notebook page.
+	var help_button := Button.new()
+
+	help_button.name = "OrderHelpButton"
+	help_button.text = "?"
+	help_button.position = Vector2(928, 598)
+	help_button.size = Vector2(44, 46)
+	help_button.tooltip_text = "How do habitat orders work?"
+
+	_style_order_button(help_button)
+
+	add_child(help_button)
+
+	help_button.pressed.connect(
+		_show_order_help
+	)
+
+	# Main button to begin building.
+	var build_button := Button.new()
+
+	build_button.name = "StartBuildingButton"
+	build_button.text = "Let's Build!"
+	build_button.position = Vector2(982, 598)
+	build_button.size = Vector2(230, 46)
+
+	build_button.tooltip_text = (
+		"Start building this customer's habitat!"
+	)
+
+	_style_order_button(build_button, true)
+
+	add_child(build_button)
+
+	build_button.pressed.connect(
+		_on_start_building_pressed
+	)
+
+
+# ==================================================
+# REOPEN ORDER TUTORIAL
+# ==================================================
+
+func _show_order_help() -> void:
+
+	var order: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	if int(order.get("day", -1)) == 0:
+		TutorialGuide.show_message(
+			self,
+			"Your First Habitat Order!",
+			FIRST_ORDER_TUTORIAL
+		)
+	else:
+		TutorialGuide.show_message(
+			self,
+			"How Habitat Orders Work",
+			ORDER_HELP_TEXT
+		)
+
+
+# ==================================================
+# START BUILDING
+# ==================================================
+
+func _on_start_building_pressed() -> void:
+
+	if HabitatRequests.get_active_request().is_empty():
+		return
+
+	SceneManager.go_to("res://habitat.tscn")
+	
 # ==================================================
 # EXISTING SCENE BUTTON CONNECTIONS
 # ==================================================

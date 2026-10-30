@@ -13,6 +13,29 @@ const SAVE_PATH := "user://habitat_state.cfg"
 const SUBSTRATE_COST_CENTS: int = 2000
 
 # ==================================================
+# SPECIAL PLACEMENT RULES
+# ==================================================
+
+const VERTICAL_ONLY_BRANCHES: Array[String] = [
+	"stick_rope.png",
+	"stick_tallBrown.png",
+	"stick_tallGray.png",
+	"stick_vines.png"
+]
+
+const SUCTION_ITEMS: Array[String] = [
+	"bowl_gecko.png",
+	"heat_thermostat.png"
+]
+
+const ROOF_ITEMS: Array[String] = [
+	"hide_sky.png",
+	"bowl_mister.png",
+	"heat_light.png",
+	"heat_uvb.png"
+]
+
+# ==================================================
 # HABITAT ARTWORK
 # ==================================================
 
@@ -69,6 +92,8 @@ var selected_cell := Vector3i(-1, -1, -1)
 # ==================================================
 
 var placed_items: Array[Dictionary] = []
+# -1 means we haven't selected a placed item.
+var selected_placed_item_index: int = -1
 
 # Reuse cropped item artwork instead of
 # processing the PNG every time we redraw.
@@ -88,6 +113,8 @@ var layer_label: Label
 
 var layer_up_button: Button
 var layer_down_button: Button
+var return_item_button: Button
+var cancel_placement_button: Button
 
 var floor_grid: GridContainer
 
@@ -130,16 +157,17 @@ func start(screen: Control) -> void:
 	)
 
 	if not pending.is_empty():
-
 		if (
 			has_substrate
 			and not request.is_empty()
 			and int(pending.get("day", -1))
 				== int(request.get("day", -2))
 		):
+			# Open the grid without resetting the
+			# height layer we loaded from the save.
 			is_flipped = true
-			current_layer = 0
 			selected_cell = Vector3i(-1, -1, -1)
+
 		else:
 			SceneManager.pending_habitat_item.clear()
 
@@ -282,11 +310,19 @@ func _create_ui() -> void:
 	)
 
 	layer_label.add_theme_font_size_override(
-		"font_size", 19
+		"font_size", 17
 	)
 
 	layer_label.add_theme_color_override(
-		"font_color", Color.WHITE
+		"font_color", Color("#FFE6B3")
+	)
+
+	layer_label.add_theme_color_override(
+		"font_outline_color", Color("#29201C")
+	)
+
+	layer_label.add_theme_constant_override(
+		"outline_size", 3
 	)
 
 	add_child(layer_label)
@@ -299,6 +335,55 @@ func _create_ui() -> void:
 	layer_down_button = _make_layer_button("-")
 	layer_down_button.pressed.connect(
 		_change_layer.bind(-1)
+	)
+
+	# Return an already-placed item to inventory.
+	return_item_button = Button.new()
+
+	return_item_button.text = "Return Item"
+	return_item_button.size = Vector2(124, 46)
+
+	return_item_button.tooltip_text = (
+		"Remove the selected item and return it to inventory."
+	)
+
+	# Give Return Item the golden accent.
+	habitat_screen.call(
+		"style_habitat_action_button",
+		return_item_button,
+		true
+	)
+
+	return_item_button.visible = false
+
+	add_child(return_item_button)
+
+	return_item_button.pressed.connect(
+		_return_selected_item
+	)
+
+	# Cancel an item waiting to be placed.
+	cancel_placement_button = Button.new()
+
+	cancel_placement_button.text = "Put Away"
+	cancel_placement_button.size = Vector2(124, 46)
+
+	cancel_placement_button.tooltip_text = (
+		"Cancel placement and keep this item in inventory."
+	)
+
+	habitat_screen.call(
+		"style_habitat_action_button",
+		cancel_placement_button,
+		true
+	)
+
+	cancel_placement_button.visible = false
+
+	add_child(cancel_placement_button)
+
+	cancel_placement_button.pressed.connect(
+		_cancel_pending_placement
 	)
 
 	# Substrate confirmation.
@@ -338,21 +423,23 @@ func _make_click_area(area: Rect2) -> Button:
 
 
 func _make_layer_button(message: String) -> Button:
+
 	var button := Button.new()
 
 	button.text = message
-	button.size = Vector2(52, 42)
-	button.focus_mode = Control.FOCUS_NONE
+	button.size = Vector2(58, 46)
 
-	button.add_theme_font_size_override(
-		"font_size", 23
+	habitat_screen.call(
+		"style_habitat_action_button",
+		button
 	)
 
-	button.mouse_default_cursor_shape = (
-		Control.CURSOR_POINTING_HAND
+	button.add_theme_font_size_override(
+		"font_size", 24
 	)
 
 	add_child(button)
+
 	return button
 
 
@@ -392,7 +479,8 @@ func refresh() -> void:
 
 		current_layer = 0
 		selected_cell = Vector3i(-1, -1, -1)
-
+		selected_placed_item_index = -1
+		
 		_setup_grid()
 
 	# Hide the original selection buttons.
@@ -479,6 +567,16 @@ func refresh() -> void:
 	layer_label.visible = is_flipped
 	layer_up_button.visible = is_flipped
 	layer_down_button.visible = is_flipped
+	return_item_button.visible = (
+		is_flipped
+		and selected_placed_item_index >= 0
+		and selected_placed_item_index < placed_items.size()
+	)
+	
+	cancel_placement_button.visible = (
+		is_flipped
+		and not SceneManager.pending_habitat_item.is_empty()
+	)
 
 	# ======================================
 	# INSTRUCTIONS
@@ -496,7 +594,7 @@ func refresh() -> void:
 
 	elif not has_substrate:
 		hint_label.text = (
-			"Click the yellow ! to add substrate."
+			"Click Restock to add substrate."
 		)
 
 	else:
@@ -661,23 +759,41 @@ func _setup_grid() -> void:
 
 			floor_grid.add_child(cell)
 
-	# Position the height controls beside the tank.
-	var controls_x: float = (
-		1150.0
+	# ==================================================
+	# RIGHT-SIDE BUILDER CONTROLS
+	# ==================================================
+
+	var panel_x: float = (
+		1144.0
 		if tank_type == "long"
-		else 920.0
+		else 936.0
 	)
 
+	# Height label.
 	layer_label.position = Vector2(
-		controls_x - 40, 258
+		panel_x, 270.0
 	)
 
+	layer_label.size = Vector2(124, 30)
+
+	# Side-by-side layer buttons.
 	layer_up_button.position = Vector2(
-		controls_x, 303
+		panel_x, 310.0
 	)
 
 	layer_down_button.position = Vector2(
-		controls_x, 354
+		panel_x + 66.0, 310.0
+	)
+
+	# Return Item underneath.
+	return_item_button.position = Vector2(
+		panel_x, 385.0
+	)
+
+	# Both buttons share the same location, but
+	# only one is visible at a time.
+	cancel_placement_button.position = (
+		return_item_button.position
 	)
 
 	_update_grid_ui()
@@ -690,21 +806,54 @@ func _setup_grid() -> void:
 
 func _select_cell(width: int, depth: int) -> void:
 
-	selected_cell = Vector3i(
-		width,
-		depth,
-		current_layer
+	selected_cell = Vector3i(width, depth, current_layer)
+
+	# Placing a purchased item takes priority over moving one.
+	if not SceneManager.pending_habitat_item.is_empty():
+		selected_placed_item_index = -1
+		_update_grid_ui()
+		_try_place_pending_item()
+		return
+
+	var clicked_item_index: int = _find_placed_item_at_cell(
+		selected_cell
 	)
 
+	if selected_placed_item_index >= 0:
+
+		var selected_item: Dictionary = placed_items[
+			selected_placed_item_index
+		]
+
+		var old_origin: Vector3i = selected_item.get(
+			"position", Vector3i.ZERO
+		)
+
+		# Click a different item to select it instead.
+		if (
+			clicked_item_index >= 0
+			and clicked_item_index != selected_placed_item_index
+		):
+			selected_placed_item_index = clicked_item_index
+			_update_grid_ui()
+			return
+
+		# Click the item's original square to deselect it.
+		if selected_cell == old_origin:
+			selected_placed_item_index = -1
+			_update_grid_ui()
+			return
+
+		# Move the selected item.
+		_try_move_selected_item(selected_cell)
+		return
+
+	# No existing selection: select an occupied item.
+	if clicked_item_index >= 0:
+		selected_placed_item_index = clicked_item_index
+
 	_update_grid_ui()
-
-	# If an item is waiting to be placed,
-	# this click attempts the placement.
-	if not SceneManager.pending_habitat_item.is_empty():
-		_try_place_pending_item()
-
-
-
+	
 # ==================================================
 # HEIGHT LAYERS
 # ==================================================
@@ -725,7 +874,7 @@ func _change_layer(amount: int) -> void:
 func _update_grid_ui() -> void:
 
 	layer_label.text = (
-		"Layer %d/%d"
+		"LAYER %d / %d"
 		% [current_layer + 1, grid_size.z]
 	)
 
@@ -737,11 +886,45 @@ func _update_grid_ui() -> void:
 		current_layer <= 0
 	)
 
-	if selected_cell.x < 0:
+	var has_selected_item: bool = (
+		selected_placed_item_index >= 0
+		and selected_placed_item_index < placed_items.size()
+	)
+
+	return_item_button.visible = (
+		is_flipped and has_selected_item
+	)
+	
+	cancel_placement_button.visible = (
+		is_flipped
+		and not SceneManager.pending_habitat_item.is_empty()
+	)
+
+	if has_selected_item:
+
+		var item: Dictionary = placed_items[
+			selected_placed_item_index
+		]
+
 		hint_label.text = (
-			"Select a grid square to choose a position."
+			"%s selected! Click a square to move, or Return Item."
+			% str(item.get("name", "item"))
 		)
+
+	elif not SceneManager.pending_habitat_item.is_empty():
+
+		hint_label.text = (
+			"Click a grid square to place your new item."
+		)
+
+	elif selected_cell.x < 0:
+
+		hint_label.text = (
+			"Click an occupied square to select an item."
+		)
+
 	else:
+
 		hint_label.text = (
 			"Selected: Width %d, Depth %d, Height %d"
 			% [
@@ -753,8 +936,6 @@ func _update_grid_ui() -> void:
 
 	_update_cell_styles()
 	queue_redraw()
-
-
 
 # ==================================================
 # TRANSPARENT GRID AND OCCUPIED CELLS
@@ -773,26 +954,41 @@ func _update_cell_styles() -> void:
 			float(index) / float(grid_size.x)
 		)
 
-		var position := Vector3i(
+		var grid_cell := Vector3i(
 			width,
 			depth,
 			current_layer
 		)
 
 		var chosen: bool = (
-			selected_cell == position
+			selected_cell == grid_cell
 		)
 
-		var occupied: bool = _cell_has_item(
-			position
+		var clicked_item_index: int = (
+			_find_placed_item_at_cell(grid_cell)
+		)
+
+		var occupied: bool = (
+			clicked_item_index >= 0
+		)
+
+		var part_of_selected_item: bool = (
+			occupied
+			and clicked_item_index == selected_placed_item_index
 		)
 
 		var style := StyleBoxFlat.new()
 
-		# Selected = green.
-		# Occupied = orange.
-		# Empty = transparent.
-		if chosen:
+		# Blue = selected item.
+		# Green = selected empty cell.
+		# Orange = other occupied cell.
+
+		if part_of_selected_item:
+			style.bg_color = Color(
+				0.30, 0.68, 1.0, 0.62
+			)
+
+		elif chosen:
 			style.bg_color = Color(
 				0.30, 0.90, 0.65, 0.40
 			)
@@ -821,11 +1017,20 @@ func _update_cell_styles() -> void:
 			style.duplicate() as StyleBoxFlat
 		)
 
-		hover_style.bg_color = (
-			Color(0.30, 0.90, 0.65, 0.50)
-			if not occupied
-			else Color(1.0, 0.62, 0.25, 0.60)
-		)
+		if part_of_selected_item:
+			hover_style.bg_color = Color(
+				0.30, 0.68, 1.0, 0.80
+			)
+
+		elif occupied:
+			hover_style.bg_color = Color(
+				1.0, 0.62, 0.25, 0.60
+			)
+
+		else:
+			hover_style.bg_color = Color(
+				0.30, 0.90, 0.65, 0.50
+			)
 
 		cell.add_theme_stylebox_override(
 			"hover", hover_style
@@ -1057,54 +1262,210 @@ func _boxes_overlap(
 
 
 # ==================================================
-# CHECK IF AN ITEM FITS
+# FORMAT GRID COORDINATES
 # ==================================================
 
-func _can_place_item(
-	position: Vector3i,
-	item_size: Vector3i
-) -> bool:
+func _format_grid_span(first: int, last: int) -> String:
 
-	# Sizes must be positive.
+	# Convert internal 0-based positions to
+	# the 1-based coordinates shown to players.
+	if first == last:
+		return str(first + 1)
+
+	return "%d-%d" % [
+		first + 1,
+		last + 1
+	]
+
+# ==================================================
+# CHECK ALL PLACEMENT RULES
+# ==================================================
+
+func _get_placement_issue(
+	filename: String,
+	cell_origin: Vector3i,
+	item_size: Vector3i,
+	ignore_item_index: int = -1
+) -> String:
+
+	# Special climbing branches are tall-tank only.
+	if filename in VERTICAL_ONLY_BRANCHES:
+		if tank_type != "tall":
+			return (
+				"This branch can only go in a tall enclosure!"
+			)
+
+	# Lamps belong on the enclosure ceiling.
+	if filename in ROOF_ITEMS:
+
+		if cell_origin.z != grid_size.z - 1:
+			return (
+				"Lights must be placed on the top layer (%d)!"
+				% grid_size.z
+			)
+
+	# Normal items need to start on the floor.
+	elif cell_origin.z > 0:
+
+		var can_mount_above_floor: bool = (
+			filename in VERTICAL_ONLY_BRANCHES
+			or filename in SUCTION_ITEMS
+		)
+
+		if not can_mount_above_floor:
+			return (
+				"This item must start on Layer 1."
+			)
+
+	# Then check size, tank boundaries, and collisions.
+	return _get_placement_problem(
+		cell_origin,
+		item_size,
+		ignore_item_index
+	)
+	
+# ==================================================
+# EXPLAIN WHY AN ITEM CANNOT BE PLACED
+# ==================================================
+
+func _get_placement_problem(
+	cell_origin: Vector3i,
+	item_size: Vector3i,
+	ignore_item_index: int = -1
+) -> String:
+
 	if (
 		item_size.x <= 0
 		or item_size.y <= 0
 		or item_size.z <= 0
 	):
-		return false
+		return "This item has an invalid size."
 
-	# Cannot extend outside the tank.
+	# Check tank boundaries.
 	if (
-		position.x < 0
-		or position.y < 0
-		or position.z < 0
-		or position.x + item_size.x > grid_size.x
-		or position.y + item_size.y > grid_size.y
-		or position.z + item_size.z > grid_size.z
+		cell_origin.x < 0
+		or cell_origin.x + item_size.x > grid_size.x
 	):
-		return false
+		return "Outside tank! Needs Width %s (maximum %d)." % [
+			_format_grid_span(
+				cell_origin.x,
+				cell_origin.x + item_size.x - 1
+			),
+			grid_size.x
+		]
 
-	# Cannot overlap another placed item.
-	for placed in placed_items:
+	if (
+		cell_origin.y < 0
+		or cell_origin.y + item_size.y > grid_size.y
+	):
+		return "Outside tank! Needs Depth %s (maximum %d)." % [
+			_format_grid_span(
+				cell_origin.y,
+				cell_origin.y + item_size.y - 1
+			),
+			grid_size.y
+		]
 
-		var other_position: Vector3i = (
-			placed.get("position", Vector3i.ZERO)
+	if (
+		cell_origin.z < 0
+		or cell_origin.z + item_size.z > grid_size.z
+	):
+		return "Outside tank! Needs Height %s (maximum %d)." % [
+			_format_grid_span(
+				cell_origin.z,
+				cell_origin.z + item_size.z - 1
+			),
+			grid_size.z
+		]
+
+	# Check each already-placed item.
+	for index in range(placed_items.size()):
+
+		# Ignore the item we're currently moving.
+		if index == ignore_item_index:
+			continue
+
+		var placed: Dictionary = placed_items[index]
+
+		var other_origin: Vector3i = placed.get(
+			"position",
+			Vector3i.ZERO
 		)
 
-		var other_size: Vector3i = (
-			placed.get("size", Vector3i.ONE)
+		var other_size: Vector3i = placed.get(
+			"size",
+			Vector3i.ONE
 		)
 
-		if _boxes_overlap(
-			position,
+		if not _boxes_overlap(
+			cell_origin,
 			item_size,
-			other_position,
+			other_origin,
 			other_size
 		):
-			return false
+			continue
 
-	return true
+		# Find the exact overlapping cells.
+		var overlap_start := Vector3i(
+			maxi(cell_origin.x, other_origin.x),
+			maxi(cell_origin.y, other_origin.y),
+			maxi(cell_origin.z, other_origin.z)
+		)
 
+		var overlap_end := Vector3i(
+			mini(
+				cell_origin.x + item_size.x - 1,
+				other_origin.x + other_size.x - 1
+			),
+			mini(
+				cell_origin.y + item_size.y - 1,
+				other_origin.y + other_size.y - 1
+			),
+			mini(
+				cell_origin.z + item_size.z - 1,
+				other_origin.z + other_size.z - 1
+			)
+		)
+
+		var blocking_name: String = str(
+			placed.get("name", "Another item")
+		)
+
+		return "%s blocks W%s, D%s, H%s." % [
+			blocking_name,
+			_format_grid_span(
+				overlap_start.x,
+				overlap_end.x
+			),
+			_format_grid_span(
+				overlap_start.y,
+				overlap_end.y
+			),
+			_format_grid_span(
+				overlap_start.z,
+				overlap_end.z
+			)
+		]
+
+	# Empty string means the placement is valid.
+	return ""
+
+
+# ==================================================
+# CHECK IF AN ITEM FITS
+# ==================================================
+
+func _can_place_item(
+	cell_origin: Vector3i,
+	item_size: Vector3i,
+	ignore_item_index: int = -1
+) -> bool:
+
+	return _get_placement_problem(
+		cell_origin,
+		item_size,
+		ignore_item_index
+	).is_empty()
 
 # ==================================================
 # PLACE THE PENDING ITEM
@@ -1157,17 +1518,21 @@ func _try_place_pending_item() -> void:
 		SceneManager.pending_habitat_item.clear()
 		return
 
-	# Make sure the entire item fits.
-	if not _can_place_item(
-		selected_cell,
-		item_size
-	):
-		hint_label.text = (
-			"That item doesn't fit here! "
-			+ "Choose another position."
+	# Explain exactly why placement fails.
+	var placement_problem: String = (
+		_get_placement_issue(
+			filename,
+			selected_cell,
+			item_size
 		)
+	)
+
+	if not placement_problem.is_empty():
 
 		_update_cell_styles()
+
+		hint_label.text = placement_problem
+
 		return
 
 	# ==========================================
@@ -1222,7 +1587,163 @@ func _try_place_pending_item() -> void:
 		selected_cell
 	)
 
+# ==================================================
+# FIND AN EXISTING ITEM AT A GRID CELL
+# ==================================================
 
+func _find_placed_item_at_cell(cell: Vector3i) -> int:
+
+	for index in range(placed_items.size() - 1, -1, -1):
+
+		var item: Dictionary = placed_items[index]
+
+		var origin: Vector3i = item.get(
+			"position", Vector3i.ZERO
+		)
+
+		var item_size: Vector3i = item.get(
+			"size", Vector3i.ONE
+		)
+
+		if _boxes_overlap(
+			cell,
+			Vector3i.ONE,
+			origin,
+			item_size
+		):
+			return index
+
+	return -1
+
+
+# ==================================================
+# MOVE A PLACED ITEM
+# ==================================================
+
+func _try_move_selected_item(destination: Vector3i) -> void:
+
+	var index: int = selected_placed_item_index
+
+	if index < 0 or index >= placed_items.size():
+		selected_placed_item_index = -1
+		_update_grid_ui()
+		return
+
+	var original: Dictionary = (
+		placed_items[index].duplicate(true)
+	)
+
+	var item_size: Vector3i = original.get(
+		"size", Vector3i.ONE
+	)
+
+	var placement_problem: String = (
+		_get_placement_issue(
+			str(original.get("filename", "")),
+			destination,
+			item_size,
+			index
+		)
+	)
+
+	if not placement_problem.is_empty():
+
+		_update_grid_ui()
+
+		hint_label.text = placement_problem
+
+		return
+
+	var moved: Dictionary = original.duplicate(true)
+
+	moved["position"] = destination
+
+	placed_items[index] = moved
+
+	# Save the new position.
+	if not save_placed_items():
+
+		placed_items[index] = original
+
+		_update_grid_ui()
+
+		hint_label.text = "Could not save the move!"
+		return
+
+	_update_grid_ui()
+
+	hint_label.text = (
+		"%s moved! Click another square to move it again."
+		% str(moved.get("name", "Item"))
+	)
+
+
+# ==================================================
+# RETURN A PLACED ITEM TO INVENTORY
+# ==================================================
+
+func _return_selected_item() -> void:
+
+	var index: int = selected_placed_item_index
+
+	if index < 0 or index >= placed_items.size():
+		return
+
+	var item: Dictionary = (
+		placed_items[index].duplicate(true)
+	)
+
+	var filename: String = str(
+		item.get("filename", "")
+	)
+
+	var variant: String = str(
+		item.get("variant", "default")
+	)
+
+	# Give back the exact item and color.
+	if not HabitatInventory.add_item(
+		filename,
+		variant
+	):
+		hint_label.text = (
+			"Could not restore item to inventory!"
+		)
+		return
+
+	# Remove it from the tank.
+	placed_items.remove_at(index)
+
+	if not save_placed_items():
+
+		# Undo changes if saving fails.
+		placed_items.insert(index, item)
+
+		if not HabitatInventory.remove_item(
+			filename,
+			variant
+		):
+			push_error(
+				"Could not roll back returned item inventory!"
+			)
+
+		_update_grid_ui()
+
+		hint_label.text = (
+			"Could not save the returned item!"
+		)
+		return
+
+	selected_placed_item_index = -1
+	selected_cell = Vector3i(-1, -1, -1)
+
+	_update_grid_ui()
+
+	hint_label.text = (
+		"%s returned to inventory!"
+		% str(item.get("name", "Item"))
+	)
+	
 # ==================================================
 # SAVE PLACED HABITAT ITEMS
 # ==================================================
@@ -1266,7 +1787,8 @@ func save_placed_items() -> bool:
 func load_placed_items() -> void:
 
 	placed_items.clear()
-
+	selected_placed_item_index = -1
+	
 	var request: Dictionary = (
 		HabitatRequests.get_active_request()
 	)
@@ -1299,7 +1821,7 @@ func load_placed_items() -> void:
 # CHECK IF A GRID CELL IS OCCUPIED
 # ==================================================
 
-func _cell_has_item(position: Vector3i) -> bool:
+func _cell_has_item(grid_cell: Vector3i) -> bool:
 
 	for placed in placed_items:
 
@@ -1312,18 +1834,17 @@ func _cell_has_item(position: Vector3i) -> bool:
 		)
 
 		if (
-			position.x >= origin.x
-			and position.x < origin.x + item_size.x
-			and position.y >= origin.y
-			and position.y < origin.y + item_size.y
-			and position.z >= origin.z
-			and position.z < origin.z + item_size.z
+			grid_cell.x >= origin.x
+			and grid_cell.x < origin.x + item_size.x
+			and grid_cell.y >= origin.y
+			and grid_cell.y < origin.y + item_size.y
+			and grid_cell.z >= origin.z
+			and grid_cell.z < origin.z + item_size.z
 		):
 			return true
 
 	return false
-
-
+	
 # ==================================================
 # DRAW PLACED HABITAT ITEMS
 # ==================================================
@@ -1343,7 +1864,7 @@ func _draw() -> void:
 
 	for item in ordered_items:
 
-		var position: Vector3i = item.get(
+		var item_origin: Vector3i = item.get(
 			"position", Vector3i.ZERO
 		)
 
@@ -1355,8 +1876,8 @@ func _draw() -> void:
 		# volume intersects the selected height layer.
 		if is_flipped:
 			if (
-				current_layer < position.z
-				or current_layer >= position.z + item_size.z
+				current_layer < item_origin.z
+				or current_layer >= item_origin.z + item_size.z
 			):
 				continue
 
@@ -1373,17 +1894,25 @@ func _draw() -> void:
 
 		if is_flipped:
 			target = _get_top_item_rect(
-				position, item_size
+				item_origin, item_size
 			)
 		else:
 			target = _get_front_item_rect(
-				position, item_size
+				item_origin, item_size
 			)
+
+		# Keep ceiling-mounted lights near the roof.
+		var roof_item: bool = (
+			str(item.get("filename", "")) in ROOF_ITEMS
+		)
+
+		if not is_flipped and roof_item:
+			target.size.y = minf(target.size.y, 44.0)
 
 		var fitted: Rect2 = _fit_item_sprite(
 			texture,
 			target,
-			not is_flipped
+			not is_flipped and not roof_item
 		)
 
 		# Slight transparency behind closed doors.
@@ -1567,7 +2096,7 @@ func _get_placed_sprite(
 # ==================================================
 
 func _get_top_item_rect(
-	position: Vector3i,
+	item_origin: Vector3i,
 	item_size: Vector3i
 ) -> Rect2:
 
@@ -1594,75 +2123,84 @@ func _get_top_item_rect(
 
 	return Rect2(
 		grid_area.position.x
-			+ position.x * cell_width,
+			+ item_origin.x * cell_width,
 		grid_area.position.y
-			+ position.y * cell_depth,
+			+ item_origin.y * cell_depth,
 		item_size.x * cell_width,
 		item_size.y * cell_depth
 	)
-
-
+	
 # ==================================================
-# POSITION ITEM IN FRONT VIEW
+# POSITION ITEMS INSIDE THE FRONT VIEW
 # ==================================================
 
 func _get_front_item_rect(
-	position: Vector3i,
+	item_origin: Vector3i,
 	item_size: Vector3i
 ) -> Rect2:
 
 	var left_x: float
 	var tank_width: float
-	var floor_y: float
+	var ceiling_y: float
+	var floor_back_y: float
 	var depth_step: float
-	var height_step: float
 
 	if tank_type == "long":
 
 		left_x = 158.0
 		tank_width = 964.0
 
-		floor_y = 405.0
-		depth_step = 27.0
-		height_step = 60.0
+		ceiling_y = 167.0
+		floor_back_y = 425.0
+		depth_step = 25.0
 
 	else:
 
 		left_x = 422.0
 		tank_width = 438.0
 
-		floor_y = 516.0
-		depth_step = 17.0
-		height_step = 43.0
+		ceiling_y = 95.0
+		floor_back_y = 525.0
+		depth_step = 28.0
 
+	# Horizontal width of one grid cell.
 	var cell_width: float = (
 		tank_width / float(grid_size.x)
 	)
 
-	# Items in the front rows appear slightly
-	# lower than those farther back.
+	# The front edge of the item's footprint.
 	var front_depth: int = (
-		position.y + item_size.y - 1
+		item_origin.y + item_size.y - 1
 	)
 
-	var bottom_y: float = (
-		floor_y
+	# The enclosure floor appears lower
+	# toward the front of the tank.
+	var floor_at_depth: float = (
+		floor_back_y
 		+ float(front_depth) * depth_step
-		- float(position.z) * height_step
 	)
 
-	var sprite_height: float = (
-		float(item_size.z) * height_step
+	# Divide the available vertical space
+	# into the correct number of layers.
+	var cell_height: float = (
+		(floor_at_depth - ceiling_y)
+		/ float(grid_size.z)
+	)
+
+	# Higher layers move toward the ceiling.
+	var top_y: float = (
+		floor_at_depth
+		- float(item_origin.z + item_size.z)
+		* cell_height
 	)
 
 	return Rect2(
-		left_x + position.x * cell_width,
-		bottom_y - sprite_height,
+		left_x + item_origin.x * cell_width,
+		top_y,
 		item_size.x * cell_width,
-		sprite_height
+		item_size.z * cell_height
 	)
-
-
+	
 # ==================================================
 # FIT SPRITE INSIDE ITS PLACEMENT AREA
 # ==================================================
@@ -1714,4 +2252,26 @@ func _fit_item_sprite(
 	return Rect2(
 		Vector2(draw_x, draw_y),
 		final_size
+	)
+
+# ==================================================
+# CANCEL AN UNPLACED ITEM
+# ==================================================
+
+func _cancel_pending_placement() -> void:
+
+	if SceneManager.pending_habitat_item.is_empty():
+		return
+
+	# No inventory is consumed until successful
+	# placement, so nothing needs to be refunded.
+	SceneManager.pending_habitat_item.clear()
+
+	selected_cell = Vector3i(-1, -1, -1)
+
+	# Keep current_layer exactly as it is.
+	_update_grid_ui()
+
+	hint_label.text = (
+		"Placement canceled! Item is still in inventory."
 	)

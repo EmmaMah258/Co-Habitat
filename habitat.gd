@@ -36,9 +36,7 @@ Different animals need different living spaces, so choosing an enclosure is an i
 
 You can choose a long or tall tank. Read the confirmation carefully: once you confirm a tank, that choice is saved and cannot be changed for this habitat.
 
-Need animal-care ideas? Visit the Critter Notebook to learn about hides, water, heat, plants, and other needs. 
-
-More habitat-building features will be added as the game grows."""
+Need animal-care ideas? Visit the Notebook to learn about hides, water, heat, plants, and other needs. """
 
 
 var selected_tank: String = ""

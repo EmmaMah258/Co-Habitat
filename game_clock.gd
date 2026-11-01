@@ -23,6 +23,7 @@ const SECONDS_PER_GAME_MINUTE = 2.0
 const GAMEPLAY_SCENES = [
 	"res://store.tscn",
 	"res://habitat.tscn",
+	"res://habitat_items.tscn",
 	"res://notebook.tscn",
 	"res://open_notes.tscn",
     "res://customer_screen.tscn"

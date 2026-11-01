@@ -399,7 +399,7 @@ const ITEM_DETAILS = {
 	},
 
 	"plant_vines.png": {
-		"name": "Hanging Vines",
+		"name": "Vine Plant",
 		"description": "Long green vines for a jungle-inspired habitat.",
 		"price_cents": 750,
 		"size": Vector3i(1, 1, 2)
@@ -589,7 +589,6 @@ var inventory_rows: VBoxContainer
 func _ready() -> void:
 	_create_variant_stars()
 	_restore_item_browser()
-	_setup_inventory_popup()
 	update_balance_label()
 
 	# Clicking any visible item makes it the

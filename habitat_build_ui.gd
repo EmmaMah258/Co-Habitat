@@ -12,6 +12,18 @@ const TALL_SIZE := Vector3i(4, 4, 8)
 const SAVE_PATH := "user://habitat_state.cfg"
 const SUBSTRATE_COST_CENTS: int = 2000
 
+const HABITAT_ITEMS_SCRIPT = preload(
+	"res://habitat_items.gd"
+)
+
+var inventory_button: Button
+var inventory_popup: PopupPanel
+var inventory_rows: VBoxContainer
+
+# If the player chooses "Place All",
+# keep feeding the next copy back into placement.
+var batch_place_template: Dictionary = {}
+var batch_place_remaining: int = 0
 # ==================================================
 # SPECIAL PLACEMENT RULES
 # ==================================================
@@ -29,8 +41,6 @@ const SUCTION_ITEMS: Array[String] = [
 ]
 
 const ROOF_ITEMS: Array[String] = [
-	"hide_sky.png",
-	"bowl_mister.png",
 	"heat_light.png",
 	"heat_uvb.png"
 ]
@@ -386,6 +396,28 @@ func _create_ui() -> void:
 		_cancel_pending_placement
 	)
 
+	# Open owned-item inventory directly from the builder.
+	inventory_button = Button.new()
+	inventory_button.text = "Inventory"
+	inventory_button.size = Vector2(124, 46)
+	inventory_button.tooltip_text = (
+		"View owned items and place them directly."
+	)
+
+	habitat_screen.call(
+		"style_habitat_action_button",
+		inventory_button
+	)
+
+	inventory_button.visible = false
+	add_child(inventory_button)
+
+	inventory_button.pressed.connect(
+		_open_inventory_popup
+	)
+
+	_create_inventory_popup()
+
 	# Substrate confirmation.
 	substrate_dialog = ConfirmationDialog.new()
 
@@ -577,6 +609,9 @@ func refresh() -> void:
 		is_flipped
 		and not SceneManager.pending_habitat_item.is_empty()
 	)
+	
+	# Only show Inventory in the flipped builder.
+	inventory_button.visible = is_flipped
 
 	# ======================================
 	# INSTRUCTIONS
@@ -796,6 +831,11 @@ func _setup_grid() -> void:
 		return_item_button.position
 	)
 
+	inventory_button.position = Vector2(
+		panel_x,
+		445.0
+	)
+
 	_update_grid_ui()
 
 
@@ -899,6 +939,8 @@ func _update_grid_ui() -> void:
 		is_flipped
 		and not SceneManager.pending_habitat_item.is_empty()
 	)
+	
+	inventory_button.visible = is_flipped
 
 	if has_selected_item:
 
@@ -1278,7 +1320,7 @@ func _format_grid_span(first: int, last: int) -> String:
 	]
 
 # ==================================================
-# CHECK ALL PLACEMENT RULES
+# CHECK ALL HABITAT PLACEMENT RULES
 # ==================================================
 
 func _get_placement_issue(
@@ -1288,36 +1330,68 @@ func _get_placement_issue(
 	ignore_item_index: int = -1
 ) -> String:
 
-	# Special climbing branches are tall-tank only.
+	# ==========================================
+	# VERTICAL ENCLOSURE BRANCHES
+	# ==========================================
+
 	if filename in VERTICAL_ONLY_BRANCHES:
+
 		if tank_type != "tall":
 			return (
-				"This branch can only go in a tall enclosure!"
+				"This branch can only be placed "
+				+ "in a tall enclosure!"
 			)
 
-	# Lamps belong on the enclosure ceiling.
+	# ==========================================
+	# SUCTION ITEMS: BACK WALL ONLY
+	# ==========================================
+
+	if filename in SUCTION_ITEMS:
+
+		# Depth 1 is the back wall.
+		if cell_origin.y != 0:
+			return (
+				"This item needs the back wall! "
+				+ "Place it on Depth 1."
+			)
+
+	# ==========================================
+	# HEAT AND UVB LIGHTS: CEILING ONLY
+	# ==========================================
+
 	if filename in ROOF_ITEMS:
 
-		if cell_origin.z != grid_size.z - 1:
+		var top_layer: int = (
+			grid_size.z - item_size.z
+		)
+
+		if cell_origin.z != top_layer:
 			return (
-				"Lights must be placed on the top layer (%d)!"
-				% grid_size.z
+				"This light must attach to the ceiling! "
+				+ "Use Layer %d."
+				% [top_layer + 1]
 			)
 
-	# Normal items need to start on the floor.
+	# ==========================================
+	# ORDINARY ITEMS: FLOOR ONLY
+	# ==========================================
+
 	elif cell_origin.z > 0:
 
-		var can_mount_above_floor: bool = (
+		var can_place_above_floor: bool = (
 			filename in VERTICAL_ONLY_BRANCHES
 			or filename in SUCTION_ITEMS
 		)
 
-		if not can_mount_above_floor:
+		if not can_place_above_floor:
 			return (
-				"This item must start on Layer 1."
+				"This item must start on Layer 1!"
 			)
 
-	# Then check size, tank boundaries, and collisions.
+	# ==========================================
+	# EXISTING COLLISION AND BOUNDARY CHECKS
+	# ==========================================
+
 	return _get_placement_problem(
 		cell_origin,
 		item_size,
@@ -1572,11 +1646,41 @@ func _try_place_pending_item() -> void:
 
 	SceneManager.pending_habitat_item.clear()
 
-	_update_grid_ui()
+	if (
+		not batch_place_template.is_empty()
+		and batch_place_remaining > 0
+		and HabitatInventory.get_quantity(
+			filename, variant
+		) > 0
+	):
 
-	hint_label.text = (
-		item_name + " placed successfully!"
-	)
+		# Queue the next owned copy.
+		SceneManager.pending_habitat_item = (
+			batch_place_template.duplicate(true)
+		)
+
+		batch_place_remaining -= 1
+
+		_update_grid_ui()
+
+		hint_label.text = (
+			"%s placed! %d more to place."
+			% [
+				item_name,
+				batch_place_remaining + 1
+			]
+		)
+
+	else:
+
+		batch_place_template.clear()
+		batch_place_remaining = 0
+
+		_update_grid_ui()
+
+		hint_label.text = (
+			item_name + " placed successfully!"
+		)
 
 	print(
 		"Placed ",
@@ -1907,8 +2011,19 @@ func _draw() -> void:
 		)
 
 		if not is_flipped and roof_item:
-			target.size.y = minf(target.size.y, 44.0)
 
+			# Attach lights visually to the ceiling.
+			target.position.y = (
+				173.0
+				if tank_type == "long"
+				else 100.0
+			)
+
+			target.size.y = minf(
+				target.size.y,
+				44.0
+			)
+	
 		var fitted: Rect2 = _fit_item_sprite(
 			texture,
 			target,
@@ -1921,12 +2036,24 @@ func _draw() -> void:
 		if not is_flipped and not is_open:
 			tint.a = 0.75
 
-		draw_texture_rect(
-			texture,
-			fitted,
-			false,
-			tint
-		)
+		if is_flipped:
+
+			# Keep the top view aligned to the grid.
+			draw_texture_rect(
+				texture,
+				fitted,
+				false,
+				tint
+			)
+
+		else:
+
+			# Keep the front artwork inside the tank.
+			_draw_front_sprite_inside_tank(
+				texture,
+				fitted,
+				tint
+			)
 
 
 # ==================================================
@@ -2131,7 +2258,7 @@ func _get_top_item_rect(
 	)
 	
 # ==================================================
-# POSITION ITEMS INSIDE THE FRONT VIEW
+# FRONT VIEW WITH STRONGER PERSPECTIVE
 # ==================================================
 
 func _get_front_item_rect(
@@ -2139,66 +2266,135 @@ func _get_front_item_rect(
 	item_size: Vector3i
 ) -> Rect2:
 
-	var left_x: float
-	var tank_width: float
+	var inside_left: float
+	var inside_width: float
 	var ceiling_y: float
 	var floor_back_y: float
 	var depth_step: float
 
 	if tank_type == "long":
 
-		left_x = 158.0
-		tank_width = 964.0
+		inside_left = 168.0
+		inside_width = 946.0
 
-		ceiling_y = 167.0
-		floor_back_y = 425.0
-		depth_step = 25.0
+		ceiling_y = 176.0
+		floor_back_y = 423.0
+		depth_step = 22.0
 
 	else:
 
-		left_x = 422.0
-		tank_width = 438.0
+		inside_left = 430.0
+		inside_width = 422.0
 
-		ceiling_y = 95.0
-		floor_back_y = 525.0
-		depth_step = 28.0
+		ceiling_y = 106.0
+		floor_back_y = 522.0
+		depth_step = 25.0
 
-	# Horizontal width of one grid cell.
-	var cell_width: float = (
-		tank_width / float(grid_size.x)
+	# ==========================================
+	# DEPTH VALUES
+	# ==========================================
+
+	var depth_center: float = (
+		float(item_origin.y)
+		+ float(item_size.y) * 0.5
 	)
 
-	# The front edge of the item's footprint.
+	var depth_ratio: float = clampf(
+		(depth_center - 0.5)
+		/ maxf(1.0, float(grid_size.y - 1)),
+		0.0,
+		1.0
+	)
+
+	# Push everything back a little further.
+	# Back items are smaller and more compressed.
+	var depth_scale: float = lerpf(
+		0.66,
+		0.86,
+		depth_ratio
+	)
+
+	# Compress horizontal spread so objects
+	# feel more centered inside the tank.
+	var spread_scale: float = lerpf(
+		0.72,
+		0.92,
+		depth_ratio
+	)
+
+	var tank_center_x: float = (
+		inside_left + inside_width * 0.5
+	)
+
+	var cell_width: float = (
+		inside_width / float(grid_size.x)
+	)
+
+	var item_center_x: float = (
+		float(item_origin.x)
+		+ float(item_size.x) * 0.5
+	)
+
+	var center_offset: float = (
+		item_center_x
+		- float(grid_size.x) * 0.5
+	)
+
+	var image_width: float = (
+		float(item_size.x)
+		* cell_width
+		* depth_scale
+	)
+
+	var image_x: float = (
+		tank_center_x
+		+ center_offset * cell_width * spread_scale
+		- image_width * 0.5
+	)
+
+	# ==========================================
+	# VERTICAL POSITION
+	# ==========================================
+
 	var front_depth: int = (
 		item_origin.y + item_size.y - 1
 	)
 
-	# The enclosure floor appears lower
-	# toward the front of the tank.
 	var floor_at_depth: float = (
 		floor_back_y
 		+ float(front_depth) * depth_step
 	)
 
-	# Divide the available vertical space
-	# into the correct number of layers.
 	var cell_height: float = (
 		(floor_at_depth - ceiling_y)
 		/ float(grid_size.z)
 	)
 
-	# Higher layers move toward the ceiling.
-	var top_y: float = (
-		floor_at_depth
-		- float(item_origin.z + item_size.z)
+	var image_height: float = (
+		float(item_size.z)
 		* cell_height
+		* depth_scale
+	)
+
+	# Move front items upward a bit so they
+	# sit on top of the substrate visually.
+	var front_lift: float = lerpf(
+		4.0,
+		16.0,
+		depth_ratio
+	)
+
+	var base_y: float = (
+		floor_at_depth
+		- float(item_origin.z) * cell_height
+		- front_lift
 	)
 
 	return Rect2(
-		left_x + item_origin.x * cell_width,
-		top_y,
-		item_size.x * cell_width,
-		item_size.z * cell_height
+		image_x,
+		base_y - image_height,
+		image_width,
+		image_height
 	)
 	
 # ==================================================
@@ -2255,23 +2451,454 @@ func _fit_item_sprite(
 	)
 
 # ==================================================
-# CANCEL AN UNPLACED ITEM
+# CANCEL AN UNPLACED ITEM OR PLACE ALL
 # ==================================================
 
 func _cancel_pending_placement() -> void:
 
-	if SceneManager.pending_habitat_item.is_empty():
+	if (
+		SceneManager.pending_habitat_item.is_empty()
+		and batch_place_template.is_empty()
+	):
 		return
 
-	# No inventory is consumed until successful
-	# placement, so nothing needs to be refunded.
 	SceneManager.pending_habitat_item.clear()
+
+	batch_place_template.clear()
+	batch_place_remaining = 0
 
 	selected_cell = Vector3i(-1, -1, -1)
 
-	# Keep current_layer exactly as it is.
+	# Keep the current height layer.
 	_update_grid_ui()
 
 	hint_label.text = (
-		"Placement canceled! Item is still in inventory."
+		"Placement canceled! Remaining items are still in inventory."
 	)
+
+# ==================================================
+# DRAW FRONT SPRITES INSIDE TANK BOUNDARIES
+# ==================================================
+
+func _draw_front_sprite_inside_tank(
+	texture: Texture2D,
+	image_rect: Rect2,
+	tint: Color
+) -> void:
+
+	var tank_inside: Rect2
+
+	# Stay inside the inner frame and glass.
+	if tank_type == "long":
+
+		tank_inside = Rect2(
+			172, 170,
+			936, 340
+		)
+
+	else:
+
+		tank_inside = Rect2(
+			422, 100,
+			436, 515
+		)
+
+	# Only draw the portion inside the tank.
+	var visible_rect: Rect2 = (
+		image_rect.intersection(tank_inside)
+	)
+
+	if not visible_rect.has_area():
+		return
+
+	if (
+		image_rect.size.x <= 0.0
+		or image_rect.size.y <= 0.0
+	):
+		return
+
+	var texture_size: Vector2 = texture.get_size()
+
+	# Match the source texture to the visible
+	# portion so nothing gets stretched.
+	var source_rect := Rect2(
+		(
+			visible_rect.position.x
+			- image_rect.position.x
+		) / image_rect.size.x * texture_size.x,
+		(
+			visible_rect.position.y
+			- image_rect.position.y
+		) / image_rect.size.y * texture_size.y,
+		visible_rect.size.x
+			/ image_rect.size.x * texture_size.x,
+		visible_rect.size.y
+			/ image_rect.size.y * texture_size.y
+	)
+
+	draw_texture_rect_region(
+		texture,
+		visible_rect,
+		source_rect,
+		tint
+	)
+
+# ==================================================
+# CREATE BUILDER INVENTORY WINDOW
+# ==================================================
+
+func _create_inventory_popup() -> void:
+
+	inventory_popup = PopupPanel.new()
+	inventory_popup.name = "BuilderInventoryPopup"
+
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color("#F1E6D1")
+	panel_style.border_color = Color("#29201C")
+	panel_style.set_border_width_all(4)
+	panel_style.set_corner_radius_all(12)
+
+	inventory_popup.add_theme_stylebox_override(
+		"panel", panel_style
+	)
+
+	add_child(inventory_popup)
+
+	var margin := MarginContainer.new()
+
+	margin.add_theme_constant_override(
+		"margin_left", 18
+	)
+	margin.add_theme_constant_override(
+		"margin_right", 18
+	)
+	margin.add_theme_constant_override(
+		"margin_top", 16
+	)
+	margin.add_theme_constant_override(
+		"margin_bottom", 16
+	)
+
+	inventory_popup.add_child(margin)
+
+	margin.set_anchors_and_offsets_preset(
+		Control.PRESET_FULL_RECT
+	)
+
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override(
+		"separation", 12
+	)
+	margin.add_child(layout)
+
+	var header := HBoxContainer.new()
+	layout.add_child(header)
+
+	var title := Label.new()
+	title.text = "MY INVENTORY"
+	title.add_theme_font_size_override(
+		"font_size", 24
+	)
+	title.add_theme_color_override(
+		"font_color", Color("#29201C")
+	)
+	title.size_flags_horizontal = (
+		Control.SIZE_EXPAND_FILL
+	)
+
+	header.add_child(title)
+
+	var close_button := Button.new()
+	close_button.text = "Close"
+	header.add_child(close_button)
+
+	close_button.pressed.connect(
+		func() -> void:
+			inventory_popup.hide()
+	)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(790, 360)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+	layout.add_child(scroll)
+
+	inventory_rows = VBoxContainer.new()
+	inventory_rows.custom_minimum_size.x = 760
+
+	inventory_rows.add_theme_constant_override(
+		"separation", 8
+	)
+
+	scroll.add_child(inventory_rows)
+
+
+# ==================================================
+# OPEN BUILDER INVENTORY
+# ==================================================
+
+func _open_inventory_popup() -> void:
+
+	_refresh_inventory_rows()
+
+	inventory_popup.popup_centered(
+		Vector2i(860, 500)
+	)
+
+
+# ==================================================
+# SHOW OWNED HABITAT ITEMS
+# ==================================================
+
+func _refresh_inventory_rows() -> void:
+
+	for child in inventory_rows.get_children():
+		inventory_rows.remove_child(child)
+		child.queue_free()
+
+	var item_keys: Array = (
+		HabitatInventory.quantities.keys()
+	)
+
+	item_keys.sort()
+
+	var found_any: bool = false
+
+	for item_key in item_keys:
+
+		var parts: PackedStringArray = (
+			str(item_key).split("|")
+		)
+
+		if parts.size() != 2:
+			continue
+
+		var filename: String = parts[0]
+		var variant: String = parts[1]
+
+		var quantity: int = (
+			HabitatInventory.get_quantity(
+				filename,
+				variant
+			)
+		)
+
+		if quantity <= 0:
+			continue
+
+		var details: Dictionary = (
+			HABITAT_ITEMS_SCRIPT.ITEM_DETAILS.get(
+				filename,
+				{}
+			)
+		)
+
+		if details.is_empty():
+			continue
+
+		found_any = true
+
+		var card := PanelContainer.new()
+
+		var card_style := StyleBoxFlat.new()
+		card_style.bg_color = Color("#FFF9EC")
+		card_style.set_corner_radius_all(7)
+
+		card_style.content_margin_left = 8.0
+		card_style.content_margin_right = 8.0
+		card_style.content_margin_top = 6.0
+		card_style.content_margin_bottom = 6.0
+
+		card.add_theme_stylebox_override(
+			"panel", card_style
+		)
+
+		inventory_rows.add_child(card)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override(
+			"separation", 10
+		)
+		card.add_child(row)
+
+		# Item artwork.
+		var preview := TextureRect.new()
+		preview.custom_minimum_size = Vector2(78, 64)
+
+		preview.expand_mode = (
+			TextureRect.EXPAND_IGNORE_SIZE
+		)
+
+		preview.stretch_mode = (
+			TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		)
+
+		preview.texture = _get_placed_sprite(
+			filename,
+			variant,
+			false
+		)
+
+		row.add_child(preview)
+
+		# Item name, color and quantity.
+		var variant_text: String = ""
+
+		if variant != "default":
+			variant_text = (
+				" (" + variant.capitalize() + ")"
+			)
+
+		var info := Label.new()
+
+		info.text = "%s%s\nOwned: %d" % [
+			str(details.get("name", filename)),
+			variant_text,
+			quantity
+		]
+
+		info.add_theme_color_override(
+			"font_color", Color("#29201C")
+		)
+
+		info.add_theme_font_size_override(
+			"font_size", 17
+		)
+
+		info.size_flags_horizontal = (
+			Control.SIZE_EXPAND_FILL
+		)
+
+		row.add_child(info)
+
+		# Place one item.
+		var place_one_button := Button.new()
+		place_one_button.text = "Place"
+
+		place_one_button.custom_minimum_size = (
+			Vector2(88, 40)
+		)
+
+		row.add_child(place_one_button)
+
+		place_one_button.pressed.connect(
+			_start_inventory_placement.bind(
+				filename,
+				variant,
+				false
+			)
+		)
+
+		# Place All appears when you own duplicates.
+		if quantity >= 2:
+
+			var place_all_button := Button.new()
+			place_all_button.text = "Place All"
+
+			place_all_button.custom_minimum_size = (
+				Vector2(98, 40)
+			)
+
+			row.add_child(place_all_button)
+
+			place_all_button.pressed.connect(
+				_start_inventory_placement.bind(
+					filename,
+					variant,
+					true
+				)
+			)
+
+	if not found_any:
+
+		var empty_label := Label.new()
+
+		empty_label.text = (
+			"You don't own any habitat items yet!"
+		)
+
+		empty_label.add_theme_color_override(
+			"font_color", Color("#29201C")
+		)
+
+		inventory_rows.add_child(empty_label)
+		
+# ==================================================
+# BEGIN PLACEMENT FROM INVENTORY
+# ==================================================
+
+func _start_inventory_placement(
+	filename: String,
+	variant: String,
+	place_all: bool = false
+) -> void:
+
+	var details: Dictionary = (
+		HABITAT_ITEMS_SCRIPT.ITEM_DETAILS.get(
+			filename,
+			{}
+		)
+	)
+
+	if details.is_empty():
+		return
+
+	var request: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	if request.is_empty():
+		return
+
+	var quantity: int = (
+		HabitatInventory.get_quantity(
+			filename,
+			variant
+		)
+	)
+
+	if quantity <= 0:
+		return
+
+	SceneManager.pending_habitat_item = {
+		"filename": filename,
+		"variant": variant,
+		"name": str(details.get("name", filename)),
+		"size": details.get("size", Vector3i.ONE),
+		"day": int(request.get("day", -1))
+	}
+
+	selected_placed_item_index = -1
+	selected_cell = Vector3i(-1, -1, -1)
+
+	batch_place_template.clear()
+	batch_place_remaining = 0
+
+	if place_all and quantity >= 2:
+
+		batch_place_template = (
+			SceneManager.pending_habitat_item.duplicate(true)
+		)
+
+		batch_place_remaining = quantity - 1
+
+	inventory_popup.hide()
+
+	_update_grid_ui()
+
+	if place_all and quantity >= 2:
+
+		hint_label.text = (
+			"Place %s! %d copies total."
+			% [
+				str(details.get("name", filename)),
+				quantity
+			]
+		)
+
+	else:
+
+		hint_label.text = (
+			"Place %s."
+			% str(details.get("name", filename))
+		)

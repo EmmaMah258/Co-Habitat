@@ -50,13 +50,10 @@ const ROOF_ITEMS: Array[String] = [
 # ==================================================
 
 const LONG_CLOSED_EMPTY = preload(
-	"res://assets/habitat/long/long_closed_empty.png"
+	"res://assets/habitat/long/long_closed.png"
 )
 const LONG_OPEN_EMPTY = preload(
 	"res://assets/habitat/long/long_open_empty.png"
-)
-const LONG_CLOSED_SUBSTRATE = preload(
-	"res://assets/habitat/long/long_closed_substrate.png"
 )
 const LONG_OPEN_SUBSTRATE = preload(
 	"res://assets/habitat/long/long_open_substrate.png"
@@ -66,13 +63,10 @@ const LONG_FLIP = preload(
 )
 
 const TALL_CLOSED_EMPTY = preload(
-	"res://assets/habitat/tall/tall_closed_empty.png"
+	"res://assets/habitat/tall/tall_closed.png"
 )
 const TALL_OPEN_EMPTY = preload(
 	"res://assets/habitat/tall/tall_open_empty.png"
-)
-const TALL_CLOSED_SUBSTRATE = preload(
-	"res://assets/habitat/tall/tall_closed_substrate.png"
 )
 const TALL_OPEN_SUBSTRATE = preload(
 	"res://assets/habitat/tall/tall_open_substrate.png"
@@ -528,6 +522,9 @@ func refresh() -> void:
 	# CHOOSE CORRECT ARTWORK
 	# ======================================
 
+	# Always use the OPEN image as our background.
+	# Closed doors are drawn separately over the items.
+
 	if is_flipped:
 		background.texture = (
 			LONG_FLIP
@@ -536,34 +533,18 @@ func refresh() -> void:
 		)
 
 	elif tank_type == "long":
-
-		if has_substrate:
-			background.texture = (
-				LONG_OPEN_SUBSTRATE
-				if is_open
-				else LONG_CLOSED_SUBSTRATE
-			)
-		else:
-			background.texture = (
-				LONG_OPEN_EMPTY
-				if is_open
-				else LONG_CLOSED_EMPTY
-			)
+		background.texture = (
+			LONG_OPEN_SUBSTRATE
+			if has_substrate
+			else LONG_OPEN_EMPTY
+		)
 
 	else:
-
-		if has_substrate:
-			background.texture = (
-				TALL_OPEN_SUBSTRATE
-				if is_open
-				else TALL_CLOSED_SUBSTRATE
-			)
-		else:
-			background.texture = (
-				TALL_OPEN_EMPTY
-				if is_open
-				else TALL_CLOSED_EMPTY
-			)
+		background.texture = (
+			TALL_OPEN_SUBSTRATE
+			if has_substrate
+			else TALL_OPEN_EMPTY
+		)
 
 	# ======================================
 	# INTERACTIVE AREAS
@@ -1955,7 +1936,12 @@ func _cell_has_item(grid_cell: Vector3i) -> bool:
 
 func _draw() -> void:
 
-	if tank_type == "" or not has_substrate:
+	if tank_type == "":
+		return
+
+	# Even an empty enclosure needs closed doors.
+	if not has_substrate:
+		_draw_closed_doors()
 		return
 
 	# Draw items farther back first.
@@ -2029,12 +2015,57 @@ func _draw() -> void:
 			target,
 			not is_flipped and not roof_item
 		)
+		
+		# ==================================================
+		# CUSTOM ITEM SCALING IN FRONT VIEW
+		# ==================================================
 
-		# Slight transparency behind closed doors.
+		if not is_flipped:
+
+			var filename: String = str(
+				item.get("filename", "")
+			)
+
+			var tweaked_scale: float = 1.0
+
+			# Make Vine Plant and Heartleaf Plant bigger.
+			if filename in [
+				"plant_vines.png",
+				"plant_heart.png",
+				"heat_thermostat.png"
+			]:
+				tweaked_scale = 1.30
+
+			# Make all five decorative leaves smaller.
+			elif filename in [
+				"decor_leaf1.png",
+				"decor_leaf2.png",
+				"decor_leaf3.png",
+				"decor_leaf4.png",
+				"decor_leaf5.png"
+			]:
+				tweaked_scale = 0.80
+
+			# Apply the custom size.
+			if tweaked_scale != 1.0:
+
+				var bottom_center := Vector2(
+					fitted.position.x + fitted.size.x / 2.0,
+					fitted.position.y + fitted.size.y
+				)
+
+				fitted.size *= tweaked_scale
+
+				# Keep the item centered on its original
+				# location and grounded on the substrate.
+				fitted.position = Vector2(
+					bottom_center.x - fitted.size.x / 2.0,
+					bottom_center.y - fitted.size.y
+				)
+
+		# The closed-door artwork already contains
+		# translucent glass, so keep items fully visible.
 		var tint := Color.WHITE
-
-		if not is_flipped and not is_open:
-			tint.a = 0.75
 
 		if is_flipped:
 
@@ -2054,8 +2085,39 @@ func _draw() -> void:
 				fitted,
 				tint
 			)
+	_draw_closed_doors()
 
+# ==================================================
+# DRAW CLOSED TANK OVER THE OPEN TANK
+# ==================================================
 
+func _draw_closed_doors() -> void:
+
+	# No doors over the flipped grid.
+	if is_flipped:
+		return
+
+	# Open doors don't need an overlay.
+	if is_open:
+		return
+
+	var closed_texture: Texture2D = (
+		LONG_CLOSED_EMPTY
+		if tank_type == "long"
+		else TALL_CLOSED_EMPTY
+	)
+
+	if closed_texture == null:
+		return
+
+	# Your artwork is 1280 x 720.
+	# Draw over the entire open tank background.
+	draw_texture_rect(
+		closed_texture,
+		Rect2(0, 0, 1280, 720),
+		false
+	)
+	
 # ==================================================
 # BACK-TO-FRONT DRAW ORDER
 # ==================================================
@@ -2309,8 +2371,8 @@ func _get_front_item_rect(
 	# Push everything back a little further.
 	# Back items are smaller and more compressed.
 	var depth_scale: float = lerpf(
-		0.66,
-		0.86,
+		0.8,
+		0.9,
 		depth_ratio
 	)
 
@@ -2902,3 +2964,4 @@ func _start_inventory_placement(
 			"Place %s."
 			% str(details.get("name", filename))
 		)
+		

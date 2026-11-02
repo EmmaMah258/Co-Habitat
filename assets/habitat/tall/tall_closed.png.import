@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://i8qdx8xw6wft"
-path="res://.godot/imported/long_closed_substrate.png-be876ea36a97925933c137e2d6b1d5b8.ctex"
+uid="uid://nqu06gy3h7f4"
+path="res://.godot/imported/tall_closed.png-c60da61532930bb32970ae8f49312219.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/habitat/long/long_closed_substrate.png"
-dest_files=["res://.godot/imported/long_closed_substrate.png-be876ea36a97925933c137e2d6b1d5b8.ctex"]
+source_file="res://assets/habitat/tall/tall_closed.png"
+dest_files=["res://.godot/imported/tall_closed.png-c60da61532930bb32970ae8f49312219.ctex"]
 
 [params]
 

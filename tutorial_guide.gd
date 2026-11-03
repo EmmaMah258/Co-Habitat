@@ -27,16 +27,32 @@ func _ready() -> void:
 		)
 
 
-# Open an explanation automatically just once on Day 0.
-# Players can reopen the same information using the ? button.
+# Tutorial explanations that only appear on Day 0.
 func show_once(
 	screen: Control,
 	explanation_key: String,
 	heading: String,
 	message: String
 ) -> void:
+
 	if GameClock.get_day() != 0:
 		return
+
+	show_once_any_day(
+		screen,
+		explanation_key,
+		heading,
+		message
+	)
+
+
+# Explanations shown on the first visit, regardless of day.
+func show_once_any_day(
+	screen: Control,
+	explanation_key: String,
+	heading: String,
+	message: String
+) -> void:
 
 	if bool(seen_explanations.get(explanation_key, false)):
 		return

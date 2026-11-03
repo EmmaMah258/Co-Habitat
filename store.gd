@@ -13,13 +13,126 @@ var shelf_stock_labels: Array[Label] = []
 var register_sale_label: Label
 var last_sale_amount_cents: int = -1
 
-
-const REGULAR_CUSTOMER_CLUE_CHANCE: float = 0.20
+const REGULAR_CUSTOMER_CLUE_CHANCE: float = 0.40
 
 const EXIT_BEHIND_LINE_PROGRESS: float = 0.42
 
 var clock_label: Label
 
+# ==================================================
+# INITIALIZATION
+# ==================================================
+
+func _ready() -> void:
+
+	# Connect game clock signals.
+	if not GameClock.time_changed.is_connected(
+		update_store_visuals
+	):
+		GameClock.time_changed.connect(
+			update_store_visuals
+		)
+
+	if not GameClock.day_ended.is_connected(
+		_on_day_ended
+	):
+		GameClock.day_ended.connect(
+			_on_day_ended
+		)
+
+	# Load saved store information.
+	load_store_state()
+	
+	setup_shelf_stock_labels()
+	
+	# Synchronize regular customers with the saved shop.
+	CustomerLine.set_tutorial_completed(
+		tutorial_customer_served
+		and not tutorial_customer_exit_pending
+	)
+	CustomerLine.set_shop_open(open_toggle.button_pressed)
+	
+	setup_clock_label()
+
+	# Resume automatic time for an already-open store.
+	if open_toggle.button_pressed:
+		GameClock.start_clock()
+
+	# Update store appearance.
+	update_store_visuals()
+	update_next_day_button()
+
+	# Connect the money system.
+	if not MoneyManager.balance_changed.is_connected(
+		update_balance_label
+	):
+		MoneyManager.balance_changed.connect(
+			update_balance_label
+		)
+
+	update_balance_label()
+	
+	bell_notification.hide()
+
+	CustomerAlerts.waiting_changed.connect(
+		_on_customer_waiting_changed
+	)
+
+	# Restore the yellow tutorial instructions.
+	setup_yellow_tutorial_label()
+
+	# Restore tutorial progress.
+	update_tutorial_hint()
+	update_tutorial_customer()
+	
+	
+	# Create the regular checkout line.
+	setup_regular_customer_line()
+	setup_habitat_pair_sprites()
+	
+	habitat_build_button.hide()
+
+	habitat_build_button.pressed.connect(
+		_on_habitat_build_button_pressed
+	)
+
+	CustomerLine.line_changed.connect(
+		_on_regular_customer_line_changed
+	)
+
+	
+	# Add help button and first-time welcome.
+	TutorialGuide.add_help_button(
+		self, "Store Guide", STORE_HELP_TEXT
+	)
+
+	if tutorial_step == TutorialStep.RESTOCK:
+		TutorialGuide.show_once(
+			self,
+			"welcome_store",
+			"Welcome to Co-Habitat!",
+			STORE_WELCOME_TEXT
+		)
+	
+	# Prepare the discovery popup
+	setup_discovery_popup()
+
+	# Apply the store drawing order after
+	# all customer layers have been created.
+	setup_store_draw_order()
+
+	habitat_build_button.z_as_relative = false
+	habitat_build_button.z_index = 50
+
+	setup_register_sale_label()
+	
+func _exit_tree() -> void:
+	if (
+		customer_motion_state == CustomerMotion.ENTERING
+		or customer_motion_state == CustomerMotion.EXITING
+		or tutorial_customer_exit_pending
+	):
+		save_store_state()
 
 func setup_clock_label() -> void:
 
@@ -955,121 +1068,6 @@ var tutorial_closing_departure: bool = false
 var tutorial_exit_origin_position: Vector2 = CUSTOMER_COUNTER_POSITION
 var tutorial_exit_origin_size: Vector2 = CUSTOMER_COUNTER_SIZE
 
-# ==================================================
-# INITIALIZATION
-# ==================================================
-
-func _ready() -> void:
-
-	# Connect game clock signals.
-	if not GameClock.time_changed.is_connected(
-		update_store_visuals
-	):
-		GameClock.time_changed.connect(
-			update_store_visuals
-		)
-
-	if not GameClock.day_ended.is_connected(
-		_on_day_ended
-	):
-		GameClock.day_ended.connect(
-			_on_day_ended
-		)
-
-	# Load saved store information.
-	load_store_state()
-	
-	setup_shelf_stock_labels()
-	
-	# Synchronize regular customers with the saved shop.
-	CustomerLine.set_tutorial_completed(
-		tutorial_customer_served
-		and not tutorial_customer_exit_pending
-	)
-	CustomerLine.set_shop_open(open_toggle.button_pressed)
-	
-	setup_clock_label()
-
-	# Resume automatic time for an already-open store.
-	if open_toggle.button_pressed:
-		GameClock.start_clock()
-
-	# Update store appearance.
-	update_store_visuals()
-	update_next_day_button()
-
-	# Connect the money system.
-	if not MoneyManager.balance_changed.is_connected(
-		update_balance_label
-	):
-		MoneyManager.balance_changed.connect(
-			update_balance_label
-		)
-
-	update_balance_label()
-	
-	bell_notification.hide()
-
-	CustomerAlerts.waiting_changed.connect(
-		_on_customer_waiting_changed
-	)
-
-	# Restore the yellow tutorial instructions.
-	setup_yellow_tutorial_label()
-
-	# Restore tutorial progress.
-	update_tutorial_hint()
-	update_tutorial_customer()
-	
-	
-	# Create the regular checkout line.
-	setup_regular_customer_line()
-	setup_habitat_pair_sprites()
-	
-	habitat_build_button.hide()
-
-	habitat_build_button.pressed.connect(
-		_on_habitat_build_button_pressed
-	)
-
-	CustomerLine.line_changed.connect(
-		_on_regular_customer_line_changed
-	)
-
-	
-	# Add help button and first-time welcome.
-	TutorialGuide.add_help_button(
-		self, "Store Guide", STORE_HELP_TEXT
-	)
-
-	if tutorial_step == TutorialStep.RESTOCK:
-		TutorialGuide.show_once(
-			self,
-			"welcome_store",
-			"Welcome to Co-Habitat!",
-			STORE_WELCOME_TEXT
-		)
-	
-	# Prepare the discovery popup
-	setup_discovery_popup()
-
-	# Apply the store drawing order after
-	# all customer layers have been created.
-	setup_store_draw_order()
-
-	habitat_build_button.z_as_relative = false
-	habitat_build_button.z_index = 50
-
-	setup_register_sale_label()
-	
-func _exit_tree() -> void:
-	if (
-		customer_motion_state == CustomerMotion.ENTERING
-		or customer_motion_state == CustomerMotion.EXITING
-		or tutorial_customer_exit_pending
-	):
-		save_store_state()
-		
 # ==================================================
 # NAVIGATION BUTTONS
 # ==================================================
@@ -2068,7 +2066,23 @@ func _on_customer_interact_button_pressed() -> void:
 	# AWARD AN ANIMAL CLUE
 	# ==========================================
 
-	var new_clue: Dictionary = NotebookClues.grant_random_clue()
+	# The first tutorial clue should be for the Ball Python.
+	# Start with the cozy hiding place clue.
+
+	var new_clue: Dictionary = {}
+
+	for clue_index in range(NotebookClues.CLUES_PER_ANIMAL):
+		if NotebookClues.grant_clue("python", clue_index):
+			new_clue = {
+				"animal": "python",
+				"index": clue_index
+			}
+			break
+
+	# If all Ball Python clues are already collected,
+	# give another random clue instead.
+	if new_clue.is_empty():
+		new_clue = NotebookClues.grant_random_clue()
 
 	if not new_clue.is_empty():
 		show_discovery_popup(str(new_clue["animal"]))

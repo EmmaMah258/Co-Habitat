@@ -53,6 +53,9 @@ const COUNTER_FOREGROUND: Texture2D = preload(
 @onready var counter_foreground: TextureRect = $Counter
 @onready var balance_label: Label = $BalanceLabel
 
+var submit_dialog: ConfirmationDialog
+var grading_result_dialog: AcceptDialog
+
 # ==================================================
 # INITIALIZATION
 # ==================================================
@@ -324,18 +327,7 @@ func show_animal_order(order: Dictionary) -> void:
 		order.get("animal_type", "")
 	)
 
-	var animal_type_names: Dictionary = {
-		"Ball Python": "Ball Python",
-		"Corn Snake": "Corn Snake",
-		"Lizard": "Lizard",
-		"Frog": "Frog"
-	}
-
-	var animal_species: String = str(
-		animal_type_names.get(
-			animal_type, "Animal"
-		)
-	)
+	var animal_species: String = animal_type
 
 	add_order_label(
 		customer_names,
@@ -352,51 +344,6 @@ func show_animal_order(order: Dictionary) -> void:
 	)
 
 	show_order_clues(order)
-
-
-# ==================================================
-# CUSTOMER ORDER DESCRIPTIONS
-# ==================================================
-
-func get_order_description(order: Dictionary) -> String:
-
-	if int(order.get("day", -1)) == 0:
-		return (
-			"We need a cozy home for Toni!\n\n"
-			+ "He needs a safe hiding place, "
-			+ "a water bowl, and a warm area."
-		)
-
-	match str(order.get("animal_type", "")):
-
-		"Ball Python":
-			return (
-				"I need a comfortable home "
-				+ "with a hide, water, and warmth."
-			)
-
-		"Corn Snake":
-			return (
-				"Please make a safe enclosure "
-				+ "with places to hide and explore."
-			)
-
-		"Lizard":
-			return (
-				"I'd love a habitat with the "
-				+ "right space and enrichment "
-				+ "for my new lizard!"
-			)
-
-		"Frog":
-			return (
-				"Please make a comfortable "
-				+ "habitat for my frog! Check "
-				+ "your Notebook for care ideas."
-			)
-
-	return "I'd love a custom habitat!"
-
 
 # ==================================================
 # LABELS AND BUTTONS
@@ -697,8 +644,8 @@ func setup_order_action_buttons() -> void:
 	evaluation_button.text = "Check Habitat"
 
 	# Beneath the existing Help and Build buttons.
-	evaluation_button.position = Vector2(982, 658)
-	evaluation_button.size = Vector2(230, 42)
+	evaluation_button.position = Vector2(882, 658)
+	evaluation_button.size = Vector2(177, 42)
 
 	evaluation_button.tooltip_text = (
 		"Check customer happiness and animal care progress."
@@ -781,6 +728,37 @@ func _show_habitat_evaluation() -> void:
 	var care_text: String = ""
 
 	for i in range(mini(clues.size(), checks.size())):
+
+		var animal_type: String = str(
+			order.get("animal_type", "")
+		)
+
+		var is_two_hide_animal: bool = (
+			animal_type == "Ball Python"
+			or animal_type == "Corn Snake"
+		)
+
+		# For Ball Pythons and Corn Snakes,
+		# the first requirement shows hide progress.
+		if i == 0 and is_two_hide_animal:
+
+			var hide_count: int = int(
+				result.get("hide_count", 0)
+			)
+
+			var hides_required: int = int(
+				result.get("hides_required", 2)
+			)
+
+			hide_count = mini(hide_count, hides_required)
+
+			care_text += "%s: %d/%d\n" % [
+				clues[i],
+				hide_count,
+				hides_required
+			]
+
+			continue
 
 		var marker: String = (
 			"[OK]" if bool(checks[i]) else "[MISSING]"

@@ -46,6 +46,68 @@ var pending_tank: String = ""
 	$TankConfirmationDialog
 )
 
+func _ready() -> void:
+	CustomerAlerts.waiting_changed.connect(_on_customer_waiting_changed)
+	CustomerLine.line_changed.connect(
+		_on_regular_line_changed
+	)
+	GameClock.time_changed.connect(_on_time_changed)
+	tank_confirmation_dialog.add_to_group("clock_pause")
+	update_balance_label()
+	update_bell_appearance()
+	_on_customer_waiting_changed(CustomerAlerts.customer_waiting)
+	setup_tank_click_mask(long_tank_button)
+	setup_tank_click_mask(tall_tank_button)
+	tank_confirmation_dialog.confirmed.connect(
+		_on_tank_selection_confirmed
+	)
+
+	load_tank_selection()
+	refresh_habitat_order_display()
+	setup_order_notes_button()
+
+	build_ui = HABITAT_BUILD_UI.new() as Control
+	add_child(build_ui)
+	build_ui.call("start", self)
+
+
+	# ==================================================
+	# KEEP NOTIFICATION BELLS ABOVE HABITAT
+	# ==================================================
+
+	for bell in [$BellNotification, $NotesDiscoveryBell]:
+
+		# Make sure the bell receives clicks.
+		bell.mouse_filter = Control.MOUSE_FILTER_STOP
+
+		# Draw above the habitat builder.
+		bell.z_as_relative = false
+		bell.z_index = 100
+
+		# Move after the builder in the scene tree,
+		# so it gets priority for mouse input too.
+		move_child(bell, get_child_count() - 1)
+
+	TutorialGuide.add_help_button(
+		self,
+		"Habitat Guide",
+		HABITAT_HELP_TEXT
+	)
+
+	if HabitatRequests.get_active_request().is_empty():
+		TutorialGuide.show_message(
+			self,
+			"No Custom Habitat Orders",
+			"Wait until a customer orders a custom habitat!"
+		)
+	else:
+		TutorialGuide.show_once(
+			self,
+			"first_habitat",
+			"Welcome to the Habitat Builder!",
+			HABITAT_HELP_TEXT
+		)
+
 func setup_tank_click_mask(button: TextureButton) -> void:
 	var mask := BitMap.new()
 
@@ -241,69 +303,6 @@ func update_tank_buttons() -> void:
 			long_tank_button.texture_normal
 		)
 		
-func _ready() -> void:
-	CustomerAlerts.waiting_changed.connect(_on_customer_waiting_changed)
-	CustomerLine.line_changed.connect(
-		_on_regular_line_changed
-	)
-	GameClock.time_changed.connect(_on_time_changed)
-	tank_confirmation_dialog.add_to_group("clock_pause")
-	update_balance_label()
-	update_bell_appearance()
-	_on_customer_waiting_changed(CustomerAlerts.customer_waiting)
-	setup_tank_click_mask(long_tank_button)
-	setup_tank_click_mask(tall_tank_button)
-	tank_confirmation_dialog.confirmed.connect(
-		_on_tank_selection_confirmed
-	)
-
-	load_tank_selection()
-	refresh_habitat_order_display()
-	setup_order_notes_button()
-
-	build_ui = HABITAT_BUILD_UI.new() as Control
-	add_child(build_ui)
-	build_ui.call("start", self)
-
-
-	# ==================================================
-	# KEEP NOTIFICATION BELLS ABOVE HABITAT
-	# ==================================================
-
-	for bell in [$BellNotification, $NotesDiscoveryBell]:
-
-		# Make sure the bell receives clicks.
-		bell.mouse_filter = Control.MOUSE_FILTER_STOP
-
-		# Draw above the habitat builder.
-		bell.z_as_relative = false
-		bell.z_index = 100
-
-		# Move after the builder in the scene tree,
-		# so it gets priority for mouse input too.
-		move_child(bell, get_child_count() - 1)
-
-	TutorialGuide.add_help_button(
-		self,
-		"Habitat Guide",
-		HABITAT_HELP_TEXT
-	)
-
-	if HabitatRequests.get_active_request().is_empty():
-		TutorialGuide.show_message(
-			self,
-			"No Custom Habitat Orders",
-			"Wait until a customer orders a custom habitat!"
-		)
-	else:
-		TutorialGuide.show_once(
-			self,
-			"first_habitat",
-			"Welcome to the Habitat Builder!",
-			HABITAT_HELP_TEXT
-		)
-
-
 
 func refresh_habitat_order_display() -> void:
 	var active_order: Dictionary = (

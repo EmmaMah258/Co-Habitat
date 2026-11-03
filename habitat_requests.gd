@@ -7,6 +7,10 @@ extends Node
 
 const SAVE_PATH: String = "user://habitat_requests.cfg"
 
+const HABITAT_GRADING = preload(
+	"res://habitat_grading.gd"
+)
+
 # Emma and Grant are reserved for Toni's tutorial.
 # Every later habitat customer is unique.
 const HUMAN_POOL = [
@@ -35,6 +39,7 @@ const ANIMAL_FOLDERS = {
 
 var requests: Array[Dictionary] = []
 var completed_days: Array[int] = []
+var completed_results: Array[Dictionary] = []
 
 # -1 means there is no accepted habitat order.
 var active_request_day: int = -1
@@ -52,6 +57,7 @@ func _ready() -> void:
 func load_or_create_requests() -> void:
 	requests.clear()
 	completed_days.clear()
+	completed_results.clear()
 	active_request_day = -1
 	active_request_accepted_day = -1
 
@@ -72,7 +78,17 @@ func load_or_create_requests() -> void:
 
 		for day in saved_completed:
 			completed_days.append(int(day))
+		
+	var saved_results: Array = config.get_value(
+		"requests",
+		"completed_results",
+		[]
+	)
 
+	for entry in saved_results:
+		if entry is Dictionary:
+			completed_results.append(entry.duplicate(true))
+		
 		# Restore the accepted habitat request.
 		active_request_day = int(config.get_value(
 			"requests",
@@ -251,7 +267,8 @@ func get_active_request() -> Dictionary:
 # SAVE REQUESTS
 # ==================================================
 
-func save_requests() -> void:
+func save_requests() -> bool:
+
 	var config := ConfigFile.new()
 
 	config.set_value(
@@ -261,13 +278,17 @@ func save_requests() -> void:
 	config.set_value(
 		"requests", "completed_days", completed_days
 	)
-	
+
+	config.set_value(
+		"requests", "completed_results", completed_results
+	)
+
 	config.set_value(
 		"requests",
 		"active_request_day",
 		active_request_day
 	)
-	
+
 	config.set_value(
 		"requests",
 		"active_request_accepted_day",
@@ -278,8 +299,10 @@ func save_requests() -> void:
 		push_error(
 			"Could not save habitat request schedule!"
 		)
+		return false
 
-
+	return true
+	
 # ==================================================
 # CUSTOMER HABITAT REQUIREMENTS
 # ==================================================
@@ -294,14 +317,14 @@ func get_order_clues(order: Dictionary) -> Array[String]:
 
 		"Ball Python":
 			return [
-				"A cozy hiding place",
+				"Two cozy hiding places",
 				"A bowl of fresh water",
 				"A safe, warm area"
 			]
 
 		"Corn Snake":
 			return [
-				"A secure hiding place",
+				"Two cozy hiding places",
 				"Branches for exploring",
 				"A warm resting area"
 			]
@@ -321,3 +344,133 @@ func get_order_clues(order: Dictionary) -> Array[String]:
 			]
 
 	return []
+
+# ==================================================
+# FIND A PREVIOUS HABITAT RESULT
+# ==================================================
+
+func get_completed_result(day: int) -> Dictionary:
+
+	for result in completed_results:
+		if int(result.get("day", -1)) == day:
+			return result.duplicate(true)
+
+	return {}
+
+
+# ==================================================
+# SUBMIT AND GRADE THE ACTIVE HABITAT
+# ==================================================
+
+func submit_active_request(
+	automatic: bool = false
+) -> Dictionary:
+
+	var order: Dictionary = get_active_request()
+
+	if order.is_empty():
+		return {}
+
+	var day: int = int(order.get("day", -1))
+
+	# Protect against submitting an order twice.
+	if completed_days.has(day):
+		return {}
+
+	var result: Dictionary = (
+		HABITAT_GRADING.evaluate(order)
+	)
+
+	if result.is_empty():
+		return {}
+
+	var grade: String = str(result["grade"])
+
+	var habitat_value: int = int(
+		result["value_cents"]
+	)
+
+	var budget: int = int(
+		result["budget_cents"]
+	)
+
+	# Customers reimburse supplies up to their budget.
+	var covered_value: int = mini(
+		habitat_value,
+		budget
+	)
+
+	var payment: int = covered_value
+
+	# Grade-based payment adjustments.
+	match grade:
+		"A":
+			payment += 2000
+		"B":
+			payment += 1200
+		"C":
+			payment += 500
+		"D":
+			payment = roundi(
+				float(covered_value) * 0.75
+			)
+		_:
+			payment = roundi(
+				float(covered_value) * 0.40
+			)
+
+	# MoneyManager prevents duplicate payouts.
+	if not MoneyManager.add_habitat_income_once(
+		day,
+		payment
+	):
+		push_error("Could not save habitat payment!")
+		return {}
+
+	var actual_payment: int = int(
+		MoneyManager.paid_habitat_orders.get(
+			str(day),
+			payment
+		)
+	)
+
+	result["day"] = day
+	result["animal_name"] = str(
+		order.get("animal_name", "")
+	)
+	result["animal_type"] = str(
+		order.get("animal_type", "")
+	)
+	result["payment_cents"] = actual_payment
+	result["submitted_day"] = GameClock.get_day()
+	result["automatic"] = automatic
+
+	# Preserve the original state if saving fails.
+	var previous_accepted_day: int = (
+		active_request_accepted_day
+	)
+
+	completed_results.append(
+		result.duplicate(true)
+	)
+
+	completed_days.append(day)
+	active_request_day = -1
+	active_request_accepted_day = -1
+
+	if not save_requests():
+
+		completed_results.pop_back()
+		completed_days.erase(day)
+
+		active_request_day = day
+		active_request_accepted_day = (
+			previous_accepted_day
+		)
+
+		return {}
+
+	# No leftover item should carry into another order.
+	SceneManager.pending_habitat_item.clear()
+
+	return result

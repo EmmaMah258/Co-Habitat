@@ -1568,23 +1568,6 @@ func _get_placement_problem(
 	# Empty string means the placement is valid.
 	return ""
 
-
-# ==================================================
-# CHECK IF AN ITEM FITS
-# ==================================================
-
-func _can_place_item(
-	cell_origin: Vector3i,
-	item_size: Vector3i,
-	ignore_item_index: int = -1
-) -> bool:
-
-	return _get_placement_problem(
-		cell_origin,
-		item_size,
-		ignore_item_index
-	).is_empty()
-
 # ==================================================
 # PLACE THE PENDING ITEM
 # ==================================================
@@ -2095,35 +2078,6 @@ func load_placed_items() -> void:
 		if entry is Dictionary:
 			placed_items.append(entry.duplicate(true))
 
-
-# ==================================================
-# CHECK IF A GRID CELL IS OCCUPIED
-# ==================================================
-
-func _cell_has_item(grid_cell: Vector3i) -> bool:
-
-	for placed in placed_items:
-
-		var origin: Vector3i = (
-			placed.get("position", Vector3i.ZERO)
-		)
-
-		var item_size: Vector3i = (
-			placed.get("size", Vector3i.ONE)
-		)
-
-		if (
-			grid_cell.x >= origin.x
-			and grid_cell.x < origin.x + item_size.x
-			and grid_cell.y >= origin.y
-			and grid_cell.y < origin.y + item_size.y
-			and grid_cell.z >= origin.z
-			and grid_cell.z < origin.z + item_size.z
-		):
-			return true
-
-	return false
-	
 # ==================================================
 # DRAW PLACED HABITAT ITEMS
 # ==================================================

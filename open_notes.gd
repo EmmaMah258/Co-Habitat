@@ -163,7 +163,72 @@ var tab_buttons: Array[TextureButton] = []
 var tab_left_masks: Array[BitMap] = []
 var tab_right_masks: Array[BitMap] = []
 
+# ==========================================
+# READY
+# ==========================================
 
+func _ready() -> void:
+
+	CustomerAlerts.waiting_changed.connect(_on_customer_waiting_changed)
+	CustomerLine.line_changed.connect(
+		_on_regular_line_changed
+	)
+	GameClock.time_changed.connect(_on_time_changed)
+
+	update_balance_label()
+	update_bell_appearance()
+	_on_customer_waiting_changed(CustomerAlerts.customer_waiting)
+
+	# Create the notebook tabs
+	create_notebook_tabs()
+
+	# Set up all six animal pages
+	setup_animal_clues()
+
+	# Listen for newly earned or revealed clues
+	NotebookClues.clues_changed.connect(
+		_on_notebook_clues_changed
+	)
+	
+	# The player is now looking at the closed notebook
+	SceneManager.notebook_last_page = -1
+
+
+	# ==========================================
+	# OPEN NOTEBOOK AT REQUESTED PAGE
+	# ==========================================
+
+	# Get the page selected from the closed notebook
+	current_page = clampi(
+		SceneManager.notebook_start_page,
+		0,
+		NOTEBOOK_PAGES.size() - 1
+	)
+
+	# Reset the starting page for next time
+	SceneManager.notebook_start_page = 0
+
+	# Display the requested page
+	show_current_page()
+
+	TutorialGuide.add_help_button(
+		self,
+		"Reading the Notebook",
+		NOTEBOOK_PAGES_HELP_TEXT
+	)
+
+	TutorialGuide.show_once(
+		self,
+		"notebook_pages",
+		"How Notebook Clues Work",
+		NOTEBOOK_PAGES_HELP_TEXT
+	)
+
+
+# Refresh the notebook whenever clue progress changes
+func _on_notebook_clues_changed(_animal_id: String) -> void:
+	update_animal_clues()
+	
 # ==========================================
 # SET UP ALL ANIMAL CLUES
 # ==========================================
@@ -392,79 +457,9 @@ func update_animal_clues() -> void:
 				button.texture_hover = entry["gray_hover"]
 				button.texture_pressed = entry["gray_hover"]
 
-
-# ==========================================
-# READY
-# ==========================================
-
-func _ready() -> void:
-
-	CustomerAlerts.waiting_changed.connect(_on_customer_waiting_changed)
-	CustomerLine.line_changed.connect(
-		_on_regular_line_changed
-	)
-	GameClock.time_changed.connect(_on_time_changed)
-
-	update_balance_label()
-	update_bell_appearance()
-	_on_customer_waiting_changed(CustomerAlerts.customer_waiting)
-
-	# Create the notebook tabs
-	create_notebook_tabs()
-
-	# Set up all six animal pages
-	setup_animal_clues()
-
-	# Listen for newly earned or revealed clues
-	NotebookClues.clues_changed.connect(
-		_on_notebook_clues_changed
-	)
-	
-	# The player is now looking at the closed notebook
-	SceneManager.notebook_last_page = -1
-
-
-	# ==========================================
-	# OPEN NOTEBOOK AT REQUESTED PAGE
-	# ==========================================
-
-	# Get the page selected from the closed notebook
-	current_page = clampi(
-		SceneManager.notebook_start_page,
-		0,
-		NOTEBOOK_PAGES.size() - 1
-	)
-
-	# Reset the starting page for next time
-	SceneManager.notebook_start_page = 0
-
-	# Display the requested page
-	show_current_page()
-
-	TutorialGuide.add_help_button(
-		self,
-		"Reading the Notebook",
-		NOTEBOOK_PAGES_HELP_TEXT
-	)
-
-	TutorialGuide.show_once(
-		self,
-		"notebook_pages",
-		"How Notebook Clues Work",
-		NOTEBOOK_PAGES_HELP_TEXT
-	)
-
-
-# Refresh the notebook whenever clue progress changes
-func _on_notebook_clues_changed(_animal_id: String) -> void:
-	update_animal_clues()
-
-
 # ==========================================
 # NOTIFICATIONS
 # ==========================================
-
-
 
 func _on_customer_waiting_changed(is_waiting: bool) -> void:
 

@@ -63,10 +63,35 @@ var selected_item_index: int = 0
 var preview_cache: Dictionary = {}
 
 # ==================================================
-# MULTIPLE COLOR STAR INDICATORS
+# MULTIPLE COLOR AND STAR INDICATORS
 # ==================================================
 
-var variant_stars: Array[Label] = []
+# Recommended item stars
+var recommended_stars: Array[Label] = []
+
+# Color variation palette icons
+var palette_icons: Array[TextureRect] = []
+
+
+const ITEM_SHOP_HELP_TEXT: String = """HABITAT ITEM SHOP
+
+Item sizes are LENGTH x WIDTH x HEIGHT.
+
+Length = left to right.
+Width = front to back.
+Height = bottom to top.
+
+All measurements are in habitat grid cells.
+
+★ = Recommended item
+This item helps meet the animal's habitat needs.
+
+The paint palette icon means this item is available
+in multiple colors.
+
+A star is a recommendation, not a requirement.
+You can still purchase and place other items.
+"""
 
 # ==================================================
 # AVAILABLE HABITAT ITEMS
@@ -717,8 +742,22 @@ var inventory_rows: VBoxContainer
 # ==================================================
 
 func _ready() -> void:
-	_create_variant_stars()
+	_create_item_badges()
 	_restore_item_browser()
+
+	TutorialGuide.add_help_button(
+		self,
+		"Item Shop Guide",
+		ITEM_SHOP_HELP_TEXT
+	)
+
+	TutorialGuide.show_once_any_day(
+		self,
+		"habitat_items_legend",
+		"Welcome to the Item Shop!",
+		ITEM_SHOP_HELP_TEXT
+	)
+
 	update_balance_label()
 
 	# Clicking any visible item makes it the
@@ -1030,15 +1069,31 @@ func _refresh_item_slots() -> void:
 		slot.texture_normal = preview
 		slot.texture_hover = preview
 		slot.texture_pressed = preview
-
-		slot.tooltip_text = (
-			filename.get_basename().capitalize()
+		
+		var details: Dictionary = ITEM_DETAILS.get(
+			filename, {}
 		)
 
-		# Show a star if this item has multiple colors.
-		variant_stars[slot_index].visible = (
-			ITEM_VARIANTS.has(filename)
+		var is_recommended: bool = _is_recommended_item(
+			filename
 		)
+
+		var has_colors: bool = (
+			ITEM_VARIANTS.get(filename, []).size() > 1
+		)
+
+		slot.tooltip_text = str(
+			details.get("name", filename)
+		)
+
+		if is_recommended:
+			slot.tooltip_text += "\n★ Recommended for this habitat"
+
+		if has_colors:
+			slot.tooltip_text += "\nMultiple color options"
+
+		recommended_stars[slot_index].visible = is_recommended
+		palette_icons[slot_index].visible = has_colors
 
 		slot.show()
 
@@ -1150,6 +1205,9 @@ func _update_selected_item_info() -> void:
 		item.get("name", "Unknown Item")
 	)
 
+	if _is_recommended_item(str(item.get("filename", ""))):
+		item_name += "  ★"
+		
 	var description: String = str(
 		item.get("description", "")
 	)
@@ -1190,7 +1248,7 @@ func _update_selected_item_info() -> void:
 	)
 
 	item_info_label.text += (
-		"\nSize: %d x %d x %d cells"
+		"\nSize %d x %d x %d cells"
 		% [
 			item_size.x,
 			item_size.y,
@@ -1383,20 +1441,172 @@ func _on_variant_button_3_pressed() -> void:
 func _on_variant_button_4_pressed() -> void:
 	_choose_variant(3)
 
+
 # ==================================================
-# CREATE COLOR VARIATION STARS
+# RECOMMENDED ITEMS
 # ==================================================
 
-func _create_variant_stars() -> void:
+func _is_recommended_item(filename: String) -> bool:
+
+	var request: Dictionary = HabitatRequests.get_active_request()
+
+	var animal_type: String = str(
+		request.get("animal_type", "Ball Python")
+	)
+
+	# All regular hides are useful.
+	# Sky Hide is a specialized hanging hide.
+	var ground_hide: bool = (
+		filename.begins_with("hide_")
+		and filename != "hide_sky.png"
+	)
+
+	var water_bowl: bool = filename in [
+		"bowl_big.png",
+		"bowl_small.png"
+	]
+
+	var heat_lamp: bool = (
+		filename == "heat_light.png"
+	)
+
+	var plant: bool = filename.begins_with("plant_")
+	var decoration: bool = filename.begins_with("decor_")
+
+	match animal_type:
+
+		"Ball Python":
+			return (
+				ground_hide
+				or water_bowl
+				or heat_lamp
+			)
+
+		"Corn Snake":
+			var exploring_branch: bool = filename in [
+				"stick_bound.png",
+				"stick_brown.png",
+				"stick_gray.png"
+			]
+
+			return (
+				ground_hide
+				or exploring_branch
+				or heat_lamp
+			)
+
+		"Lizard":
+			return (
+				ground_hide
+				or plant
+				or decoration
+				or water_bowl
+			)
+
+		"Frog":
+			return (
+				ground_hide
+				or plant
+				or decoration
+				or water_bowl
+			)
+
+	return false
+
+# ==================================================
+# COLOR PALETTE ICON
+# ==================================================
+
+func _create_palette_texture() -> Texture2D:
+
+	var palette_image := Image.create(
+		40, 40, false, Image.FORMAT_RGBA8
+	)
+
+	palette_image.fill(Color.TRANSPARENT)
+
+	var paint_spots: Array[Dictionary] = [
+		{
+			"center": Vector2(12, 14),
+			"color": Color("#5B9DE7")
+		},
+		{
+			"center": Vector2(21, 10),
+			"color": Color("#F19A46")
+		},
+		{
+			"center": Vector2(29, 17),
+			"color": Color("#B16DE3")
+		},
+		{
+			"center": Vector2(15, 26),
+			"color": Color("#65B780")
+		}
+	]
+
+	for y in range(40):
+		for x in range(40):
+
+			var point := Vector2(
+				float(x) + 0.5,
+				float(y) + 0.5
+			)
+
+			var distance: float = point.distance_to(
+				Vector2(20, 20)
+			)
+
+			if distance <= 18.0:
+				palette_image.set_pixel(
+					x, y, Color("#29201C")
+				)
+
+			if distance <= 16.0:
+				palette_image.set_pixel(
+					x, y, Color("#F6DFB0")
+				)
+
+			# Palette thumb hole
+			if point.distance_to(Vector2(27, 28)) < 5.0:
+				palette_image.set_pixel(
+					x, y, Color.TRANSPARENT
+				)
+
+			for spot in paint_spots:
+
+				var spot_center: Vector2 = spot["center"]
+				var spot_color: Color = spot["color"]
+
+				if point.distance_to(spot_center) < 4.0:
+					palette_image.set_pixel(
+						x, y, spot_color
+					)
+
+	return ImageTexture.create_from_image(
+		palette_image
+	)
+	
+# ==================================================
+# CREATE ITEM BADGES
+# ==================================================
+
+func _create_item_badges() -> void:
+
+	var palette_texture: Texture2D = (
+		_create_palette_texture()
+	)
 
 	for slot in item_slots:
 
+		# ==================================
+		# RECOMMENDED STAR
+		# ==================================
+
 		var star := Label.new()
 
-		star.name = "VariantStar"
+		star.name = "RecommendedStar"
 		star.text = "★"
 
-		# Position in top-right corner.
 		star.anchor_left = 1.0
 		star.anchor_right = 1.0
 
@@ -1413,7 +1623,6 @@ func _create_variant_stars() -> void:
 			VERTICAL_ALIGNMENT_CENTER
 		)
 
-		# Yellow star.
 		star.add_theme_color_override(
 			"font_color",
 			Color("#FFDC4F")
@@ -1424,7 +1633,6 @@ func _create_variant_stars() -> void:
 			30
 		)
 
-		# Thick black outline.
 		star.add_theme_color_override(
 			"font_outline_color",
 			Color.BLACK
@@ -1435,7 +1643,6 @@ func _create_variant_stars() -> void:
 			5
 		)
 
-		# The star should never block clicks.
 		star.mouse_filter = (
 			Control.MOUSE_FILTER_IGNORE
 		)
@@ -1443,8 +1650,38 @@ func _create_variant_stars() -> void:
 		star.visible = false
 
 		slot.add_child(star)
-		variant_stars.append(star)
+		recommended_stars.append(star)
 
+		# ==================================
+		# COLOR PALETTE
+		# ==================================
+
+		var palette := TextureRect.new()
+
+		palette.name = "ColorPaletteBadge"
+		palette.texture = palette_texture
+
+		# Top-left corner
+		palette.position = Vector2(3, 3)
+		palette.size = Vector2(36, 36)
+
+		palette.expand_mode = (
+			TextureRect.EXPAND_IGNORE_SIZE
+		)
+
+		palette.stretch_mode = (
+			TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		)
+
+		palette.mouse_filter = (
+			Control.MOUSE_FILTER_IGNORE
+		)
+
+		palette.visible = false
+
+		slot.add_child(palette)
+		palette_icons.append(palette)
+		
 # ==================================================
 # UPDATE OWNED ITEM QUANTITY
 # ==================================================
@@ -1683,301 +1920,6 @@ func _on_item_slot_selected(slot_index: int) -> void:
 
 	_refresh_item_slots()
 	
-	
-# ==================================================
-# INVENTORY WINDOW
-# ==================================================
-
-func _setup_inventory_popup() -> void:
-
-	# Button on the Items screen.
-	var inventory_button := Button.new()
-
-	inventory_button.text = "My Inventory"
-	inventory_button.position = Vector2(1025, 615)
-	inventory_button.size = Vector2(180, 42)
-	inventory_button.focus_mode = Control.FOCUS_NONE
-
-	inventory_button.mouse_default_cursor_shape = (
-		Control.CURSOR_POINTING_HAND
-	)
-
-	# Cream-colored button.
-	var button_style := StyleBoxFlat.new()
-	button_style.bg_color = Color("#F5CE86")
-	button_style.border_color = Color("#29201C")
-	button_style.set_border_width_all(3)
-	button_style.set_corner_radius_all(8)
-
-	inventory_button.add_theme_stylebox_override(
-		"normal", button_style
-	)
-
-	var hover_style: StyleBoxFlat = (
-		button_style.duplicate() as StyleBoxFlat
-	)
-
-	hover_style.bg_color = Color("#FFF0B8")
-
-	inventory_button.add_theme_stylebox_override(
-		"hover", hover_style
-	)
-
-	inventory_button.add_theme_color_override(
-		"font_color", Color("#29201C")
-	)
-
-	inventory_button.add_theme_color_override(
-		"font_hover_color", Color("#29201C")
-	)
-
-	add_child(inventory_button)
-
-	inventory_button.pressed.connect(
-		_open_inventory_popup
-	)
-
-	# Create the popup.
-	inventory_popup = PopupPanel.new()
-	inventory_popup.name = "InventoryPopup"
-
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color("#F1E6D1")
-	panel_style.border_color = Color("#29201C")
-	panel_style.set_border_width_all(4)
-	panel_style.set_corner_radius_all(12)
-
-	inventory_popup.add_theme_stylebox_override(
-		"panel", panel_style
-	)
-
-	add_child(inventory_popup)
-
-	var margin := MarginContainer.new()
-
-	margin.set_anchors_and_offsets_preset(
-		Control.PRESET_FULL_RECT
-	)
-
-	margin.add_theme_constant_override(
-		"margin_left", 18
-	)
-	margin.add_theme_constant_override(
-		"margin_right", 18
-	)
-	margin.add_theme_constant_override(
-		"margin_top", 16
-	)
-	margin.add_theme_constant_override(
-		"margin_bottom", 16
-	)
-
-	inventory_popup.add_child(margin)
-
-	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override(
-		"separation", 12
-	)
-	margin.add_child(layout)
-
-	# Title and close button.
-	var header := HBoxContainer.new()
-	layout.add_child(header)
-
-	var title := Label.new()
-	title.text = "MY INVENTORY"
-	title.add_theme_font_size_override(
-		"font_size", 25
-	)
-	title.add_theme_color_override(
-		"font_color", Color("#29201C")
-	)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	header.add_child(title)
-
-	var close_button := Button.new()
-	close_button.text = "Close"
-	header.add_child(close_button)
-
-	close_button.pressed.connect(
-		_close_inventory_popup
-	)
-
-	# Scrollable owned-item list.
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(760, 355)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-
-	layout.add_child(scroll)
-
-	inventory_rows = VBoxContainer.new()
-	inventory_rows.custom_minimum_size.x = 735
-
-	inventory_rows.add_theme_constant_override(
-		"separation", 8
-	)
-
-	scroll.add_child(inventory_rows)
-
-
-func _open_inventory_popup() -> void:
-
-	_refresh_inventory_rows()
-
-	inventory_popup.popup_centered(
-		Vector2i(820, 500)
-	)
-
-
-func _close_inventory_popup() -> void:
-	inventory_popup.hide()
-
-
-# ==================================================
-# DISPLAY ALL OWNED ITEMS
-# ==================================================
-
-func _refresh_inventory_rows() -> void:
-
-	for child in inventory_rows.get_children():
-		inventory_rows.remove_child(child)
-		child.queue_free()
-
-	var item_keys: Array = (
-		HabitatInventory.quantities.keys()
-	)
-
-	item_keys.sort()
-
-	var found_any: bool = false
-
-	for item_key in item_keys:
-
-		var parts: PackedStringArray = (
-			str(item_key).split("|")
-		)
-
-		if parts.size() != 2:
-			continue
-
-		var filename: String = parts[0]
-		var variant: String = parts[1]
-
-		var quantity: int = (
-			HabitatInventory.get_quantity(
-				filename,
-				variant
-			)
-		)
-
-		if quantity <= 0:
-			continue
-
-		var details: Dictionary = (
-			ITEM_DETAILS.get(filename, {})
-		)
-
-		if details.is_empty():
-			continue
-
-		found_any = true
-
-		# Item background.
-		var card := PanelContainer.new()
-
-		var card_style := StyleBoxFlat.new()
-		card_style.bg_color = Color("#FFF9EC")
-		card_style.set_corner_radius_all(7)
-		card_style.content_margin_left = 8.0
-		card_style.content_margin_right = 8.0
-		card_style.content_margin_top = 5.0
-		card_style.content_margin_bottom = 5.0
-
-		card.add_theme_stylebox_override(
-			"panel", card_style
-		)
-
-		inventory_rows.add_child(card)
-
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override(
-			"separation", 12
-		)
-		card.add_child(row)
-
-		# Actual item artwork.
-		var picture := TextureRect.new()
-
-		picture.texture = _get_item_preview(
-			filename,
-			variant
-		)
-
-		picture.custom_minimum_size = Vector2(85, 68)
-		picture.expand_mode = (
-			TextureRect.EXPAND_IGNORE_SIZE
-		)
-		picture.stretch_mode = (
-			TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		)
-
-		row.add_child(picture)
-
-		# Item name, color and quantity.
-		var info := Label.new()
-
-		info.text = "%s (%s)\nOwned: %d" % [
-			str(details.get("name", filename)),
-			variant.capitalize(),
-			quantity
-		]
-
-		info.add_theme_color_override(
-			"font_color", Color("#29201C")
-		)
-
-		info.add_theme_font_size_override(
-			"font_size", 18
-		)
-
-		info.size_flags_horizontal = (
-			Control.SIZE_EXPAND_FILL
-		)
-
-		row.add_child(info)
-
-		# Place directly from inventory.
-		var place_button := Button.new()
-
-		place_button.text = "Place"
-		place_button.custom_minimum_size = (
-			Vector2(95, 42)
-		)
-
-		row.add_child(place_button)
-
-		place_button.pressed.connect(
-			_begin_habitat_placement.bind(
-				filename,
-				variant
-			)
-		)
-
-	if not found_any:
-
-		var empty_label := Label.new()
-
-		empty_label.text = (
-			"You don't own any unplaced items yet!"
-		)
-
-		empty_label.add_theme_color_override(
-			"font_color", Color("#29201C")
-		)
-
-		inventory_rows.add_child(empty_label)
-		
 # ==================================================
 # NAVIGATION HOVERS
 # ==================================================

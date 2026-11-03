@@ -24,7 +24,23 @@ const SAVE_PATH = "user://notebook_state.cfg"
 var clue_progress: Dictionary = {}
 var saving_blocked: bool = false
 
+# ==========================================
+# READY
+# ==========================================
 
+func _ready() -> void:
+
+	# Prepare all six animals
+	for animal_id in ANIMAL_IDS:
+
+		clue_progress[animal_id] = {
+			"earned": [false, false, false],
+			"revealed": [false, false, false]
+		}
+
+	# Load existing notebook progress
+	load_progress()
+	
 # ==========================================
 # REMEMBER LAST NOTEBOOK PAGE
 # ==========================================
@@ -54,25 +70,6 @@ func set_last_page(page: int) -> void:
 	# Save alongside the animal clues
 	if not save_progress():
 		last_page = previous_page
-
-
-# ==========================================
-# READY
-# ==========================================
-
-func _ready() -> void:
-
-	# Prepare all six animals
-	for animal_id in ANIMAL_IDS:
-
-		clue_progress[animal_id] = {
-			"earned": [false, false, false],
-			"revealed": [false, false, false]
-		}
-
-	# Load existing notebook progress
-	load_progress()
-
 
 # ==========================================
 # CHECK CLUE PROGRESS

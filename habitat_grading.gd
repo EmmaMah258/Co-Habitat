@@ -322,7 +322,35 @@ static func evaluate(order: Dictionary) -> Dictionary:
 		order.get("animal_type", "")
 	)
 
-	var hide: bool = _has_prefix(entries, "hide_")
+	# Count every individual hide placed in the habitat.
+	# Identical hides count separately.
+	var hide_count: int = 0
+
+	for entry in entries:
+		if not entry is Dictionary:
+			continue
+
+		var filename: String = str(
+			entry.get("filename", "")
+		)
+
+		if filename.begins_with("hide_"):
+			hide_count += 1
+
+	var animal_type: String = str(
+		order.get("animal_type", "")
+	)
+
+	# Ball Pythons and Corn Snakes need two hides.
+	# Everything else only needs one.
+	var hides_required: int = 1
+
+	if animal_type == "Ball Python" or animal_type == "Corn Snake":
+		hides_required = 2
+
+	var hide: bool = (
+		hide_count >= hides_required
+	)
 
 	var water: bool = _has_filename(
 		entries,
@@ -532,6 +560,8 @@ static func evaluate(order: Dictionary) -> Dictionary:
 		"preference_met": preferred_count,
 		"care_met": met,
 		"care_checks": checks,
+		"hide_count": hide_count,
+		"hides_required": hides_required,
 		"substrate": substrate,
 		"tank": tank,
 		"free_ratio": free_ratio,

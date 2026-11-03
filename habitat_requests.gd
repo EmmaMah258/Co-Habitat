@@ -38,6 +38,7 @@ var completed_days: Array[int] = []
 
 # -1 means there is no accepted habitat order.
 var active_request_day: int = -1
+var active_request_accepted_day: int = -1
 
 # ==================================================
 # INITIALIZATION
@@ -52,6 +53,7 @@ func load_or_create_requests() -> void:
 	requests.clear()
 	completed_days.clear()
 	active_request_day = -1
+	active_request_accepted_day = -1
 
 	var config := ConfigFile.new()
 
@@ -76,6 +78,12 @@ func load_or_create_requests() -> void:
 			"requests",
 			"active_request_day",
 			-1
+		))
+		
+		active_request_accepted_day = int(config.get_value(
+			"requests",
+			"active_request_accepted_day",
+			active_request_day
 		))
 
 		if requests.size() == 5:
@@ -174,6 +182,7 @@ func complete_request_for_day(day: int) -> void:
 
 	if active_request_day == day:
 		active_request_day = -1
+		active_request_accepted_day = -1
 
 	save_requests()
 
@@ -214,16 +223,29 @@ func accept_pending_request() -> Dictionary:
 		return {}
 
 	active_request_day = int(request["day"])
+	active_request_accepted_day = GameClock.get_day()
 	save_requests()
 
 	return request
 
 
 func get_active_request() -> Dictionary:
+
 	if active_request_day == -1:
 		return {}
 
-	return get_request_for_day(active_request_day)
+	var request: Dictionary = (
+		get_request_for_day(active_request_day)
+	)
+
+	if not request.is_empty():
+		request["accepted_day"] = (
+			active_request_accepted_day
+			if active_request_accepted_day >= 0
+			else active_request_day
+		)
+
+	return request
 
 # ==================================================
 # SAVE REQUESTS
@@ -244,6 +266,12 @@ func save_requests() -> void:
 		"requests",
 		"active_request_day",
 		active_request_day
+	)
+	
+	config.set_value(
+		"requests",
+		"active_request_accepted_day",
+		active_request_accepted_day
 	)
 
 	if config.save(SAVE_PATH) != OK:

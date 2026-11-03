@@ -125,8 +125,16 @@ func advance_time(minutes: int) -> void:
 	# Advance time normally, with no evening cutoff.
 	total_minutes += minutes
 
+	# Crossing midnight automatically closes the shop,
+	# even if the player is on another screen.
+	if get_day() > previous_day:
+		close_shop_for_new_day()
+
 	save_clock()
 	time_changed.emit()
+
+	# Explain nighttime once during Day 0.
+	show_day_zero_night_tutorial()
 
 	# Did we cross midnight?
 	if get_day() > previous_day:
@@ -279,5 +287,79 @@ func go_to_next_morning() -> void:
 	seconds_accumulator = 0.0
 	clock_started = true
 
+	# The next morning always begins with the Shop closed.
+	close_shop_for_new_day()
+
 	save_clock()
 	time_changed.emit()
+	
+# ==================================================
+# CLOSE SHOP FOR A NEW DAY
+# ==================================================
+
+func close_shop_for_new_day() -> void:
+
+	# Preserve shelves, tutorial progress, and other
+	# saved store information.
+	var config := ConfigFile.new()
+	config.load("user://store_state.cfg")
+
+	config.set_value(
+		"store",
+		"open",
+		false
+	)
+
+	if config.save("user://store_state.cfg") != OK:
+		push_error("Could not save closed shop state!")
+
+	# Stop customer arrivals as well.
+	CustomerLine.set_shop_open(false)
+
+# ==================================================
+# DAY 0 NIGHTTIME TUTORIAL
+# ==================================================
+
+func show_day_zero_night_tutorial() -> void:
+
+	# Only during Day 0, starting at 7 PM.
+	if get_day() != 0:
+		return
+
+	if get_minutes_today() < EVENING_START:
+		return
+
+	# Show the explanation on whichever
+	# gameplay screen the player is using.
+	var current_scene: Node = (
+		get_tree().current_scene
+	)
+
+	if current_scene == null:
+		return
+
+	if not GAMEPLAY_SCENES.has(
+		current_scene.scene_file_path
+	):
+		return
+
+	var screen: Control = current_scene as Control
+
+	if screen == null:
+		return
+
+	TutorialGuide.show_once(
+		screen,
+		"day_zero_night",
+		"Nighttime!",
+		"It's nighttime! The shop is getting dark.\n\n"
+		+ "When you're ready, return to the Shop "
+		+ "and click the door sign to CLOSE your store.\n\n"
+		+ "Once the store is closed, click the sun down button on the top left "
+		+ "to view your daily summary and start tomorrow.\n\n"
+		+ "You can still work on habitats and read "
+		+ "your notebook while the store is closed!\n\n"
+		+ "Remember: Each new morning starts with "
+		+ "your store CLOSED. You'll need to open "
+		+ "it again when you're ready!"
+	)

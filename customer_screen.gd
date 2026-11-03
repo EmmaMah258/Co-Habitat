@@ -1,6 +1,10 @@
 
 extends Control
 
+const HABITAT_GRADING = preload(
+	"res://habitat_grading.gd"
+)
+
 var order_clue_labels: Array[Label] = []
 
 const FIRST_ORDER_TUTORIAL: String = """Emma: Hi! This is Toni, our ball python! We'd love a cozy little home for him.
@@ -683,6 +687,30 @@ func setup_order_action_buttons() -> void:
 		_on_start_building_pressed
 	)
 
+	# ==================================================
+	# REVIEW HABITAT EVALUATION
+	# ==================================================
+
+	var evaluation_button := Button.new()
+
+	evaluation_button.name = "EvaluationButton"
+	evaluation_button.text = "Check Habitat"
+
+	# Beneath the existing Help and Build buttons.
+	evaluation_button.position = Vector2(982, 658)
+	evaluation_button.size = Vector2(230, 42)
+
+	evaluation_button.tooltip_text = (
+		"Check customer happiness and animal care progress."
+	)
+
+	_style_order_button(evaluation_button)
+
+	add_child(evaluation_button)
+
+	evaluation_button.pressed.connect(
+		_show_habitat_evaluation
+	)
 
 # ==================================================
 # REOPEN ORDER TUTORIAL
@@ -707,7 +735,118 @@ func _show_order_help() -> void:
 			ORDER_HELP_TEXT
 		)
 
+# ==================================================
+# SHOW HABITAT EVALUATION PREVIEW
+# ==================================================
 
+func _show_habitat_evaluation() -> void:
+
+	var order: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	if order.is_empty():
+		return
+
+	var result: Dictionary = (
+		HABITAT_GRADING.evaluate(order)
+	)
+
+	if result.is_empty():
+		return
+
+	var budget: int = int(result["budget_cents"])
+	var value: int = int(result["value_cents"])
+
+	var budget_status: String = "Within budget!"
+
+	if value > budget:
+		budget_status = (
+			"Over budget by %s"
+			% MoneyManager.format_money(value - budget)
+		)
+
+	# ==========================================
+	# ANIMAL CARE CHECKLIST
+	# ==========================================
+
+	var clues: Array[String] = (
+		HabitatRequests.get_order_clues(order)
+	)
+
+	var checks: Array = result.get(
+		"care_checks", []
+	)
+
+	var care_text: String = ""
+
+	for i in range(mini(clues.size(), checks.size())):
+
+		var marker: String = (
+			"[OK]" if bool(checks[i]) else "[MISSING]"
+		)
+
+		care_text += "%s %s\n" % [
+			marker,
+			clues[i]
+		]
+
+	# ==========================================
+	# BUILD PLAYER-FACING REPORT
+	# ==========================================
+
+	var message: String = (
+		"WANT - CUSTOMER HAPPINESS: %d/30\n"
+		% int(result["want"])
+	)
+
+	message += (
+		"Budget: %s\n"
+		% MoneyManager.format_money(budget)
+	)
+
+	message += (
+		"Habitat value: %s\n"
+		% MoneyManager.format_money(value)
+	)
+
+	message += budget_status + "\n"
+
+	message += (
+		"Customer preference: %s\n\n"
+		% str(result["preference"])
+	)
+
+	message += (
+		"NEED - ANIMAL HAPPINESS: %d/50\n"
+		% int(result["need"])
+	)
+
+	message += care_text
+
+	message += (
+		"Usable floor space: %d%%\n\n"
+		% roundi(float(result["free_ratio"]) * 100.0)
+	)
+
+	message += (
+		"STYLE - DESIGN APPEAL: ??? / 20\n"
+		+ "Colors, themes, and thoughtful arrangements "
+		+ "all matter.\n"
+		+ "The exact style score is a mystery!\n\n"
+	)
+
+	message += (
+		"The final letter grade will be revealed "
+		+ "when the habitat is submitted."
+	)
+
+	TutorialGuide.show_message(
+		self,
+		"Habitat Evaluation",
+		message
+	)
+	
 # ==================================================
 # START BUILDING
 # ==================================================
@@ -718,7 +857,7 @@ func _on_start_building_pressed() -> void:
 		return
 
 	SceneManager.go_to("res://habitat.tscn")
-	
+
 # ==================================================
 # EXISTING SCENE BUTTON CONNECTIONS
 # ==================================================

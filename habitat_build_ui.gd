@@ -7,7 +7,7 @@ extends Control
 # ==================================================
 
 const LONG_SIZE := Vector3i(8, 4, 4)
-const TALL_SIZE := Vector3i(4, 4, 8)
+const TALL_SIZE := Vector3i(4, 4, 6)
 
 const SAVE_PATH := "user://habitat_state.cfg"
 const SUBSTRATE_COST_CENTS: int = 2000
@@ -19,6 +19,9 @@ const HABITAT_ITEMS_SCRIPT = preload(
 var inventory_button: Button
 var inventory_popup: PopupPanel
 var inventory_rows: VBoxContainer
+
+var return_all_button: Button
+var return_all_dialog: ConfirmationDialog
 
 # If the player chooses "Place All",
 # keep feeding the next copy back into placement.
@@ -37,7 +40,10 @@ const VERTICAL_ONLY_BRANCHES: Array[String] = [
 
 const SUCTION_ITEMS: Array[String] = [
 	"bowl_gecko.png",
-	"heat_thermostat.png"
+	"heat_thermostat.png",
+	"decor_hangingPlantGreen.png",
+	"decor_orchid.png",
+	"decor_stickyPlant_OB.png"
 ]
 
 const ROOF_ITEMS: Array[String] = [
@@ -412,6 +418,47 @@ func _create_ui() -> void:
 
 	_create_inventory_popup()
 
+	# ==================================================
+	# RETURN ALL ITEMS BUTTON
+	# ==================================================
+
+	return_all_button = Button.new()
+	return_all_button.text = "Return All"
+	return_all_button.size = Vector2(124, 46)
+
+	return_all_button.tooltip_text = (
+		"Return every placed item to inventory."
+	)
+
+	habitat_screen.call(
+		"style_habitat_action_button",
+		return_all_button,
+		true
+	)
+
+	return_all_button.visible = false
+	add_child(return_all_button)
+
+	return_all_button.pressed.connect(
+		_confirm_return_all
+	)
+
+	# ==================================================
+	# RETURN ALL CONFIRMATION
+	# ==================================================
+
+	return_all_dialog = ConfirmationDialog.new()
+
+	return_all_dialog.title = "Return All Items?"
+	return_all_dialog.ok_button_text = "Return All"
+
+	return_all_dialog.add_to_group("clock_pause")
+	add_child(return_all_dialog)
+
+	return_all_dialog.confirmed.connect(
+		_return_all_items
+	)
+
 	# Substrate confirmation.
 	substrate_dialog = ConfirmationDialog.new()
 
@@ -593,6 +640,11 @@ func refresh() -> void:
 	
 	# Only show Inventory in the flipped builder.
 	inventory_button.visible = is_flipped
+
+	return_all_button.visible = (
+		is_flipped
+		and not placed_items.is_empty()
+	)
 
 	# ======================================
 	# INSTRUCTIONS
@@ -817,6 +869,12 @@ func _setup_grid() -> void:
 		445.0
 	)
 
+	# Return All underneath Inventory.
+	return_all_button.position = Vector2(
+		panel_x,
+		505.0
+	)
+
 	_update_grid_ui()
 
 
@@ -922,6 +980,11 @@ func _update_grid_ui() -> void:
 	)
 	
 	inventory_button.visible = is_flipped
+
+	return_all_button.visible = (
+		is_flipped
+		and not placed_items.is_empty()
+	)
 
 	if has_selected_item:
 
@@ -1830,6 +1893,137 @@ func _return_selected_item() -> void:
 	)
 	
 # ==================================================
+# CONFIRM RETURN ALL
+# ==================================================
+
+func _confirm_return_all() -> void:
+
+	if placed_items.is_empty():
+		return
+
+	return_all_dialog.dialog_text = (
+		"Return all %d placed items to inventory?\n\n"
+		+ "You will keep every purchased item and color.\n"
+		+ "Your substrate will stay in the tank."
+	) % placed_items.size()
+
+	return_all_dialog.popup_centered()
+
+
+# ==================================================
+# RETURN ALL ITEMS TO INVENTORY
+# ==================================================
+
+func _return_all_items() -> void:
+
+	if placed_items.is_empty():
+		return
+
+	# Backups in case saving fails.
+	var previous_inventory: Dictionary = (
+		HabitatInventory.quantities.duplicate(true)
+	)
+
+	var previous_placements: Array[Dictionary] = []
+
+	for placed in placed_items:
+		previous_placements.append(
+			placed.duplicate(true)
+		)
+
+	# ==========================================
+	# RESTORE EACH ITEM AND ITS COLOR
+	# ==========================================
+
+	for placed in previous_placements:
+
+		var filename: String = str(
+			placed.get("filename", "")
+		)
+
+		var variant: String = str(
+			placed.get("variant", "default")
+		)
+
+		if filename.is_empty() or variant.is_empty():
+			HabitatInventory.quantities = previous_inventory
+			hint_label.text = "Cannot return an invalid item!"
+			return
+
+		var key: String = filename + "|" + variant
+
+		var owned: int = int(
+			HabitatInventory.quantities.get(key, 0)
+		)
+
+		HabitatInventory.quantities[key] = owned + 1
+
+	# Save inventory first.
+	if not HabitatInventory.save_data():
+
+		HabitatInventory.quantities = previous_inventory
+
+		hint_label.text = (
+			"Could not save inventory! Nothing was returned."
+		)
+
+		return
+
+	# ==========================================
+	# EMPTY THE HABITAT
+	# ==========================================
+
+	placed_items.clear()
+
+	if not save_placed_items():
+
+		# Restore placements if saving failed.
+		for placed in previous_placements:
+			placed_items.append(placed)
+
+		# Roll back inventory too.
+		HabitatInventory.quantities = previous_inventory
+
+		if not HabitatInventory.save_data():
+			push_error(
+				"Return All rollback failed! "
+				+ "Inventory save may be inconsistent."
+			)
+
+		_update_grid_ui()
+
+		hint_label.text = (
+			"Could not save the empty habitat!"
+		)
+
+		return
+
+	# ==========================================
+	# SUCCESS!
+	# ==========================================
+
+	HabitatInventory.inventory_changed.emit()
+
+	var returned_count: int = (
+		previous_placements.size()
+	)
+
+	selected_placed_item_index = -1
+	selected_cell = Vector3i(-1, -1, -1)
+
+	# Cancel any unfinished Place All operation.
+	SceneManager.pending_habitat_item.clear()
+	batch_place_template.clear()
+	batch_place_remaining = 0
+
+	_update_grid_ui()
+
+	hint_label.text = (
+		"Returned %d items to inventory!"
+		% returned_count
+	)
+	
+# ==================================================
 # SAVE PLACED HABITAT ITEMS
 # ==================================================
 
@@ -1996,47 +2190,52 @@ func _draw() -> void:
 			str(item.get("filename", "")) in ROOF_ITEMS
 		)
 
-		if not is_flipped and roof_item:
-
-			# Attach lights visually to the ceiling.
-			target.position.y = (
-				173.0
-				if tank_type == "long"
-				else 100.0
-			)
-
-			target.size.y = minf(
-				target.size.y,
-				44.0
-			)
-	
-		var fitted: Rect2 = _fit_item_sprite(
-			texture,
-			target,
-			not is_flipped and not roof_item
+		var filename: String = str(
+			item.get("filename", "")
 		)
-		
+
 		# ==================================================
-		# CUSTOM ITEM SCALING IN FRONT VIEW
+		# SIZE ALL ITEMS USING THEIR GRID HEIGHT
+		# ==================================================
+
+		var fitted: Rect2
+
+		if is_flipped:
+
+			# Keep the existing top-down grid scaling.
+			fitted = _fit_item_sprite(
+				texture,
+				target,
+				false
+			)
+
+		else:
+
+			# Every front-view item fills the height
+			# represented by its occupied grid layers.
+			fitted = _fit_front_item_to_height(
+				texture,
+				target
+			)
+			
+		# ==================================================
+		# CUSTOM SIZES FOR SMALL DECORATIONS
 		# ==================================================
 
 		if not is_flipped:
 
-			var filename: String = str(
-				item.get("filename", "")
-			)
+			var visual_scale: float = 1.0
 
-			var tweaked_scale: float = 1.0
-
-			# Make Vine Plant and Heartleaf Plant bigger.
+			# Small decorative stones.
 			if filename in [
-				"plant_vines.png",
-				"plant_heart.png",
-				"heat_thermostat.png"
+				"decor_blackRock1.png",
+				"decor_blackRock2.png",
+				"decor_grayRock1.png",
+				"decor_grayRock2.png"
 			]:
-				tweaked_scale = 1.30
+				visual_scale = 0.50
 
-			# Make all five decorative leaves smaller.
+			# Fallen leaves should be very small.
 			elif filename in [
 				"decor_leaf1.png",
 				"decor_leaf2.png",
@@ -2044,24 +2243,56 @@ func _draw() -> void:
 				"decor_leaf4.png",
 				"decor_leaf5.png"
 			]:
-				tweaked_scale = 0.80
+				visual_scale = 0.25
 
-			# Apply the custom size.
-			if tweaked_scale != 1.0:
+			# Different mushroom sizes.
+
+			elif filename == "decor_blueBigMushroom.png":
+				visual_scale = 0.65
+				
+			elif filename == "decor_fossil.png":
+				visual_scale = 0.65
+				
+			elif filename == "plant_flower.png":
+				visual_scale = 0.65
+
+			# Apply smaller visual size.
+			if visual_scale != 1.0:
 
 				var bottom_center := Vector2(
 					fitted.position.x + fitted.size.x / 2.0,
 					fitted.position.y + fitted.size.y
 				)
 
-				fitted.size *= tweaked_scale
+				fitted.size *= visual_scale
 
-				# Keep the item centered on its original
-				# location and grounded on the substrate.
+				# Keep decorations resting on the floor.
 				fitted.position = Vector2(
 					bottom_center.x - fitted.size.x / 2.0,
 					bottom_center.y - fitted.size.y
 				)
+
+			# ==========================================
+			# CEILING LIGHTS
+			# ==========================================
+
+			if roof_item:
+
+				# Attach lights close to the top frame.
+				fitted.position.y = (
+					165.0
+					if tank_type == "long"
+					else 90.0
+				)
+				
+
+		# Slight visual cheat so the Bound Branch
+		# doesn't look like it's floating.
+		var front_rotation: float = 0.0
+
+		if not is_flipped and filename == "stick_bound.png":
+			front_rotation = deg_to_rad(5.0)
+			fitted.position.y += 8.0
 
 		# The closed-door artwork already contains
 		# translucent glass, so keep items fully visible.
@@ -2079,12 +2310,23 @@ func _draw() -> void:
 
 		else:
 
-			# Keep the front artwork inside the tank.
-			_draw_front_sprite_inside_tank(
-				texture,
-				fitted,
-				tint
-			)
+			# Give Bound Branch a slight tilt in front view.
+			if absf(front_rotation) > 0.001:
+				_draw_rotated_front_sprite(
+					texture,
+					fitted,
+					tint,
+					front_rotation
+				)
+			else:
+				# Keep the front artwork inside the tank.
+				_draw_front_sprite_inside_tank(
+					texture,
+					fitted,
+					tint,
+					roof_item
+				)
+			
 	_draw_closed_doors()
 
 # ==================================================
@@ -2165,8 +2407,34 @@ func _get_placed_sprite(
 	if placed_sprite_cache.has(cache_key):
 		return placed_sprite_cache[cache_key]
 
+	# ==========================================
+	# GET COLOR AND ARTWORK SOURCE
+	# ==========================================
+
+	var color_options: Array = (
+		HABITAT_ITEMS_SCRIPT.ITEM_VARIANTS.get(
+			filename, []
+		)
+	)
+
+	var chosen_option: Dictionary = {}
+
+	if not color_options.is_empty():
+
+		chosen_option = color_options[0]
+
+		for option in color_options:
+			if str(option.get("id", "")) == variant:
+				chosen_option = option
+				break
+
+	var artwork_filename: String = str(
+		chosen_option.get("source_filename", filename)
+	)
+
 	var path: String = (
-		"res://assets/habitat/items/" + filename
+		"res://assets/habitat/items/"
+		+ artwork_filename
 	)
 
 	var source: Texture2D = load(path) as Texture2D
@@ -2177,21 +2445,23 @@ func _get_placed_sprite(
 
 	var image: Image = source.get_image()
 
-	# Sprite sheet:
-	# Left half = front view
-	# Right half = top view
-	var crop_x: int = 640 if top_view else 0
+	# ==========================================
+	# FRONT / TOP SPRITE SHEET
+	# ==========================================
+
+	var crop_x: int = (
+		640 if top_view else 0
+	)
+
 	var crop_y: int = 0
 	var crop_height: int = 720
 
-	# ==========================================
-	# FOUR-COLOR BOUND BRANCH
-	# ==========================================
-
+	# Bound Branch has uneven rows, so use a
+	# manual crop instead of the generic one.
 	if filename == "stick_bound.png":
 
 		match variant:
-			"pink":
+			"purple":
 				crop_y = 175
 				crop_height = 175
 
@@ -2204,34 +2474,23 @@ func _get_placed_sprite(
 				crop_height = 200
 
 			_:
+				# gray / default
 				crop_y = 0
 				crop_height = 175
 
-	# ==========================================
-	# TWO-COLOR PLANTS
-	# ==========================================
+	# Everything else can keep using the normal
+	# variant crop data from habitat_items.gd.
+	elif not chosen_option.is_empty():
 
-	elif filename in [
-		"plant_flower.png",
-		"plant_stalk.png",
-		"plant_heart.png",
-		"plant_vines.png"
-	]:
+		var variant_crop: Rect2i = (
+			chosen_option.get(
+				"crop",
+				Rect2i(0, 0, 640, 720)
+			)
+		)
 
-		crop_height = 360
-
-		if filename == "plant_flower.png":
-			crop_y = 360 if variant == "purple" else 0
-
-		elif filename == "plant_stalk.png":
-			crop_y = 360 if variant == "orange" else 0
-
-		else:
-			crop_y = 360 if variant == "purple" else 0
-
-	# ==========================================
-	# MISTING SYSTEM SPECIAL CASE
-	# ==========================================
+		crop_y = variant_crop.position.y
+		crop_height = variant_crop.size.y
 
 	var crop_area := Rect2i(
 		crop_x,
@@ -2240,8 +2499,10 @@ func _get_placed_sprite(
 		crop_height
 	)
 
-	# The mister has additional drawings on
-	# its sheet. Use the main tank/controller views.
+	# ==========================================
+	# MISTING SYSTEM SPECIAL CASE
+	# ==========================================
+
 	if filename == "bowl_mister.png":
 
 		if top_view:
@@ -2261,8 +2522,9 @@ func _get_placed_sprite(
 		crop_area
 	)
 
-	# Remove empty transparent space.
-	var used_area: Rect2i = cropped.get_used_rect()
+	var used_area: Rect2i = (
+		cropped.get_used_rect()
+	)
 
 	if not used_area.has_area():
 		return null
@@ -2278,7 +2540,6 @@ func _get_placed_sprite(
 	placed_sprite_cache[cache_key] = result
 
 	return result
-
 
 # ==================================================
 # POSITION ITEM IN FLIPPED VIEW
@@ -2321,6 +2582,10 @@ func _get_top_item_rect(
 	
 # ==================================================
 # FRONT VIEW WITH STRONGER PERSPECTIVE
+# ==================================================
+
+# ==================================================
+# FRONT VIEW WITH GRID-ACCURATE HEIGHT
 # ==================================================
 
 func _get_front_item_rect(
@@ -2368,16 +2633,13 @@ func _get_front_item_rect(
 		1.0
 	)
 
-	# Push everything back a little further.
-	# Back items are smaller and more compressed.
+	# Keep the perspective for horizontal sizing.
 	var depth_scale: float = lerpf(
-		0.8,
-		0.9,
+		0.80,
+		0.90,
 		depth_ratio
 	)
 
-	# Compress horizontal spread so objects
-	# feel more centered inside the tank.
 	var spread_scale: float = lerpf(
 		0.72,
 		0.92,
@@ -2415,41 +2677,39 @@ func _get_front_item_rect(
 	)
 
 	# ==========================================
-	# VERTICAL POSITION
+	# VERTICAL GRID SCALING
 	# ==========================================
 
 	var front_depth: int = (
 		item_origin.y + item_size.y - 1
 	)
 
-	var floor_at_depth: float = (
-		floor_back_y
-		+ float(front_depth) * depth_step
-	)
-
-	var cell_height: float = (
-		(floor_at_depth - ceiling_y)
-		/ float(grid_size.z)
-	)
-
-	var image_height: float = (
-		float(item_size.z)
-		* cell_height
-		* depth_scale
-	)
-
-	# Move front items upward a bit so they
-	# sit on top of the substrate visually.
 	var front_lift: float = lerpf(
 		4.0,
 		16.0,
 		depth_ratio
 	)
 
+	var floor_at_depth: float = (
+		floor_back_y
+		+ float(front_depth) * depth_step
+		- front_lift
+	)
+
+	# Divide enclosure height into grid layers.
+	var cell_height: float = (
+		(floor_at_depth - ceiling_y)
+		/ float(grid_size.z)
+	)
+
+	# Item height matches its occupied layers.
+	var image_height: float = (
+		float(item_size.z) * cell_height
+	)
+
 	var base_y: float = (
 		floor_at_depth
 		- float(item_origin.z) * cell_height
-		- front_lift
 	)
 
 	return Rect2(
@@ -2457,6 +2717,48 @@ func _get_front_item_rect(
 		base_y - image_height,
 		image_width,
 		image_height
+	)
+	
+# ==================================================
+# SCALE FRONT SPRITES TO THEIR ACTUAL GRID HEIGHT
+# ==================================================
+
+func _fit_front_item_to_height(
+	texture: Texture2D,
+	area: Rect2
+) -> Rect2:
+
+	var source_size: Vector2 = texture.get_size()
+
+	if source_size.x <= 0.0 or source_size.y <= 0.0:
+		return area
+
+	# Use the FULL height of the item's grid layers.
+	var desired_height: float = area.size.y
+
+	# Preserve the sprite's original proportions.
+	var aspect_ratio: float = (
+		source_size.x / source_size.y
+	)
+
+	var desired_width: float = (
+		desired_height * aspect_ratio
+	)
+
+	# Center horizontally in the item's footprint.
+	var center_x: float = (
+		area.position.x + area.size.x / 2.0
+	)
+
+	return Rect2(
+		Vector2(
+			center_x - desired_width / 2.0,
+			area.position.y
+		),
+		Vector2(
+			desired_width,
+			desired_height
+		)
 	)
 	
 # ==================================================
@@ -2539,18 +2841,59 @@ func _cancel_pending_placement() -> void:
 	)
 
 # ==================================================
+# DRAW A SLIGHTLY ROTATED FRONT SPRITE
+# ==================================================
+
+func _draw_rotated_front_sprite(
+	texture: Texture2D,
+	image_rect: Rect2,
+	tint: Color,
+	rotation_radians: float
+) -> void:
+
+	if texture == null:
+		return
+
+	var center: Vector2 = (
+		image_rect.position + image_rect.size * 0.5
+	)
+
+	draw_set_transform(
+		center,
+		rotation_radians,
+		Vector2.ONE
+	)
+
+	draw_texture_rect(
+		texture,
+		Rect2(
+			-image_rect.size * 0.5,
+			image_rect.size
+		),
+		false,
+		tint
+	)
+
+	# Reset transform so other items draw normally.
+	draw_set_transform(
+		Vector2.ZERO,
+		0.0,
+		Vector2.ONE
+	)
+
+# ==================================================
 # DRAW FRONT SPRITES INSIDE TANK BOUNDARIES
 # ==================================================
 
 func _draw_front_sprite_inside_tank(
 	texture: Texture2D,
 	image_rect: Rect2,
-	tint: Color
+	tint: Color,
+	roof_item: bool = false
 ) -> void:
 
 	var tank_inside: Rect2
 
-	# Stay inside the inner frame and glass.
 	if tank_type == "long":
 
 		tank_inside = Rect2(
@@ -2558,12 +2901,22 @@ func _draw_front_sprite_inside_tank(
 			936, 340
 		)
 
+		# Let ceiling lights extend higher.
+		if roof_item:
+			tank_inside.position.y = 135.0
+			tank_inside.size.y = 375.0
+
 	else:
 
 		tank_inside = Rect2(
 			422, 100,
 			436, 515
 		)
+
+		# Let ceiling lights extend higher.
+		if roof_item:
+			tank_inside.position.y = 65.0
+			tank_inside.size.y = 550.0
 
 	# Only draw the portion inside the tank.
 	var visible_rect: Rect2 = (

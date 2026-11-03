@@ -1383,7 +1383,7 @@ func setup_store_draw_order() -> void:
 
 	# Night darkness covers customers AND counter.
 	night_overlay.z_as_relative = false
-	night_overlay.z_index = 30
+	night_overlay.z_index = 35
 	night_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	# Lights appear ABOVE the darkness.
@@ -1480,6 +1480,18 @@ func _on_next_day_button_pressed() -> void:
 
 func _on_day_ended(day_number: int) -> void:
 
+	# Close the visible Shop sign without triggering
+	# the normal open/close callback again.
+	open_toggle.set_pressed_no_signal(false)
+	update_open_toggle_appearance()
+
+	# Keep customer arrivals closed.
+	CustomerLine.set_shop_open(false)
+
+	# Save the closed sign before leaving this scene.
+	save_store_state()
+
+	# Display the correct completed day.
 	GameClock.summary_day = day_number
 
 	SceneManager.go_to(
@@ -1986,7 +1998,7 @@ func on_customer_walk_finished() -> void:
 			return
 
 		# Only a completed purchase costs 15 minutes.
-		GameClock.advance_time(15)
+		GameClock.advance_time(60)
 		return
 
 	walk_frames.clear()

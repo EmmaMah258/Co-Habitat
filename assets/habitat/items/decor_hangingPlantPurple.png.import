@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://puyejnjtm1ij"
-path="res://.godot/imported/decor_hangingPlant.png-ce4ecf3803afa34405772e8eaee03e74.ctex"
+uid="uid://cwc2job1bdpah"
+path="res://.godot/imported/decor_hangingPlantPurple.png-b2c844a1d983d8cef6011246e3a24049.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/habitat/items/decor_hangingPlant.png"
-dest_files=["res://.godot/imported/decor_hangingPlant.png-ce4ecf3803afa34405772e8eaee03e74.ctex"]
+source_file="res://assets/habitat/items/decor_hangingPlantPurple.png"
+dest_files=["res://.godot/imported/decor_hangingPlantPurple.png-b2c844a1d983d8cef6011246e3a24049.ctex"]
 
 [params]
 

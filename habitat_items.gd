@@ -100,6 +100,7 @@ const ITEM_CATALOG = [
 		"plant_stalk.png",
 		"plant_heart.png",
 		"plant_vines.png",
+		"plant_snakeBlue.png",
 		"plant_pothos.png",
 		"plant_aloe.png",
 		"plant_bush.png",
@@ -117,6 +118,9 @@ const ITEM_CATALOG = [
 		"heat_uvb.png"
 	],
 	[
+		"decor_hangingPlantGreen.png",
+		"decor_orchid.png",
+		"decor_stickyPlant_OB.png",
 		"decor_bigCrystal.png",
 		"decor_blackRock1.png",
 		"decor_blackRock2.png",
@@ -130,7 +134,8 @@ const ITEM_CATALOG = [
 		"decor_leaf4.png",
 		"decor_leaf5.png",
 		"decor_mushrooms.png",
-		"decor_smallCrystal.png"
+		"decor_smallCrystal.png",
+		"decor_fossil.png"
 	]
 ]
 
@@ -140,10 +145,8 @@ const ITEM_CATALOG = [
 
 const VARIANT_SWATCHS = {
 	"plain": "#B88D67",
-	"pink": "#E79BD5",
 	"orange": "#F7A36A",
 	"blue": "#9DBBF2",
-	"red": "#F18D91",
 	"purple": "#CFA0E8",
 	"green": "#A6D9A5"
 }
@@ -161,9 +164,9 @@ const ITEM_VARIANTS = {
 			"crop": Rect2i(0, 0, 500, 175)
 		},
 		{
-			"id": "pink",
-			"name": "Pink",
-			"swatch": VARIANT_SWATCHS["pink"],
+			"id": "purple",
+			"name": "Purple",
+			"swatch": VARIANT_SWATCHS["purple"],
 			"crop": Rect2i(0, 175, 500, 175)
 		},
 		{
@@ -182,9 +185,9 @@ const ITEM_VARIANTS = {
 
 	"plant_flower.png": [
 		{
-			"id": "red",
-			"name": "Red",
-			"swatch": VARIANT_SWATCHS["red"],
+			"id": "orange",
+			"name": "Orange",
+			"swatch": VARIANT_SWATCHS["orange"],
 			"crop": Rect2i(0, 0, 500, 360)
 		},
 		{
@@ -237,6 +240,98 @@ const ITEM_VARIANTS = {
 			"name": "Purple",
 			"swatch": VARIANT_SWATCHS["purple"],
 			"crop": Rect2i(0, 360, 500, 360)
+		}
+	],
+	
+		# ==========================================
+	# SNAKE PLANT - TWO POT COLORS
+	# ==========================================
+
+	"plant_snakeBlue.png": [
+		{
+			"id": "blue",
+			"name": "Blue Pot",
+			"swatch": VARIANT_SWATCHS["blue"],
+			"crop": Rect2i(0, 0, 640, 720)
+		},
+		{
+			"id": "orange",
+			"name": "Orange Pot",
+			"swatch": VARIANT_SWATCHS["orange"],
+			"source_filename": "plant_snakeOrange.png",
+			"crop": Rect2i(0, 0, 640, 720)
+		}
+	],
+
+	# ==========================================
+	# HANGING PLANT
+	# ==========================================
+
+	"decor_hangingPlantGreen.png": [
+		{
+			"id": "green",
+			"name": "Green",
+			"swatch": VARIANT_SWATCHS["green"],
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "purple",
+			"name": "Purple",
+			"swatch": VARIANT_SWATCHS["purple"],
+			"source_filename": "decor_hangingPlantPurple.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		}
+	],
+
+	# ==========================================
+	# HANGING ORCHID
+	# ==========================================
+
+	"decor_orchid.png": [
+		{
+			"id": "orange",
+			"name": "Orange",
+			"swatch": VARIANT_SWATCHS["orange"],
+			"crop": Rect2i(0, 0, 640, 360)
+		},
+		{
+			"id": "purple",
+			"name": "Purple",
+			"swatch": VARIANT_SWATCHS["purple"],
+			"crop": Rect2i(0, 360, 640, 360)
+		}
+	],
+
+	# ==========================================
+	# STICKY WALL PLANT - FOUR COLORS
+	# ==========================================
+
+	"decor_stickyPlant_OB.png": [
+		{
+			"id": "orange",
+			"name": "Orange",
+			"swatch": VARIANT_SWATCHS["orange"],
+			"crop": Rect2i(0, 0, 640, 360)
+		},
+		{
+			"id": "blue",
+			"name": "Blue",
+			"swatch": VARIANT_SWATCHS["blue"],
+			"crop": Rect2i(0, 360, 640, 360)
+		},
+		{
+			"id": "purple",
+			"name": "Purple",
+			"swatch": VARIANT_SWATCHS["purple"],
+			"source_filename": "decor_stickyPlant_PG.png",
+			"crop": Rect2i(0, 0, 640, 360)
+		},
+		{
+			"id": "green",
+			"name": "Green",
+			"swatch": VARIANT_SWATCHS["green"],
+			"source_filename": "decor_stickyPlant_PG.png",
+			"crop": Rect2i(0, 360, 640, 360)
 		}
 	]
 }
@@ -572,6 +667,41 @@ const ITEM_DETAILS = {
 		"description": "A little crystal cluster for a magical touch.",
 		"price_cents": 700,
 		"size": Vector3i(1, 1, 1)
+	},
+	
+	"plant_snakeBlue.png": {
+		"name": "Snake Plant",
+		"description": "Tall upright leaves in a colorful flowerpot.",
+		"price_cents": 850,
+		"size": Vector3i(1, 1, 3)
+	},
+
+	"decor_fossil.png": {
+		"name": "Fossil",
+		"description": "A prehistoric fossil to decorate the floor.",
+		"price_cents": 450,
+		"size": Vector3i(1, 1, 1)
+	},
+
+	"decor_hangingPlantGreen.png": {
+		"name": "Hanging Plant",
+		"description": "Long leafy vines mounted on the back wall.",
+		"price_cents": 1100,
+		"size": Vector3i(1, 1, 4)
+	},
+
+	"decor_orchid.png": {
+		"name": "Hanging Orchid",
+		"description": "Colorful flowers mounted against the back wall.",
+		"price_cents": 900,
+		"size": Vector3i(1, 1, 2)
+	},
+
+	"decor_stickyPlant_OB.png": {
+		"name": "Sticky Wall Plant",
+		"description": "Colorful artificial vines that attach to the back wall.",
+		"price_cents": 950,
+		"size": Vector3i(1, 1, 4)
 	}
 }
 
@@ -799,8 +929,22 @@ func _get_item_preview(
 	if preview_cache.has(cache_key):
 		return preview_cache[cache_key]
 
+	# Some colors use a different PNG file.
+	var artwork_filename: String = filename
+
+	var color_options: Array = ITEM_VARIANTS.get(
+		filename, []
+	)
+
+	for option in color_options:
+		if str(option.get("id", "")) == variant_id:
+			artwork_filename = str(
+				option.get("source_filename", filename)
+			)
+			break
+
 	var path: String = (
-		"res://assets/habitat/items/" + filename
+		"res://assets/habitat/items/" + artwork_filename
 	)
 
 	var source: Texture2D = load(path) as Texture2D

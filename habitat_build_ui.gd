@@ -2331,12 +2331,48 @@ func _sort_placed_items(
 		"position", Vector3i.ZERO
 	)
 
+	var size_a: Vector3i = a.get(
+		"size", Vector3i.ONE
+	)
+
+	var size_b: Vector3i = b.get(
+		"size", Vector3i.ONE
+	)
+
+	# ==========================================
+	# SORT BY THE FRONTMOST OCCUPIED DEPTH
+	# ==========================================
+
+	var front_a: int = (
+		pos_a.y + size_a.y - 1
+	)
+
+	var front_b: int = (
+		pos_b.y + size_b.y - 1
+	)
+
+	# Objects farther back are drawn first.
+	# Objects closer to the front are drawn last.
+	if front_a != front_b:
+		return front_a < front_b
+
+	# If both reach the same depth, draw the
+	# item that begins farther back first.
 	if pos_a.y != pos_b.y:
 		return pos_a.y < pos_b.y
 
-	return pos_a.z < pos_b.z
+	# If depth is equal, draw lower items first.
+	if pos_a.z != pos_b.z:
+		return pos_a.z < pos_b.z
 
+	# Consistent ordering for remaining ties.
+	if pos_a.x != pos_b.x:
+		return pos_a.x < pos_b.x
 
+	return str(a.get("filename", "")) < str(
+		b.get("filename", "")
+	)
+	
 # ==================================================
 # GET CORRECT ARTWORK VIEW AND COLOR
 # ==================================================

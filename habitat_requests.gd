@@ -55,69 +55,111 @@ func _ready() -> void:
 
 
 func load_or_create_requests() -> void:
+
 	requests.clear()
 	completed_days.clear()
 	completed_results.clear()
+
 	active_request_day = -1
 	active_request_accepted_day = -1
 
 	var config := ConfigFile.new()
 
 	if config.load(SAVE_PATH) == OK:
+
+		# ==========================================
+		# RESTORE CUSTOMER SCHEDULE
+		# ==========================================
+
 		var saved_requests: Array = config.get_value(
-			"requests", "schedule", []
+			"requests",
+			"schedule",
+			[]
 		)
 
 		for entry in saved_requests:
 			if entry is Dictionary:
 				requests.append(entry.duplicate(true))
 
+		# ==========================================
+		# RESTORE COMPLETED ORDERS
+		# ==========================================
+
 		var saved_completed: Array = config.get_value(
-			"requests", "completed_days", []
+			"requests",
+			"completed_days",
+			[]
 		)
 
 		for day in saved_completed:
 			completed_days.append(int(day))
-		
-	var saved_results: Array = config.get_value(
-		"requests",
-		"completed_results",
-		[]
-	)
 
-	for entry in saved_results:
-		if entry is Dictionary:
-			completed_results.append(entry.duplicate(true))
-		
-		# Restore the accepted habitat request.
+		# ==========================================
+		# RESTORE GRADING RESULTS
+		# ==========================================
+
+		var saved_results: Array = config.get_value(
+			"requests",
+			"completed_results",
+			[]
+		)
+
+		for entry in saved_results:
+			if entry is Dictionary:
+				completed_results.append(
+					entry.duplicate(true)
+				)
+
+		# ==========================================
+		# RESTORE ACCEPTED ORDER
+		# ==========================================
+
+		# IMPORTANT: This must be OUTSIDE the
+		# completed-results loop!
 		active_request_day = int(config.get_value(
 			"requests",
 			"active_request_day",
 			-1
 		))
-		
-		active_request_accepted_day = int(config.get_value(
-			"requests",
-			"active_request_accepted_day",
-			active_request_day
-		))
+
+		active_request_accepted_day = int(
+			config.get_value(
+				"requests",
+				"active_request_accepted_day",
+				active_request_day
+			)
+		)
+
+		# ==========================================
+		# CHECK SAVED SCHEDULE
+		# ==========================================
 
 		if requests.size() == 5:
-			# Don't restore a completed request.
+
 			if (
 				active_request_day != -1
 				and get_request_for_day(
 					active_request_day
 				).is_empty()
 			):
+
 				active_request_day = -1
+				active_request_accepted_day = -1
+
 				save_requests()
 
 			return
 
-		requests.clear()
-		completed_days.clear()
-		active_request_day = -1
+	# ==========================================
+	# NEW GAME OR INVALID SCHEDULE
+	# ==========================================
+
+	requests.clear()
+	completed_days.clear()
+	completed_results.clear()
+
+	active_request_day = -1
+	active_request_accepted_day = -1
 
 	generate_requests()
 	save_requests()

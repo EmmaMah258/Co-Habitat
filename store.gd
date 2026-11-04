@@ -83,9 +83,13 @@ func _ready() -> void:
 
 	# Restore tutorial progress.
 	update_tutorial_hint()
+
+	# Recover the first customer if the game was
+	# closed while they were arriving or waiting.
+	restore_first_customer_after_restart()
+
 	update_tutorial_customer()
-	
-	
+
 	# Create the regular checkout line.
 	setup_regular_customer_line()
 	setup_habitat_pair_sprites()
@@ -1648,8 +1652,6 @@ func update_tutorial_customer() -> void:
 		show_waiting_customer()
 	else:
 
-		# Choose the customer before they begin arriving
-		# so their identity is saved across scene changes
 		if tutorial_customer_index == -1:
 
 			tutorial_customer_index = randi_range(
@@ -1657,9 +1659,53 @@ func update_tutorial_customer() -> void:
 				TUTORIAL_CUSTOMER_NAMES.size() - 1
 			)
 
+			# Save who the first customer is immediately.
+			# Restarting the game won't select someone new.
+			save_store_state()
+
 		CustomerAlerts.request_arrival()
 
+# ==================================================
+# RESTORE FIRST CUSTOMER AFTER RESTART
+# ==================================================
 
+func restore_first_customer_after_restart() -> void:
+
+	# Only restore Day 0's shopping customer.
+	if not tutorial_customer_is_eligible():
+		return
+
+	# A customer must already have been chosen.
+	if tutorial_customer_index < 0:
+		return
+
+	# Never bring back someone who already purchased.
+	if tutorial_customer_served:
+		return
+
+	# Did the customer previously reach the counter?
+	var reached_counter: bool = (
+		tutorial_customer_announced
+		or tutorial_customer_walk_progress >= 0.999
+	)
+
+	# If the customer was walking or waiting,
+	# but the alert state was lost, restore it.
+	if not CustomerAlerts.customer_waiting:
+
+		if (
+			tutorial_customer_walk_progress > 0.0
+			or reached_counter
+		):
+			CustomerAlerts.set_waiting(true)
+
+	# Restore their counter position and notification.
+	if (
+		CustomerAlerts.customer_waiting
+		and reached_counter
+		and not CustomerAlerts.customer_at_counter
+	):
+		CustomerAlerts.mark_counter_reached()
 
 func cancel_tutorial_customer() -> void:
 	customer_motion_state = CustomerMotion.NONE
@@ -2124,9 +2170,41 @@ func _on_customer_interact_button_pressed() -> void:
 
 func _on_habitat_build_button_pressed() -> void:
 
-	# Only accept orders at the counter.
+	# Only open orders for a customer at the counter.
 	if not CustomerLine.front_is_habitat():
 		return
+
+	var front: Dictionary = (
+		CustomerLine.customers[0]
+	)
+
+	var request_day: int = int(
+		front.get("request_day", -1)
+	)
+
+	# ==========================================
+	# ORDER ALREADY ACCEPTED
+	# ==========================================
+
+	# The player may have returned to the Shop
+	# without clicking Let's Build yet.
+	var active: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	if not active.is_empty():
+
+		if int(active.get("day", -2)) == request_day:
+
+			SceneManager.go_to(
+				"res://customer_screen.tscn"
+			)
+
+		return
+
+	# ==========================================
+	# ACCEPT NEW ORDER
+	# ==========================================
 
 	var pending: Dictionary = (
 		HabitatRequests.get_pending_request()
@@ -2135,22 +2213,9 @@ func _on_habitat_build_button_pressed() -> void:
 	if pending.is_empty():
 		return
 
-	var front: Dictionary = CustomerLine.customers[0]
-
-	# Ensure this is the correct scheduled order.
-	if int(front.get("request_day", -1)) != int(
-		pending.get("day", -2)
-	):
+	if int(pending.get("day", -2)) != request_day:
 		return
 
-	# Remove the customer from the queue.
-	# They leave without a normal shopping purchase.
-	var served: Dictionary = CustomerLine.serve_front()
-
-	if served.is_empty():
-		return
-
-	# Accept and permanently save this order.
 	var accepted: Dictionary = (
 		HabitatRequests.accept_pending_request()
 	)
@@ -2159,11 +2224,17 @@ func _on_habitat_build_button_pressed() -> void:
 		push_error("Could not accept habitat order!")
 		return
 
+	# IMPORTANT:
+	# Do not serve the customer yet!
+	# Emma and Grant stay at the counter until
+	# the player actually starts building.
+
 	habitat_build_button.hide()
 
-	# Open the customer's order information screen.
-	SceneManager.go_to("res://customer_screen.tscn")
-
+	SceneManager.go_to(
+		"res://customer_screen.tscn"
+	)
+	
 # ==================================================
 # REGULAR CUSTOMER CHECKOUT
 # ==================================================

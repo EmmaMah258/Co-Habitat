@@ -644,8 +644,8 @@ func setup_order_action_buttons() -> void:
 	evaluation_button.text = "Check Habitat"
 
 	# Beneath the existing Help and Build buttons.
-	evaluation_button.position = Vector2(882, 658)
-	evaluation_button.size = Vector2(177, 42)
+	evaluation_button.position = Vector2(904, 658)
+	evaluation_button.size = Vector2(170, 53)
 
 	evaluation_button.tooltip_text = (
 		"Check customer happiness and animal care progress."
@@ -657,6 +657,61 @@ func setup_order_action_buttons() -> void:
 
 	evaluation_button.pressed.connect(
 		_show_habitat_evaluation
+	)
+
+# ==================================================
+# SUBMIT HABITAT BUTTON
+# ==================================================
+
+	var submit_button := Button.new()
+
+	submit_button.name = "SubmitHabitatButton"
+	submit_button.text = "Submit Habitat"
+	submit_button.position = Vector2(1080, 658)
+	submit_button.size = Vector2(172, 53)
+
+	submit_button.tooltip_text = (
+		"Turn in this habitat and reveal the final grade."
+	)
+
+	_style_order_button(submit_button, true)
+
+	add_child(submit_button)
+
+	submit_button.pressed.connect(
+		_ask_to_submit_habitat
+	)
+
+	# ==================================================
+	# SUBMISSION CONFIRMATION
+	# ==================================================
+
+	submit_dialog = ConfirmationDialog.new()
+
+	submit_dialog.title = "Submit Habitat?"
+	submit_dialog.ok_button_text = "Submit Habitat"
+
+	submit_dialog.add_to_group("clock_pause")
+	add_child(submit_dialog)
+
+	submit_dialog.confirmed.connect(
+		_submit_habitat
+	)
+
+	# ==================================================
+	# FINAL GRADE POPUP
+	# ==================================================
+
+	grading_result_dialog = AcceptDialog.new()
+
+	grading_result_dialog.title = "Habitat Evaluation"
+	grading_result_dialog.ok_button_text = "Continue"
+
+	grading_result_dialog.add_to_group("clock_pause")
+	add_child(grading_result_dialog)
+
+	grading_result_dialog.confirmed.connect(
+		_on_grade_result_closed
 	)
 
 # ==================================================
@@ -824,6 +879,32 @@ func _show_habitat_evaluation() -> void:
 		"Habitat Evaluation",
 		message
 	)
+
+# ==================================================
+# RELEASE HABITAT CUSTOMER AFTER STARTING
+# ==================================================
+
+func _release_waiting_habitat_customer(
+	order_day: int
+) -> void:
+
+	if not CustomerLine.front_is_habitat():
+		return
+
+	if CustomerLine.customers.is_empty():
+		return
+
+	var front: Dictionary = (
+		CustomerLine.customers[0]
+	)
+
+	if int(front.get("request_day", -1)) != order_day:
+		return
+
+	# Uses the existing departure animation.
+	# Day 0 automatically draws Emma and Grant
+	# walking out together.
+	CustomerLine.serve_front()
 	
 # ==================================================
 # START BUILDING
@@ -831,10 +912,160 @@ func _show_habitat_evaluation() -> void:
 
 func _on_start_building_pressed() -> void:
 
-	if HabitatRequests.get_active_request().is_empty():
+	var order: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	if order.is_empty():
 		return
 
+	# Now the customer can leave the Shop.
+	_release_waiting_habitat_customer(
+		int(order.get("day", -1))
+	)
+
 	SceneManager.go_to("res://habitat.tscn")
+	
+# ==================================================
+# ASK BEFORE SUBMITTING
+# ==================================================
+
+func _ask_to_submit_habitat() -> void:
+
+	var order: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	if order.is_empty():
+		return
+
+	var evaluation: Dictionary = (
+		HABITAT_GRADING.evaluate(order)
+	)
+
+	if evaluation.is_empty():
+		return
+
+	submit_dialog.dialog_text = (
+		"Turn in %s's habitat?\n\n"
+		+ "Care requirements met: %d/3\n"
+		+ "Habitat value: %s\n\n"
+		+ "The customer will grade the habitat "
+		+ "as it is now.\n\n"
+		+ "You cannot change or retrieve placed "
+		+ "items after submitting.\n\n"
+		+ "Submit even if it is unfinished?"
+	) % [
+		str(order.get("animal_name", "the animal")),
+		int(evaluation.get("care_met", 0)),
+		MoneyManager.format_money(
+			int(evaluation.get("value_cents", 0))
+		)
+	]
+
+	submit_dialog.popup_centered(
+		Vector2i(610, 300)
+	)
+
+
+# ==================================================
+# SUBMIT AND REVEAL THE GRADE
+# ==================================================
+
+func _submit_habitat() -> void:
+
+	var result: Dictionary = (
+		HabitatRequests.submit_active_request()
+	)
+
+	if result.is_empty():
+
+		TutorialGuide.show_message(
+			self,
+			"Submission Failed",
+			"The habitat could not be submitted. "
+			+ "Your order is still active."
+		)
+		return
+
+	# If the player submits without ever clicking
+	# Let's Build, release the waiting customer now.
+	_release_waiting_habitat_customer(
+		int(result.get("day", -1))
+	)
+
+	# Prevent another submission on this screen.
+	for button_name in [
+		"StartBuildingButton",
+		"EvaluationButton",
+		"SubmitHabitatButton"
+	]:
+
+		var button := (
+			get_node_or_null(button_name) as Button
+		)
+
+		if button != null:
+			button.disabled = true
+
+	# Update money shown in the header.
+	balance_label.text = MoneyManager.format_money(
+		MoneyManager.balance_cents
+	).replace("$", "")
+
+	var grade: String = str(result["grade"])
+
+	var feedback: String = ""
+
+	match grade:
+		"A":
+			feedback = "Outstanding work! The customer loves it!"
+		"B":
+			feedback = "Great job! The customer is very happy."
+		"C":
+			feedback = "A good start, but there is room to improve."
+		"D":
+			feedback = "The customer expected a little more."
+		_:
+			feedback = "This habitat needs significant improvements."
+
+	grading_result_dialog.title = (
+		"Habitat Grade: " + grade
+	)
+
+	grading_result_dialog.dialog_text = (
+		"%s's Habitat\n\n"
+		+ "FINAL GRADE: %s\n\n"
+		+ "WANT - Customer Happiness: %d/30\n"
+		+ "NEED - Animal Happiness: %d/50\n"
+		+ "STYLE - Design Appeal: Secret!\n\n"
+		+ "%s\n\n"
+		+ "Design feedback:\n%s\n\n"
+		+ "Customer payment: %s"
+	) % [
+		str(result.get("animal_name", "Animal")),
+		grade,
+		int(result["want"]),
+		int(result["need"]),
+		feedback,
+		str(result["style_hint"]),
+		MoneyManager.format_money(
+			int(result["payment_cents"])
+		)
+	]
+
+	grading_result_dialog.popup_centered(
+		Vector2i(650, 350)
+	)
+
+
+# ==================================================
+# FINISH THE CUSTOMER ORDER
+# ==================================================
+
+func _on_grade_result_closed() -> void:
+
+	SceneManager.go_to("res://store.tscn")
 
 # ==================================================
 # EXISTING SCENE BUTTON CONNECTIONS

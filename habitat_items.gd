@@ -1517,6 +1517,7 @@ func _is_recommended_item(filename: String) -> bool:
 # COLOR PALETTE ICON
 # ==================================================
 
+
 func _create_palette_texture() -> Texture2D:
 
 	var palette_image := Image.create(
@@ -1524,6 +1525,10 @@ func _create_palette_texture() -> Texture2D:
 	)
 
 	palette_image.fill(Color.TRANSPARENT)
+
+	# ==========================================
+	# PALETTE COLORS AND POSITIONS
+	# ==========================================
 
 	var paint_spots: Array[Dictionary] = [
 		{
@@ -1539,10 +1544,26 @@ func _create_palette_texture() -> Texture2D:
 			"color": Color("#B16DE3")
 		},
 		{
-			"center": Vector2(15, 26),
+			"center": Vector2(12, 24),
 			"color": Color("#65B780")
 		}
 	]
+
+	# ==========================================
+	# DRAW PALETTE
+	# ==========================================
+
+	var palette_center := Vector2(20, 20)
+
+	var outline_color := Color("#29201C")
+	var palette_color := Color("#F6DFB0")
+
+	var outline_radius: float = 18.0
+	var inner_radius: float = 16.0
+
+	# Black thumb hole position and size.
+	var hole_center := Vector2(24, 27)
+	var hole_radius: float = 5
 
 	for y in range(40):
 		for x in range(40):
@@ -1553,24 +1574,30 @@ func _create_palette_texture() -> Texture2D:
 			)
 
 			var distance: float = point.distance_to(
-				Vector2(20, 20)
+				palette_center
 			)
 
-			if distance <= 18.0:
-				palette_image.set_pixel(
-					x, y, Color("#29201C")
-				)
+			# Outside the palette.
+			if distance > outline_radius:
+				continue
 
-			if distance <= 16.0:
-				palette_image.set_pixel(
-					x, y, Color("#F6DFB0")
-				)
+			# Dark outer outline.
+			palette_image.set_pixel(
+				x, y, outline_color
+			)
 
-			# Palette thumb hole
-			if point.distance_to(Vector2(27, 28)) < 5.0:
-				palette_image.set_pixel(
-					x, y, Color.TRANSPARENT
-				)
+			# Only draw details inside the palette.
+			if distance > inner_radius:
+				continue
+
+			# Cream-colored interior.
+			palette_image.set_pixel(
+				x, y, palette_color
+			)
+
+			# ==================================
+			# COLORED PAINT SPOTS
+			# ==================================
 
 			for spot in paint_spots:
 
@@ -1582,10 +1609,19 @@ func _create_palette_texture() -> Texture2D:
 						x, y, spot_color
 					)
 
+			# ==================================
+			# BLACK THUMB HOLE
+			# ==================================
+
+			if point.distance_to(hole_center) < hole_radius:
+				palette_image.set_pixel(
+					x, y, Color.BLACK
+				)
+
 	return ImageTexture.create_from_image(
 		palette_image
 	)
-	
+
 # ==================================================
 # CREATE ITEM BADGES
 # ==================================================

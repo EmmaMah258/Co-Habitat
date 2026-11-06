@@ -6,6 +6,7 @@ extends Node
 # ==================================================
 
 const SAVE_PATH: String = "user://habitat_requests.cfg"
+const HABITAT_DEADLINE_DAYS: int = 3
 
 const HABITAT_GRADING = preload(
 	"res://habitat_grading.gd"
@@ -516,3 +517,81 @@ func submit_active_request(
 	SceneManager.pending_habitat_item.clear()
 
 	return result
+
+
+# ==================================================
+# HABITAT DEADLINE
+# ==================================================
+
+func get_active_deadline_day() -> int:
+
+	if active_request_day < 0:
+		return -1
+
+	var accepted_day: int = (
+		active_request_accepted_day
+		if active_request_accepted_day >= 0
+		else active_request_day
+	)
+
+	# The day the order is accepted counts as Day 1.
+	return accepted_day + HABITAT_DEADLINE_DAYS - 1
+
+
+# ==================================================
+# DAYS LEFT TO BUILD
+# ==================================================
+
+func get_active_days_remaining() -> int:
+
+	var deadline_day: int = get_active_deadline_day()
+
+	if deadline_day < 0:
+		return 0
+
+	return maxi(
+		0,
+		deadline_day - GameClock.get_day() + 1
+	)
+
+
+# ==================================================
+# AUTOMATIC SUBMISSION WHEN DEADLINE EXPIRES
+# ==================================================
+
+func auto_submit_for_finished_day(
+	finished_day: int
+) -> Dictionary:
+
+	var deadline_day: int = get_active_deadline_day()
+
+	if deadline_day < 0:
+		return {}
+
+	# Keep the order until the end of its final day.
+	if finished_day < deadline_day:
+		return {}
+
+	# Reuse manual grading and payment logic.
+	return submit_active_request(true)
+
+
+# ==================================================
+# FIND AN AUTOMATIC SUBMISSION FOR A GIVEN DAY
+# ==================================================
+
+func get_automatic_result_for_day(
+	finished_day: int
+) -> Dictionary:
+
+	for result in completed_results:
+
+		if not bool(result.get("automatic", false)):
+			continue
+
+		if int(result.get("submitted_day", -1)) != finished_day:
+			continue
+
+		return result.duplicate(true)
+
+	return {}

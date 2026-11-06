@@ -5,6 +5,10 @@ const HABITAT_GRADING = preload(
 	"res://habitat_grading.gd"
 )
 
+const HABITAT_GRADE_DISPLAY = preload(
+	"res://habitat_grade_display.gd"
+)
+
 var order_clue_labels: Array[Label] = []
 
 const FIRST_ORDER_TUTORIAL: String = """Emma: Hi! This is Toni, our ball python! We'd love a cozy little home for him.
@@ -54,7 +58,6 @@ const COUNTER_FOREGROUND: Texture2D = preload(
 @onready var balance_label: Label = $BalanceLabel
 
 var submit_dialog: ConfirmationDialog
-var grading_result_dialog: AcceptDialog
 
 # ==================================================
 # INITIALIZATION
@@ -344,6 +347,33 @@ func show_animal_order(order: Dictionary) -> void:
 	)
 
 	show_order_clues(order)
+	
+	# ==================================================
+	# SHOW HABITAT DEADLINE ON THE ORDER
+	# ==================================================
+
+	var deadline_day: int = (
+		HabitatRequests.get_active_deadline_day()
+	)
+
+	var days_left: int = (
+		HabitatRequests.get_active_days_remaining()
+	)
+
+	var day_word: String = (
+		"day" if days_left == 1 else "days"
+	)
+
+	add_order_label(
+		"DUE: End of Day %d (%d %s left)" % [
+			deadline_day,
+			days_left,
+			day_word
+		],
+		Vector2(916, 574),
+		Vector2(330, 24),
+		16
+	)
 
 # ==================================================
 # LABELS AND BUTTONS
@@ -698,22 +728,6 @@ func setup_order_action_buttons() -> void:
 		_submit_habitat
 	)
 
-	# ==================================================
-	# FINAL GRADE POPUP
-	# ==================================================
-
-	grading_result_dialog = AcceptDialog.new()
-
-	grading_result_dialog.title = "Habitat Evaluation"
-	grading_result_dialog.ok_button_text = "Continue"
-
-	grading_result_dialog.add_to_group("clock_pause")
-	add_child(grading_result_dialog)
-
-	grading_result_dialog.confirmed.connect(
-		_on_grade_result_closed
-	)
-
 # ==================================================
 # REOPEN ORDER TUTORIAL
 # ==================================================
@@ -757,129 +771,28 @@ func _show_habitat_evaluation() -> void:
 	if result.is_empty():
 		return
 
-	var budget: int = int(result["budget_cents"])
-	var value: int = int(result["value_cents"])
-
-	var budget_status: String = "Within budget!"
-
-	if value > budget:
-		budget_status = (
-			"Over budget by %s"
-			% MoneyManager.format_money(value - budget)
-		)
-
-	# ==========================================
-	# ANIMAL CARE CHECKLIST
-	# ==========================================
-
-	var clues: Array[String] = (
-		HabitatRequests.get_order_clues(order)
+	# Give the preview the animal's information.
+	result["animal_name"] = str(
+		order.get("animal_name", "Animal")
 	)
 
-	var checks: Array = result.get(
-		"care_checks", []
+	result["animal_type"] = str(
+		order.get("animal_type", "")
 	)
 
-	var care_text: String = ""
-
-	for i in range(mini(clues.size(), checks.size())):
-
-		var animal_type: String = str(
-			order.get("animal_type", "")
-		)
-
-		var is_two_hide_animal: bool = (
-			animal_type == "Ball Python"
-			or animal_type == "Corn Snake"
-		)
-
-		# For Ball Pythons and Corn Snakes,
-		# the first requirement shows hide progress.
-		if i == 0 and is_two_hide_animal:
-
-			var hide_count: int = int(
-				result.get("hide_count", 0)
-			)
-
-			var hides_required: int = int(
-				result.get("hides_required", 2)
-			)
-
-			hide_count = mini(hide_count, hides_required)
-
-			care_text += "%s: %d/%d\n" % [
-				clues[i],
-				hide_count,
-				hides_required
-			]
-
-			continue
-
-		var marker: String = (
-			"[OK]" if bool(checks[i]) else "[MISSING]"
-		)
-
-		care_text += "%s %s\n" % [
-			marker,
-			clues[i]
-		]
-
-	# ==========================================
-	# BUILD PLAYER-FACING REPORT
-	# ==========================================
-
-	var message: String = (
-		"WANT - CUSTOMER HAPPINESS: %d/30\n"
-		% int(result["want"])
+	var display: Control = (
+		HABITAT_GRADE_DISPLAY.new()
 	)
 
-	message += (
-		"Budget: %s\n"
-		% MoneyManager.format_money(budget)
+	add_child(display)
+
+	# Preview mode hides the final letter grade.
+	display.show_report(
+		result,
+		true,
+		Callable()
 	)
-
-	message += (
-		"Habitat value: %s\n"
-		% MoneyManager.format_money(value)
-	)
-
-	message += budget_status + "\n"
-
-	message += (
-		"Customer preference: %s\n\n"
-		% str(result["preference"])
-	)
-
-	message += (
-		"NEED - ANIMAL HAPPINESS: %d/50\n"
-		% int(result["need"])
-	)
-
-	message += care_text
-
-	message += (
-		"Usable floor space: %d%%\n\n"
-		% roundi(float(result["free_ratio"]) * 100.0)
-	)
-
-	message += (
-		"STYLE - DESIGN APPEAL: ??? / 20\n"
-		+ "Colors, themes, and thoughtful arrangements "
-		+ "all matter.\n"
-		+ "The exact style score is a mystery!\n\n"
-	)
-
-	message += (
-		"The final letter grade will be revealed "
-		+ "when the habitat is submitted."
-	)
-
-	TutorialGuide.show_message(
-		self,
-		"Habitat Evaluation",
-		message
-	)
-
+	
 # ==================================================
 # RELEASE HABITAT CUSTOMER AFTER STARTING
 # ==================================================
@@ -1008,56 +921,21 @@ func _submit_habitat() -> void:
 		if button != null:
 			button.disabled = true
 
-	# Update money shown in the header.
-	balance_label.text = MoneyManager.format_money(
-		MoneyManager.balance_cents
-	).replace("$", "")
+	# ==========================================
+	# SHOW THE NEW VISUAL GRADE SCREEN
+	# ==========================================
 
-	var grade: String = str(result["grade"])
-
-	var feedback: String = ""
-
-	match grade:
-		"A":
-			feedback = "Outstanding work! The customer loves it!"
-		"B":
-			feedback = "Great job! The customer is very happy."
-		"C":
-			feedback = "A good start, but there is room to improve."
-		"D":
-			feedback = "The customer expected a little more."
-		_:
-			feedback = "This habitat needs significant improvements."
-
-	grading_result_dialog.title = (
-		"Habitat Grade: " + grade
+	var display: Control = (
+		HABITAT_GRADE_DISPLAY.new()
 	)
 
-	grading_result_dialog.dialog_text = (
-		"%s's Habitat\n\n"
-		+ "FINAL GRADE: %s\n\n"
-		+ "WANT - Customer Happiness: %d/30\n"
-		+ "NEED - Animal Happiness: %d/50\n"
-		+ "STYLE - Design Appeal: Secret!\n\n"
-		+ "%s\n\n"
-		+ "Design feedback:\n%s\n\n"
-		+ "Customer payment: %s"
-	) % [
-		str(result.get("animal_name", "Animal")),
-		grade,
-		int(result["want"]),
-		int(result["need"]),
-		feedback,
-		str(result["style_hint"]),
-		MoneyManager.format_money(
-			int(result["payment_cents"])
-		)
-	]
+	add_child(display)
 
-	grading_result_dialog.popup_centered(
-		Vector2i(650, 350)
+	display.show_report(
+		result,
+		false,
+		Callable(self, "_on_grade_result_closed")
 	)
-
 
 # ==================================================
 # FINISH THE CUSTOMER ORDER

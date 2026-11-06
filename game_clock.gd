@@ -68,9 +68,13 @@ func _process(delta: float) -> void:
 	):
 		return
 
-	# Pause while reading marked tutorial dialogs.
+	# Pause during tutorials, dialogs, and grading.
 	for popup in get_tree().get_nodes_in_group("clock_pause"):
+
 		if popup is Window and popup.visible:
+			return
+
+		if popup is Control and popup.visible:
 			return
 
 	seconds_accumulator += delta
@@ -122,7 +126,41 @@ func advance_time(minutes: int) -> void:
 	if current_scene != null:
 		current_scene_path = current_scene.scene_file_path
 
-	# Advance time normally, with no evening cutoff.
+	# ==================================================
+	# CHECK HABITAT DEADLINE BEFORE MIDNIGHT
+	# ==================================================
+
+	var upcoming_day: int = floori(
+		float(total_minutes + minutes) / float(MINUTES_PER_DAY)
+	)
+
+	if upcoming_day > previous_day:
+
+		var deadline_day: int = (
+			HabitatRequests.get_active_deadline_day()
+		)
+
+		if (
+			deadline_day >= 0
+			and previous_day >= deadline_day
+		):
+
+			var result: Dictionary = (
+				HabitatRequests.auto_submit_for_finished_day(
+					previous_day
+				)
+			)
+
+			# Don't advance past the deadline if the
+			# submission could not be saved.
+			if result.is_empty():
+				push_error(
+					"Habitat auto-submission failed. "
+					+ "The day was not advanced."
+				)
+				return
+
+	# Continue normal clock progression.
 	total_minutes += minutes
 
 	# Crossing midnight automatically closes the shop,

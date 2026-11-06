@@ -94,10 +94,6 @@ const HABITAT_GRADE_DISPLAY = preload(
 )
 
 # ==================================================
-# AUTOMATIC HABITAT GRADE REVEAL
-# ==================================================
-
-# ==================================================
 # SHOW AUTOMATIC HABITAT GRADE
 # ==================================================
 
@@ -110,13 +106,29 @@ func _show_automatic_habitat_result(
 		% int(result.get("day", -1))
 	)
 
-	# Only show each automatic result once.
+	# Only show this automatic grade once.
 	if bool(
 		TutorialGuide.seen_explanations.get(
-			key, false
+			key,
+			false
 		)
 	):
 		return
+
+	var display := (
+		HABITAT_GRADE_DISPLAY.new() as Control
+	)
+
+	add_child(display)
+
+	display.show_report(
+		result,
+		false,
+		Callable()
+	)
+
+	# Remember that this report has been shown.
+	TutorialGuide.seen_explanations[key] = true
 
 	var config := ConfigFile.new()
 	config.load(TutorialGuide.SAVE_PATH)
@@ -129,88 +141,8 @@ func _show_automatic_habitat_result(
 
 	if config.save(TutorialGuide.SAVE_PATH) != OK:
 		push_warning(
-			"Could not save visual grading notification."
+			"Could not save the grading notification."
 		)
-
-	TutorialGuide.seen_explanations[key] = true
-
-	var display: Control = (
-		HABITAT_GRADE_DISPLAY.new()
-	)
-
-	add_child(display)
-
-	display.show_report(
-		result,
-		false,
-		Callable()
-	)
-
-	var grade: String = str(
-		result.get("grade", "F")
-	)
-
-	var animal_name: String = str(
-		result.get("animal_name", "your animal")
-	)
-
-	var feedback: String = ""
-
-	match grade:
-		"A":
-			feedback = (
-				"Outstanding! The customer loves it!"
-			)
-		"B":
-			feedback = (
-				"Great work! The customer is very happy."
-			)
-		"C":
-			feedback = (
-				"A good start, but there's room to improve."
-			)
-		"D":
-			feedback = (
-				"The customer expected more."
-			)
-		_:
-			feedback = (
-				"The habitat needs significant improvement."
-			)
-
-	var message: String = (
-		"The three-day deadline has arrived!\n\n"
-		+ "%s's habitat was automatically submitted.\n\n"
-		+ "FINAL GRADE: %s\n\n"
-		+ "WANT - Customer Happiness: %d/30\n"
-		+ "NEED - Animal Happiness: %d/50\n"
-		+ "STYLE - Design Appeal: Secret!\n\n"
-		+ "%s\n\n"
-		+ "Design feedback:\n%s\n\n"
-		+ "Customer payment: %s\n\n"
-		+ "This order is now complete."
-	) % [
-		animal_name,
-		grade,
-		int(result.get("want", 0)),
-		int(result.get("need", 0)),
-		feedback,
-		str(result.get("style_hint", "")),
-		MoneyManager.format_money(
-			int(result.get("payment_cents", 0))
-		)
-	]
-
-	# Show once per completed habitat order,
-	# including after screen transitions.
-	TutorialGuide.show_once_any_day(
-		self,
-		"automatic_habitat_result_%d" % int(
-			result.get("day", -1)
-		),
-		"Habitat Deadline — Grade " + grade,
-		message
-	)
 	
 func _on_resume_button_pressed() -> void:
 

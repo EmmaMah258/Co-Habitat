@@ -109,6 +109,10 @@ var selected_placed_item_index: int = -1
 # processing the PNG every time we redraw.
 var placed_sprite_cache: Dictionary = {}
 
+# A grade-screen thumbnail must never save over
+# the real habitat builder's current view.
+var grade_preview_only: bool = false
+
 # ==================================================
 # UI
 # ==================================================
@@ -1321,8 +1325,8 @@ func load_view_state() -> void:
 # ==================================================
 
 func _exit_tree() -> void:
-	save_view_state()
-	
+	if not grade_preview_only:
+		save_view_state()
 	
 # ==================================================
 # CHECK WHETHER TWO ITEM BOXES OVERLAP
@@ -2246,7 +2250,7 @@ func _draw() -> void:
 
 		if not is_flipped and filename == "stick_bound.png":
 			front_rotation = deg_to_rad(5.0)
-			fitted.position.y += 8.0
+			fitted.position.y += 25.0
 
 		# The closed-door artwork already contains
 		# translucent glass, so keep items fully visible.

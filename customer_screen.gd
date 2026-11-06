@@ -370,7 +370,7 @@ func show_animal_order(order: Dictionary) -> void:
 			days_left,
 			day_word
 		],
-		Vector2(916, 574),
+		Vector2(955, 565),
 		Vector2(330, 24),
 		16
 	)
@@ -778,6 +778,11 @@ func _show_habitat_evaluation() -> void:
 
 	result["animal_type"] = str(
 		order.get("animal_type", "")
+	)
+
+	# Use the exact habitat belonging to this order.
+	result["day"] = int(
+		order.get("day", -1)
 	)
 
 	var display: Control = (

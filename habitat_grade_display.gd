@@ -1,25 +1,55 @@
-
 extends Control
 
 # ==================================================
-# HABITAT GRADE DISPLAY
-# Uses customer_screen_finished.png
+# HABITAT HANDOFF + GRADING SCREEN
+# Uses the existing finished-screen art and a real
+# display-only copy of the built habitat.
 # ==================================================
 
-const FINISHED_ART = preload(
+const FINISHED_ART: Texture2D = preload(
 	"res://assets/backgrounds/customer_screen_finished.png"
 )
+const COUNTER_ART: Texture2D = preload(
+	"res://assets/backgrounds/customer_screen_finished_counter.png"
+)
+const HABITAT_BUILD_UI = preload("res://habitat_build_ui.gd")
+
+const LONG_OPEN_EMPTY: Texture2D = preload(
+	"res://assets/habitat/long/long_open_empty.png"
+)
+
+const LONG_OPEN_SUBSTRATE: Texture2D = preload(
+	"res://assets/habitat/long/long_open_substrate.png"
+)
+
+const LONG_CLOSED: Texture2D = preload(
+	"res://assets/habitat/long/long_closed.png"
+)
+
+const TALL_OPEN_EMPTY: Texture2D = preload(
+	"res://assets/habitat/tall/tall_open_empty.png"
+)
+
+const TALL_OPEN_SUBSTRATE: Texture2D = preload(
+	"res://assets/habitat/tall/tall_open_substrate.png"
+)
+
+const TALL_CLOSED: Texture2D = preload(
+	"res://assets/habitat/tall/tall_closed.png"
+)
+
+const SAVE_PATH: String = "user://habitat_state.cfg"
+const INK: Color = Color("#29201C")
 
 var report: Dictionary = {}
 var preview_mode: bool = false
 var continue_action: Callable = Callable()
-
 var detail_title: Label
 var detail_body: Label
 
 
 # ==================================================
-# OPEN REPORT
+# OPEN THE SCREEN
 # ==================================================
 
 func show_report(
@@ -27,29 +57,34 @@ func show_report(
 	is_preview: bool,
 	on_continue: Callable
 ) -> void:
-
 	report = result.duplicate(true)
 	preview_mode = is_preview
 	continue_action = on_continue
 
-	set_anchors_and_offsets_preset(
-		Control.PRESET_FULL_RECT
-	)
-
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_as_relative = false
 	z_index = 100
-
-	# Pause the clock while reading.
 	add_to_group("clock_pause")
 
-	_create_report_ui()
+	_build_screen()
 	_show_category("want")
 
 
 # ==================================================
-# LABEL HELPER
+# BASIC SCREEN ELEMENTS
 # ==================================================
+
+func _picture(texture: Texture2D) -> TextureRect:
+	var picture := TextureRect.new()
+	picture.texture = texture
+	picture.position = Vector2.ZERO
+	picture.size = Vector2(1280, 720)
+	picture.stretch_mode = TextureRect.STRETCH_SCALE
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(picture)
+	return picture
+
 
 func _add_label(
 	message: String,
@@ -57,253 +92,344 @@ func _add_label(
 	font_size: int,
 	centered: bool = false
 ) -> Label:
-
 	var label := Label.new()
-
 	label.text = message
 	label.position = area.position
 	label.size = area.size
-
-	label.autowrap_mode = (
-		TextServer.AUTOWRAP_WORD_SMART
-	)
-
-	label.add_theme_font_size_override(
-		"font_size", font_size
-	)
-
-	label.add_theme_color_override(
-		"font_color", Color("#29201C")
-	)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", INK)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	if centered:
-		label.horizontal_alignment = (
-			HORIZONTAL_ALIGNMENT_CENTER
-		)
-		label.vertical_alignment = (
-			VERTICAL_ALIGNMENT_CENTER
-		)
-
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 	add_child(label)
 	return label
 
 
+func _add_panel(area: Rect2) -> Panel:
+	var panel := Panel.new()
+	panel.position = area.position
+	panel.size = area.size
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#F6EBD7")
+	style.border_color = INK
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(9)
+	panel.add_theme_stylebox_override("panel", style)
+	add_child(panel)
+	return panel
+
+
 # ==================================================
-# CREATE VISUAL REPORT
+# CREATE THE CUSTOMER HANDOFF SCENE
 # ==================================================
 
-func _create_report_ui() -> void:
-
-	# Full-screen illustration.
-	var background := TextureRect.new()
-
-	background.texture = FINISHED_ART
-	background.position = Vector2.ZERO
-	background.size = Vector2(1280, 720)
-
-	background.stretch_mode = (
-		TextureRect.STRETCH_SCALE
+func _build_screen() -> void:
+	_picture(FINISHED_ART)
+	# The background has the money box artwork but not its value.
+	_add_label(
+		MoneyManager.format_money(MoneyManager.balance_cents).replace("$", ""),
+		Rect2(1096, 8, 147, 43), 30
 	)
 
-	background.mouse_filter = (
-		Control.MOUSE_FILTER_IGNORE
-	)
+	var order: Dictionary = _get_original_order()
+	_add_customers(order)
 
-	add_child(background)
+	# The counter goes IN FRONT of the customers.
+	# The miniature habitat goes IN FRONT of the counter.
+	_picture(COUNTER_ART)
+	_add_mini_habitat(order)
 
-	var animal_name: String = str(
-		report.get("animal_name", "Animal")
-	)
-
-	var animal_type: String = str(
-		report.get("animal_type", "")
-	)
-
-	# ==========================================
-	# LEFT SIDE: CUSTOMER FEEDBACK
-	# ==========================================
+	var animal_name: String = str(report.get("animal_name", "Animal"))
+	var animal_type: String = str(report.get("animal_type", ""))
+	var people: Array = order.get("characters", [])
+	var names: String = ""
+	for person in people:
+		if not names.is_empty():
+			names += " & "
+		names += str(person)
 
 	_add_label(
-		"HABITAT EVALUATION",
-		Rect2(65, 108, 730, 48),
-		33
+		"HABITAT PREVIEW" if preview_mode else "HABITAT DELIVERED!",
+		Rect2(42, 84, 780, 45), 32
 	)
 
-	_add_label(
-		animal_name + " - " + animal_type,
-		Rect2(65, 165, 730, 38),
-		24
-	)
+	var description: String = "%s - %s" % [animal_name, animal_type]
+	if not names.is_empty():
+		description = "%s   |   %s" % [names, description]
 
-	var payment_text: String
+	_add_label(description, Rect2(42, 135, 770, 40), 21)
 
-	if preview_mode:
-		payment_text = (
-			"Current habitat value: %s"
-			% MoneyManager.format_money(
-				int(report.get("value_cents", 0))
-			)
-		)
-	else:
-		payment_text = (
-			"Customer payment: %s"
-			% MoneyManager.format_money(
-				int(report.get("payment_cents", 0))
-			)
-		)
-
-	_add_label(
-		payment_text,
-		Rect2(65, 216, 730, 40),
-		23
-	)
+	# A little note card, instead of the old giant report.
+	_add_panel(Rect2(28, 183, 332, 178))
+	detail_title = _add_label("", Rect2(45, 198, 300, 36), 20)
+	detail_body = _add_label("", Rect2(45, 237, 300, 116), 16)
 
 	var feedback: String = (
-		"Keep building! Your final grade will "
-		+ "be revealed when you submit."
-		if preview_mode
-		else _get_grade_feedback()
+		"Keep building! Your final grade is still a mystery."
+		if preview_mode else _get_grade_feedback()
 	)
+	_add_panel(Rect2(28, 617, 568, 88))
+	_add_label(feedback, Rect2(45, 627, 535, 34), 18)
 
-	_add_label(
-		feedback,
-		Rect2(65, 263, 730, 58),
-		20
-	)
-
-	_add_label(
-		"Click an icon to explore your evaluation:",
-		Rect2(65, 324, 735, 27),
-		18
-	)
-
-	detail_title = _add_label(
-		"",
-		Rect2(65, 356, 735, 32),
-		24
-	)
-
-	detail_body = _add_label(
-		"",
-		Rect2(65, 392, 735, 112),
-		18
-	)
-
-	# ==========================================
-	# RIGHT SIDE: GRADE AND SCORES
-	# ==========================================
-
-	var grade_text: String = (
-		"IN PROGRESS"
-		if preview_mode
-		else "GRADE: %s" % str(
-			report.get("grade", "F")
+	var amount: String = (
+		"Current habitat value: %s" % MoneyManager.format_money(
+			int(report.get("value_cents", 0))
+		)
+		if preview_mode else
+		"Customer payment: %s" % MoneyManager.format_money(
+			int(report.get("payment_cents", 0))
 		)
 	)
+	_add_label(amount, Rect2(45, 666, 520, 32), 19)
 
-	_add_label(
-		grade_text,
-		Rect2(897, 106, 350, 66),
-		30,
-		true
+	# Keep all three existing score positions and icons.
+	var grade_text: String = (
+		"IN PROGRESS" if preview_mode
+		else "GRADE: %s" % str(report.get("grade", "F"))
 	)
-
+	_add_label(grade_text, Rect2(897, 106, 350, 66), 30, true)
 	_add_label(
 		"%d / 30" % int(report.get("want", 0)),
-		Rect2(1063, 284, 188, 42),
-		25,
-		true
+		Rect2(1063, 284, 188, 42), 25, true
 	)
-
 	_add_label(
 		"%d / 50" % int(report.get("need", 0)),
-		Rect2(1063, 426, 188, 42),
+		Rect2(1063, 426, 188, 42), 25, true
+	)
+	# Hide the style score during previews,
+	# but reveal it once the habitat is delivered.
+	var style_text: String = (
+		"???"
+		if preview_mode
+		else "%d / 20" % int(report.get("style", 0))
+	)
+
+	_add_label(
+		style_text,
+		Rect2(1063, 567, 188, 42),
 		25,
 		true
 	)
-
-	# Style is deliberately hidden.
-	_add_label(
-		"???",
-		Rect2(1063, 567, 188, 42),
-		28,
-		true
-	)
-
-	# ==========================================
-	# CLICKABLE ICONS
-	# ==========================================
 
 	_make_icon_button(
 		Rect2(884, 238, 370, 130),
-		"want",
-		"Customer Happiness"
+		"want", "Customer Happiness"
 	)
-
 	_make_icon_button(
 		Rect2(884, 379, 370, 130),
-		"need",
-		"Animal Happiness"
+		"need", "Animal Happiness"
 	)
-
 	_make_icon_button(
 		Rect2(884, 520, 370, 130),
-		"style",
-		"Design and Style"
+		"style", "Design and Style"
 	)
 
-	# ==========================================
-	# CONTINUE BUTTON
-	# ==========================================
-
-	var continue_button := Button.new()
-
-	continue_button.text = (
-		"Back to Order"
-		if preview_mode
-		else "Continue"
-	)
-
-	continue_button.position = Vector2(585, 650)
-	continue_button.size = Vector2(220, 56)
-
-	continue_button.focus_mode = Control.FOCUS_NONE
-	continue_button.mouse_default_cursor_shape = (
-		Control.CURSOR_POINTING_HAND
-	)
-
-	continue_button.add_theme_font_size_override(
-		"font_size", 23
-	)
-
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#F1E6D1")
-	style.border_color = Color("#29201C")
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(9)
-
-	continue_button.add_theme_stylebox_override(
-		"normal", style
-	)
-
-	var hover_style := style.duplicate() as StyleBoxFlat
-	hover_style.bg_color = Color("#FFE6A0")
-
-	continue_button.add_theme_stylebox_override(
-		"hover", hover_style
-	)
-
-	add_child(continue_button)
-
-	continue_button.pressed.connect(
-		_on_continue_pressed
-	)
+	_add_continue_button()
 
 
 # ==================================================
-# CLICKABLE GRADING ICON
+# GET THE CUSTOMER EVEN AFTER THE ORDER IS COMPLETE
+# ==================================================
+
+func _get_original_order() -> Dictionary:
+	var day: int = int(report.get("day", -1))
+	for request in HabitatRequests.requests:
+		if int(request.get("day", -2)) == day:
+			return request.duplicate(true)
+	return {}
+
+
+# ==================================================
+# CUSTOMERS BEHIND THE COUNTER
+# ==================================================
+
+func _add_customers(order: Dictionary) -> void:
+	var people: Array = order.get("characters", [])
+
+	for i in range(people.size()):
+		var person_name: String = str(people[i])
+		var path: String = (
+			"res://assets/characters/%s/%s_Front.png"
+			% [person_name, person_name]
+		)
+		if not ResourceLoader.exists(path):
+			push_warning("Customer art not found: " + path)
+			continue
+
+		var person := Sprite2D.new()
+		person.texture = load(path) as Texture2D
+		person.centered = true
+		person.position = (
+			Vector2(485 + i * 225, 360)
+			if people.size() > 1 else Vector2(585, 360)
+		)
+		person.scale = Vector2(0.65, 0.65)
+		add_child(person)
+
+
+# ==================================================
+# BUILD A MINIATURE OF THE REAL SAVED HABITAT
+# ==================================================
+
+func _add_mini_habitat(order: Dictionary) -> void:
+	var day: int = int(report.get("day", -1))
+	var config := ConfigFile.new()
+	if config.load(SAVE_PATH) != OK:
+		_add_label("No habitat has been built yet.",
+			Rect2(425, 455, 410, 36), 20, true)
+		return
+
+	var tank: String = str(config.get_value(
+		"habitat", "day_%d_selected_tank" % day, ""
+	))
+	if tank not in ["long", "tall"]:
+		_add_label("Choose an enclosure to see it here!",
+			Rect2(425, 455, 410, 36), 20, true)
+		return
+
+	var has_substrate: bool = bool(config.get_value(
+		"habitat", "day_%d_substrate" % day, false
+	))
+	var saved_items: Array = config.get_value(
+		"habitat", "day_%d_placed_items" % day, []
+	)
+
+	var source_region: Rect2
+	var screen_position: Vector2
+	var miniature_scale: float
+
+	if tank == "long":
+		source_region = Rect2(127, 86, 1026, 549)
+		screen_position = Vector2(28, 342)
+		miniature_scale = 0.47
+
+	else:
+		source_region = Rect2(394, 72, 492, 578)
+		screen_position = Vector2(505, 320)
+		miniature_scale = 0.46
+
+	# Transparent artwork makes the old
+	# rectangular clipping mask unnecessary.
+
+	var window := Control.new()
+	window.position = screen_position
+	window.size = source_region.size * miniature_scale
+
+	# Hide artwork extending outside the enclosure.
+	# This removes the open doors sticking out
+	# into the customer grading screen.
+	window.clip_contents = true
+
+	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(window)
+	
+	# Create a canvas for the miniature habitat.
+	# Everything inside scales down together.
+	var canvas := Control.new()
+
+	canvas.position = (
+		-source_region.position * miniature_scale
+	)
+
+	canvas.scale = Vector2.ONE * miniature_scale
+	canvas.size = Vector2(1280, 720)
+
+	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	window.add_child(canvas)
+	
+	var base := TextureRect.new()
+	if tank == "long":
+		base.texture = (
+			LONG_OPEN_SUBSTRATE if has_substrate else LONG_OPEN_EMPTY
+		)
+	else:
+		base.texture = (
+			TALL_OPEN_SUBSTRATE if has_substrate else TALL_OPEN_EMPTY
+		)
+	base.size = Vector2(1280, 720)
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(base)
+
+	# Reuse the SAME item positioning and front-view
+	# drawing code as the playable habitat builder.
+	# Never call start(): this is display-only.
+	var items: Control = HABITAT_BUILD_UI.new()
+	items.set("grade_preview_only", true)
+	items.set("tank_type", tank)
+	items.set("grid_size", (
+		Vector3i(8, 4, 4) if tank == "long"
+		else Vector3i(4, 4, 6)
+	))
+	items.set("has_substrate", has_substrate)
+	items.set("is_open", true) # Skip built-in door overlay.
+	items.set("is_flipped", false)
+
+	var copied: Array[Dictionary] = []
+	for entry in saved_items:
+		if entry is Dictionary:
+			copied.append(entry.duplicate(true))
+	items.set("placed_items", copied)
+	items.size = Vector2(1280, 720)
+	items.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(items)
+
+	# Place the animal AFTER the items, but BEFORE glass.
+	var animal_path: String = str(order.get("animal_texture", ""))
+	if ResourceLoader.exists(animal_path):
+		var animal := Sprite2D.new()
+		animal.texture = load(animal_path) as Texture2D
+		animal.position = Vector2(645, 420)
+		animal.scale = Vector2(0.36, 0.36)
+		canvas.add_child(animal)
+
+	# Finally close the glass doors over the pet and items.
+	var doors := TextureRect.new()
+	doors.texture = LONG_CLOSED if tank == "long" else TALL_CLOSED
+	doors.size = Vector2(1280, 720)
+	doors.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(doors)
+
+
+# ==================================================
+# CONTINUE / BACK BUTTON
+# ==================================================
+
+func _add_continue_button() -> void:
+	var button := Button.new()
+	button.text = "Back to Order" if preview_mode else "Continue"
+	button.position = Vector2(614, 649)
+	button.size = Vector2(204, 55)
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_size_override("font_size", 21)
+
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("#F1E6D1")
+	normal.border_color = INK
+	normal.set_border_width_all(3)
+	normal.set_corner_radius_all(9)
+	button.add_theme_stylebox_override("normal", normal)
+
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#FFE6A0")
+	button.add_theme_stylebox_override("hover", hover)
+
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		button.add_theme_color_override(state, INK)
+
+	add_child(button)
+	button.pressed.connect(_on_continue_pressed)
+
+
+# ==================================================
+# CLICK THE SCORE ICONS FOR DETAILS
 # ==================================================
 
 func _make_icon_button(
@@ -311,126 +437,64 @@ func _make_icon_button(
 	category: String,
 	description: String
 ) -> void:
-
 	var button := Button.new()
-
 	button.position = area.position
 	button.size = area.size
 	button.flat = true
 	button.focus_mode = Control.FOCUS_NONE
-
-	button.tooltip_text = (
-		"View " + description
-	)
-
-	button.mouse_default_cursor_shape = (
-		Control.CURSOR_POINTING_HAND
-	)
-
+	button.tooltip_text = "View " + description
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	add_child(button)
+	button.mouse_entered.connect(_show_category.bind(category))
+	button.pressed.connect(_show_category.bind(category))
 
-	button.pressed.connect(
-		_show_category.bind(category)
-	)
-
-
-# ==================================================
-# DISPLAY SELECTED CATEGORY
-# ==================================================
 
 func _show_category(category: String) -> void:
-
 	match category:
-
 		"want":
-
-			detail_title.text = (
-				"WANT - Customer Happiness"
-			)
-
+			detail_title.text = "WANT - Customer Happiness"
 			detail_title.add_theme_color_override(
 				"font_color", Color("#B94B36")
 			)
-
 			detail_body.text = (
 				"Budget: %s\n"
 				+ "Habitat value: %s\n"
-				+ "Customer preference: %s\n"
-				+ "Stay on budget and meet customer requests!"
+				+ "Preference: %s\n"
+				+ "Stay on budget and meet requests!"
 			) % [
-				MoneyManager.format_money(
-					int(report.get("budget_cents", 0))
-				),
-				MoneyManager.format_money(
-					int(report.get("value_cents", 0))
-				),
+				MoneyManager.format_money(int(report.get("budget_cents", 0))),
+				MoneyManager.format_money(int(report.get("value_cents", 0))),
 				str(report.get("preference", "Any"))
 			]
 
 		"need":
-
-			detail_title.text = (
-				"NEED - Animal Happiness"
-			)
-
+			detail_title.text = "NEED - Animal Happiness"
 			detail_title.add_theme_color_override(
 				"font_color", Color("#147DAB")
 			)
-
-			var clues: Array[String] = (
-				HabitatRequests.get_order_clues({
-					"animal_type": str(
-						report.get("animal_type", "")
-					)
-				})
-			)
-
-			var checks: Array = report.get(
-				"care_checks", []
-			)
-
-			var text_result: String = ""
-
-			for i in range(mini(
-				clues.size(),
-				checks.size()
-			)):
-
-				var status: String = (
-					"OK" if bool(checks[i])
-					else "MISSING"
-				)
-
+			var clues: Array[String] = HabitatRequests.get_order_clues({
+				"animal_type": str(report.get("animal_type", ""))
+			})
+			var checks: Array = report.get("care_checks", [])
+			var result_text: String = ""
+			for i in range(mini(clues.size(), checks.size())):
+				var status: String = "OK" if bool(checks[i]) else "MISSING"
 				if (
-					i == 0
-					and str(report.get("animal_type", ""))
+					i == 0 and str(report.get("animal_type", ""))
 					in ["Ball Python", "Corn Snake"]
 				):
-
 					status = "%d/%d hides" % [
 						int(report.get("hide_count", 0)),
 						int(report.get("hides_required", 2))
 					]
-
-				text_result += "%s: %s\n" % [
-					clues[i], status
-				]
-
-			text_result += "Usable floor space: %d%%" % (
-				roundi(
-					float(report.get("free_ratio", 0.0))
-					* 100.0
-				)
+				result_text += "%s: %s\n" % [clues[i], status]
+			result_text += "Usable floor space: %d%%" % roundi(
+				float(report.get("free_ratio", 0.0)) * 100.0
 			)
-
-			detail_body.text = text_result
+			detail_body.text = result_text
 
 		"style":
-
-			detail_title.text = (
-				"STYLE - Design Appeal"
-			)
-
+			detail_title.text = "STYLE - Design Appeal"
 			detail_title.add_theme_color_override(
 				"font_color", Color("#478F37")
 			)
@@ -438,51 +502,35 @@ func _show_category(category: String) -> void:
 			if preview_mode:
 				detail_body.text = (
 					"Your style score is a mystery!\n"
-					+ "Think about color combinations, "
-					+ "balance, and a consistent theme.\n"
-					+ "You'll receive design feedback "
-					+ "after submitting."
+					+ "Try matching colors and balancing "
+					+ "the decorations.\n"
+					+ "Design feedback comes after submission."
 				)
 			else:
 				detail_body.text = (
-					"Your style score remains a secret!\n\n"
+					"Style Score: %d / 20\n\n"
 					+ str(report.get(
 						"style_hint",
-						"Try creating a cohesive design."
+						"Try a cohesive design."
 					))
-				)
+				) % int(report.get("style", 0))
 
-
-# ==================================================
-# GRADE FEEDBACK
-# ==================================================
 
 func _get_grade_feedback() -> String:
-
 	match str(report.get("grade", "F")):
-
 		"A":
 			return "Outstanding! The customer loves their new habitat!"
-
 		"B":
 			return "Great job! The customer is very happy."
-
 		"C":
 			return "Good work, but there's room for improvement."
-
 		"D":
 			return "The customer expected a little more."
-
 		_:
 			return "This habitat needs significant improvements."
 
 
-# ==================================================
-# CLOSE REPORT
-# ==================================================
-
 func _on_continue_pressed() -> void:
-
 	if continue_action.is_valid():
 		continue_action.call()
 	else:

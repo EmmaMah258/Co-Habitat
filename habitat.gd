@@ -3,6 +3,9 @@ extends Control
 @onready var balance_label: Label = $BalanceLabel
 @onready var bell_notification: TextureButton = $BellNotification
 
+@onready var habitat_interface: TextureRect = (
+	$HabitatInterface
+)
 
 @onready var long_tank_button: TextureButton = $LongTankButton
 @onready var tall_tank_button: TextureButton = $TallTankButton
@@ -70,6 +73,33 @@ func _ready() -> void:
 	add_child(build_ui)
 	build_ui.call("start", self)
 
+	# Keep the habitat interface above the builder artwork.
+	# The transparent center lets the tank remain visible.
+	habitat_interface.z_as_relative = false
+	habitat_interface.z_index = 40
+
+	# Keep the money balance visible above the interface.
+	balance_label.z_as_relative = false
+	balance_label.z_index = 80
+	balance_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	# Never block buttons or habitat interactions.
+	habitat_interface.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	# Only show the interface after a tank is selected.
+	habitat_interface.visible = build_ui.visible
+
+	# The builder is on Z=25. Keep navigation hover art in front
+	# AND let the real navigation buttons receive the mouse.
+	for nav_name in ["Pause", "Settings", "Shop", "Habitat", "Notes"]:
+		var navigation_button: Control = get_node(nav_name + "Button")
+		var hover_image: TextureRect = get_node(nav_name + "Hover")
+		navigation_button.z_as_relative = false
+		navigation_button.z_index = 70
+		navigation_button.mouse_filter = Control.MOUSE_FILTER_STOP
+		hover_image.z_as_relative = false
+		hover_image.z_index = 71
+		hover_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	# ==================================================
 	# KEEP NOTIFICATION BELLS ABOVE HABITAT
@@ -93,6 +123,9 @@ func _ready() -> void:
 		"Habitat Guide",
 		HABITAT_HELP_TEXT
 	)
+	var help_button: Control = get_node("TutorialHelpButton")
+	help_button.z_as_relative = false
+	help_button.z_index = 90
 
 	if HabitatRequests.get_active_request().is_empty():
 		TutorialGuide.show_message(
@@ -227,6 +260,7 @@ func _on_tank_selection_confirmed() -> void:
 	
 	if is_instance_valid(build_ui):
 		build_ui.call("refresh")
+		habitat_interface.visible = build_ui.visible
 
 	# Selecting and preparing the enclosure costs 10 minutes.
 	GameClock.advance_time(10)
@@ -399,7 +433,7 @@ func setup_order_notes_button() -> void:
 	view_order_button = Button.new()
 
 	view_order_button.name = "ViewOrderButton"
-	view_order_button.text = "View Order"
+	view_order_button.text = "Order Request"
 	view_order_button.size = Vector2(124, 46)
 
 	view_order_button.tooltip_text = (

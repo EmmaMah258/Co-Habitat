@@ -15,7 +15,11 @@ const SUBSTRATE_COST_CENTS: int = 2000
 const HABITAT_ITEMS_SCRIPT = preload(
 	"res://habitat_items.gd"
 )
+const HABITAT_CHECK_POPUP = preload(
+	"res://habitat_check_popup.gd"
+)
 
+var check_habitat_button: Button
 var inventory_button: Button
 var inventory_popup: PopupPanel
 var inventory_rows: VBoxContainer
@@ -55,6 +59,14 @@ const ROOF_ITEMS: Array[String] = [
 # HABITAT ARTWORK
 # ==================================================
 
+const LONG_OPEN_DOORS: Texture2D = preload(
+	"res://assets/habitat/long/open_doors.png"
+)
+
+const TALL_OPEN_DOORS: Texture2D = preload(
+	"res://assets/habitat/tall/open_doors.png"
+)
+
 const LONG_CLOSED_EMPTY = preload(
 	"res://assets/habitat/long/long_closed.png"
 )
@@ -81,11 +93,21 @@ const TALL_FLIP = preload(
 	"res://assets/habitat/tall/tall_flip.png"
 )
 
+const CREAM_BACKGROUND: Texture2D = preload(
+	"res://assets/backgrounds/background_cream.png"
+)
+
+const TABLE_BACKGROUND: Texture2D = preload(
+	"res://assets/backgrounds/background_table.png"
+)
+
 # ==================================================
 # STATE
 # ==================================================
 
 var habitat_screen: Control
+var habitat_table_layer: TextureRect
+var habitat_art_layer: TextureRect
 
 var tank_type: String = ""
 var grid_size: Vector3i = LONG_SIZE
@@ -141,6 +163,7 @@ var substrate_dialog: ConfirmationDialog
 
 func start(screen: Control) -> void:
 	habitat_screen = screen
+	_create_habitat_art_layer()
 
 	set_anchors_and_offsets_preset(
 		Control.PRESET_FULL_RECT
@@ -187,7 +210,42 @@ func start(screen: Control) -> void:
 
 	refresh()
 
+# ==================================================
+# SEPARATE HABITAT ARTWORK LAYERS
+# ==================================================
 
+func _create_habitat_art_layer() -> void:
+	if (
+		is_instance_valid(habitat_table_layer)
+		and is_instance_valid(habitat_art_layer)
+	):
+		return
+
+	var background: TextureRect = (
+		habitat_screen.get_node("Background") as TextureRect
+	)
+
+	background.size = Vector2(1280, 720)
+	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	background.stretch_mode = TextureRect.STRETCH_SCALE
+
+	habitat_table_layer = TextureRect.new()
+	habitat_table_layer.name = "HabitatTableLayer"
+	habitat_table_layer.position = Vector2.ZERO
+	habitat_table_layer.size = Vector2(1280, 720)
+	habitat_table_layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	habitat_table_layer.stretch_mode = TextureRect.STRETCH_SCALE
+	habitat_table_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	background.add_child(habitat_table_layer)
+
+	habitat_art_layer = TextureRect.new()
+	habitat_art_layer.name = "HabitatArtworkLayer"
+	habitat_art_layer.position = Vector2.ZERO
+	habitat_art_layer.size = Vector2(1280, 720)
+	habitat_art_layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	habitat_art_layer.stretch_mode = TextureRect.STRETCH_SCALE
+	habitat_art_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	background.add_child(habitat_art_layer)
 
 # ==================================================
 # CREATE UI
@@ -422,6 +480,21 @@ func _create_ui() -> void:
 
 	_create_inventory_popup()
 
+	# The ONLY Check Habitat button. It is visible on the flipped grid.
+	check_habitat_button = Button.new()
+	check_habitat_button.name = "CheckHabitatButton"
+	check_habitat_button.text = "Check\nHabitat"
+	check_habitat_button.size = Vector2(122, 62)
+	check_habitat_button.tooltip_text = (
+		"Preview your Want and Need scores without submitting."
+	)
+	habitat_screen.call(
+		"style_habitat_action_button", check_habitat_button, true
+	)
+	check_habitat_button.visible = false
+	add_child(check_habitat_button)
+	check_habitat_button.pressed.connect(_on_check_habitat_pressed)
+
 	# ==================================================
 	# RETURN ALL ITEMS BUTTON
 	# ==================================================
@@ -573,25 +646,32 @@ func refresh() -> void:
 	# CHOOSE CORRECT ARTWORK
 	# ======================================
 
-	# Always use the OPEN image as our background.
-	# Closed doors are drawn separately over the items.
+	# Bottom layer.
+	background.texture = CREAM_BACKGROUND
 
+	# Middle background layer.
+	habitat_table_layer.texture = TABLE_BACKGROUND
+
+	# We do not want the table behind the flipped view.
+	habitat_table_layer.visible = not is_flipped
+
+	# Front tank layer.
 	if is_flipped:
-		background.texture = (
+		habitat_art_layer.texture = (
 			LONG_FLIP
 			if tank_type == "long"
 			else TALL_FLIP
 		)
 
 	elif tank_type == "long":
-		background.texture = (
+		habitat_art_layer.texture = (
 			LONG_OPEN_SUBSTRATE
 			if has_substrate
 			else LONG_OPEN_EMPTY
 		)
 
 	else:
-		background.texture = (
+		habitat_art_layer.texture = (
 			TALL_OPEN_SUBSTRATE
 			if has_substrate
 			else TALL_OPEN_EMPTY
@@ -642,7 +722,8 @@ func refresh() -> void:
 		and not SceneManager.pending_habitat_item.is_empty()
 	)
 	
-	# Only show Inventory in the flipped builder.
+	# Only show Check Habitat and Inventory in the flipped builder.
+	check_habitat_button.visible = is_flipped
 	inventory_button.visible = is_flipped
 
 	return_all_button.visible = (
@@ -759,6 +840,27 @@ func _on_flip_pressed() -> void:
 
 
 # ==================================================
+# CHECK HABITAT (POPUP ONLY - NO SUBMISSION)
+# ==================================================
+
+func _on_check_habitat_pressed() -> void:
+	if not is_flipped:
+		return
+
+	var order: Dictionary = HabitatRequests.get_active_request()
+	if order.is_empty():
+		return
+
+	if habitat_screen.has_node("HabitatCheckPopup"):
+		return
+
+	var popup: CanvasLayer = HABITAT_CHECK_POPUP.new()
+	popup.name = "HabitatCheckPopup"
+	habitat_screen.add_child(popup)
+	popup.open_for_order(order)
+
+
+# ==================================================
 # ITEMS
 # ==================================================
 
@@ -839,6 +941,12 @@ func _setup_grid() -> void:
 		1144.0
 		if tank_type == "long"
 		else 936.0
+	)
+
+	# Check Habitat stays LEFT of the tank, never on a grid cell.
+	check_habitat_button.position = (
+		Vector2(10, 445) if tank_type == "long"
+		else Vector2(245, 445)
 	)
 
 	# Height label.
@@ -983,6 +1091,7 @@ func _update_grid_ui() -> void:
 		and not SceneManager.pending_habitat_item.is_empty()
 	)
 	
+	check_habitat_button.visible = is_flipped
 	inventory_button.visible = is_flipped
 
 	return_all_button.visible = (
@@ -2094,6 +2203,7 @@ func _draw() -> void:
 	# Even an empty enclosure needs closed doors.
 	if not has_substrate:
 		_draw_closed_doors()
+		_draw_open_doors()
 		return
 
 	# Draw items farther back first.
@@ -2286,6 +2396,7 @@ func _draw() -> void:
 				)
 			
 	_draw_closed_doors()
+	_draw_open_doors()
 
 # ==================================================
 # DRAW CLOSED TANK OVER THE OPEN TANK
@@ -2314,6 +2425,35 @@ func _draw_closed_doors() -> void:
 	# Draw over the entire open tank background.
 	draw_texture_rect(
 		closed_texture,
+		Rect2(0, 0, 1280, 720),
+		false
+	)
+
+# ==================================================
+# DRAW OPEN DOORS AS AN OVERLAY
+# ==================================================
+
+func _draw_open_doors() -> void:
+
+	# The grading miniature should not use
+	# the open-door overlay.
+	if grade_preview_only:
+		return
+
+	if is_flipped or not is_open:
+		return
+
+	var door_texture: Texture2D = (
+		LONG_OPEN_DOORS
+		if tank_type == "long"
+		else TALL_OPEN_DOORS
+	)
+
+	if door_texture == null:
+		return
+
+	draw_texture_rect(
+		door_texture,
 		Rect2(0, 0, 1280, 720),
 		false
 	)

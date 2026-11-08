@@ -402,6 +402,60 @@ func get_completed_result(day: int) -> Dictionary:
 
 
 # ==================================================
+# CHECK WHETHER A HABITAT CAN BE SUBMITTED
+# ==================================================
+
+func get_submission_blocker() -> String:
+
+	var order: Dictionary = get_active_request()
+
+	if order.is_empty():
+		return "There is no active habitat order."
+
+	var day: int = int(order.get("day", -1))
+
+	var config := ConfigFile.new()
+
+	if config.load("user://habitat_state.cfg") != OK:
+		return (
+			"You need to purchase an enclosure "
+			+ "and fill it with substrate first!"
+		)
+
+	# Check whether an enclosure was selected.
+	var selected_tank: String = str(
+		config.get_value(
+			"habitat",
+			"day_%d_selected_tank" % day,
+			""
+		)
+	)
+
+	if selected_tank not in ["long", "tall"]:
+		return (
+			"You need to purchase an enclosure "
+			+ "before submitting this habitat!"
+		)
+
+	# Check whether substrate was purchased.
+	var has_substrate: bool = bool(
+		config.get_value(
+			"habitat",
+			"day_%d_substrate" % day,
+			false
+		)
+	)
+
+	if not has_substrate:
+		return (
+			"Your enclosure needs substrate "
+			+ "before it can be submitted!"
+		)
+
+	# Everything required is ready!
+	return ""
+
+# ==================================================
 # SUBMIT AND GRADE THE ACTIVE HABITAT
 # ==================================================
 
@@ -419,6 +473,12 @@ func submit_active_request(
 	# Protect against submitting an order twice.
 	if completed_days.has(day):
 		return {}
+
+	# Manual submissions require a purchased tank
+	# with substrate. Deadline grading is exempt.
+	if not automatic:
+		if get_submission_blocker() != "":
+			return {}
 
 	var result: Dictionary = (
 		HABITAT_GRADING.evaluate(order)

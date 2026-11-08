@@ -665,40 +665,15 @@ func setup_order_action_buttons() -> void:
 	)
 
 	# ==================================================
-	# REVIEW HABITAT EVALUATION
+	# SUBMIT HABITAT BUTTON (ONLY ACTION ON THIS ROW)
 	# ==================================================
-
-	var evaluation_button := Button.new()
-
-	evaluation_button.name = "EvaluationButton"
-	evaluation_button.text = "Check Habitat"
-
-	# Beneath the existing Help and Build buttons.
-	evaluation_button.position = Vector2(904, 658)
-	evaluation_button.size = Vector2(170, 53)
-
-	evaluation_button.tooltip_text = (
-		"Check customer happiness and animal care progress."
-	)
-
-	_style_order_button(evaluation_button)
-
-	add_child(evaluation_button)
-
-	evaluation_button.pressed.connect(
-		_show_habitat_evaluation
-	)
-
-# ==================================================
-# SUBMIT HABITAT BUTTON
-# ==================================================
 
 	var submit_button := Button.new()
 
 	submit_button.name = "SubmitHabitatButton"
 	submit_button.text = "Submit Habitat"
-	submit_button.position = Vector2(1080, 658)
-	submit_button.size = Vector2(172, 53)
+	submit_button.position = Vector2(948, 658)
+	submit_button.size = Vector2(264, 53)
 
 	submit_button.tooltip_text = (
 		"Turn in this habitat and reveal the final grade."
@@ -752,53 +727,6 @@ func _show_order_help() -> void:
 		)
 
 # ==================================================
-# SHOW HABITAT EVALUATION PREVIEW
-# ==================================================
-
-func _show_habitat_evaluation() -> void:
-
-	var order: Dictionary = (
-		HabitatRequests.get_active_request()
-	)
-
-	if order.is_empty():
-		return
-
-	var result: Dictionary = (
-		HABITAT_GRADING.evaluate(order)
-	)
-
-	if result.is_empty():
-		return
-
-	# Give the preview the animal's information.
-	result["animal_name"] = str(
-		order.get("animal_name", "Animal")
-	)
-
-	result["animal_type"] = str(
-		order.get("animal_type", "")
-	)
-
-	# Use the exact habitat belonging to this order.
-	result["day"] = int(
-		order.get("day", -1)
-	)
-
-	var display: Control = (
-		HABITAT_GRADE_DISPLAY.new()
-	)
-
-	add_child(display)
-
-	# Preview mode hides the final letter grade.
-	display.show_report(
-		result,
-		true,
-		Callable()
-	)
-	
-# ==================================================
 # RELEASE HABITAT CUSTOMER AFTER STARTING
 # ==================================================
 
@@ -848,6 +776,7 @@ func _on_start_building_pressed() -> void:
 # ASK BEFORE SUBMITTING
 # ==================================================
 
+
 func _ask_to_submit_habitat() -> void:
 
 	var order: Dictionary = (
@@ -855,6 +784,19 @@ func _ask_to_submit_habitat() -> void:
 	)
 
 	if order.is_empty():
+		return
+
+	# Check the minimum submission requirements.
+	var blocker: String = (
+		HabitatRequests.get_submission_blocker()
+	)
+
+	if blocker != "":
+		TutorialGuide.show_message(
+			self,
+			"Habitat Not Ready!",
+			blocker
+		)
 		return
 
 	var evaluation: Dictionary = (
@@ -885,7 +827,6 @@ func _ask_to_submit_habitat() -> void:
 		Vector2i(610, 300)
 	)
 
-
 # ==================================================
 # SUBMIT AND REVEAL THE GRADE
 # ==================================================
@@ -915,7 +856,6 @@ func _submit_habitat() -> void:
 	# Prevent another submission on this screen.
 	for button_name in [
 		"StartBuildingButton",
-		"EvaluationButton",
 		"SubmitHabitatButton"
 	]:
 

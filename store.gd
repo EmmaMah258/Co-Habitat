@@ -945,15 +945,47 @@ var all_clues_message_seen: bool = false
 # CREATE DISCOVERY POPUP
 # ==========================================
 
+
+
 func setup_discovery_popup() -> void:
 
 	discovery_popup = AcceptDialog.new()
 	discovery_popup.add_to_group("clock_pause")
-	
+
 	discovery_popup.title = "New Discovery!"
 	discovery_popup.ok_button_text = "Awesome!"
 
 	add_child(discovery_popup)
+
+	# Wait until the actual popup window is hidden.
+	# The confirmed signal happens too early.
+	discovery_popup.visibility_changed.connect(
+		_on_discovery_popup_visibility_changed
+	)
+
+
+func _on_discovery_popup_visibility_changed() -> void:
+
+	# Ignore the signal when the popup opens.
+	if discovery_popup.visible:
+		return
+
+	# Give Godot one full frame to release
+	# the old exclusive window.
+	await get_tree().process_frame
+
+	if not is_inside_tree():
+		return
+
+	if discovery_popup.visible:
+		return
+
+	# Only show a celebration when a page
+	# has actually been completed.
+	if NotebookClues.pending_completed_pages.is_empty():
+		return
+
+	NotebookClues.show_pending_page_completions(self)
 
 
 # ==========================================
@@ -1250,7 +1282,8 @@ func try_restock_shelf(
 
 		add_child(dialog)
 		dialog.add_to_group("clock_pause")
-		dialog.popup_hide.connect(dialog.queue_free)
+		dialog.confirmed.connect(dialog.queue_free)
+		dialog.canceled.connect(dialog.queue_free)
 		dialog.popup_centered(Vector2i(500, 200))
 		return
 

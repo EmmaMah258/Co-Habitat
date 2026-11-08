@@ -330,7 +330,9 @@ func show_animal_order(order: Dictionary) -> void:
 		order.get("animal_type", "")
 	)
 
-	var animal_species: String = animal_type
+	var animal_species: String = str(
+		order.get("animal_species", animal_type)
+	)
 
 	add_order_label(
 		customer_names,
@@ -876,6 +878,8 @@ func _submit_habitat() -> void:
 
 	add_child(display)
 
+	display.name = "HabitatGradeDisplay"
+
 	display.show_report(
 		result,
 		false,
@@ -886,9 +890,30 @@ func _submit_habitat() -> void:
 # FINISH THE CUSTOMER ORDER
 # ==================================================
 
+
 func _on_grade_result_closed() -> void:
 
+	# Close the grading screen first.
+	var grade_display: Control = (
+		get_node_or_null("HabitatGradeDisplay") as Control
+	)
+
+	if grade_display != null:
+		grade_display.hide()
+		grade_display.queue_free()
+
+	# Show any completed Notebook page celebrations.
+	# When they are finished, return to the Store.
+	NotebookClues.show_pending_page_completions(
+		self,
+		Callable(self, "_return_to_store_after_clues")
+	)
+
+
+func _return_to_store_after_clues() -> void:
+
 	SceneManager.go_to("res://store.tscn")
+
 
 # ==================================================
 # EXISTING SCENE BUTTON CONNECTIONS

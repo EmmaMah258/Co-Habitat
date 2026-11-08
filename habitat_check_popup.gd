@@ -18,22 +18,42 @@ const STYLE_ACTIVE: Color = Color("#BCE68F")
 
 var evaluation: Dictionary = {}
 var order: Dictionary = {}
+var before_tank_selection: bool = false
 var detail_heading: Label
 var detail_text: Label
 var category_buttons: Dictionary = {}
 
 
-func open_for_order(active_order: Dictionary) -> void:
-	order = active_order.duplicate(true)
-	evaluation = GRADING.evaluate(order)
 
-	if evaluation.is_empty():
+func open_for_order(
+	active_order: Dictionary,
+	preview_before_selection: bool = false
+) -> void:
+
+	order = active_order.duplicate(true)
+	before_tank_selection = preview_before_selection
+
+	if order.is_empty():
 		queue_free()
 		return
+
+	# Before choosing a tank, show requirements
+	# without calculating a misleading grade.
+	if before_tank_selection:
+		evaluation = {}
+
+	else:
+		# Normal Check Habitat behavior.
+		evaluation = GRADING.evaluate(order)
+
+		if evaluation.is_empty():
+			queue_free()
+			return
 
 	layer = 20
 	_build_popup()
 	_show_category("want")
+
 
 
 func _build_popup() -> void:
@@ -61,7 +81,12 @@ func _build_popup() -> void:
 		Vector2(500, 46), 28, INK)
 
 	var animal_name: String = str(order.get("animal_name", "Your Animal"))
-	var animal_type: String = str(order.get("animal_type", ""))
+	var animal_type: String = str(
+		order.get(
+			"animal_species",
+			order.get("animal_type", "")
+		)
+	)
 	_add_label(card, "%s - %s" % [animal_name, animal_type],
 		Vector2(28, 66), Vector2(380, 30), 18, Color("#51463F"))
 
@@ -89,9 +114,29 @@ func _build_popup() -> void:
 	card.add_child(close)
 	close.pressed.connect(queue_free)
 
-	_add_score_button(card, "want", "WANT", "%d / 30" % int(evaluation.get("want", 0)), 0)
-	_add_score_button(card, "need", "NEED", "%d / 50" % int(evaluation.get("need", 0)), 1)
-	_add_score_button(card, "style", "STYLE", "???", 2)
+	var want_text: String = (
+		"INFO"
+		if before_tank_selection
+		else "%d / 30" % int(evaluation.get("want", 0))
+	)
+
+	var need_text: String = (
+		"INFO"
+		if before_tank_selection
+		else "%d / 50" % int(evaluation.get("need", 0))
+	)
+
+	_add_score_button(
+		card, "want", "WANT", want_text, 0
+	)
+
+	_add_score_button(
+		card, "need", "NEED", need_text, 1
+	)
+
+	_add_score_button(
+		card, "style", "STYLE", "???", 2
+	)
 
 	var detail_panel := Panel.new()
 	detail_panel.position = Vector2(350, 112)
@@ -114,7 +159,11 @@ func _build_popup() -> void:
 	card.add_child(footer_panel)
 
 	_add_label(footer_panel,
-		"Preview only - your final grade stays hidden until you submit.",
+		(
+			"Review the order before choosing your tank!"
+			if before_tank_selection
+			else "Preview only - your final grade stays hidden until you submit."
+		),
 		Vector2(16, 5), Vector2(760, 22), 15, INK)
 
 
@@ -197,6 +246,12 @@ func _show_category(category: String) -> void:
 		category_button.add_theme_stylebox_override("hover", _panel_style(_hover_fill(fill), 3, 10))
 		category_button.add_theme_stylebox_override("pressed", _panel_style(_hover_fill(fill), 3, 10))
 
+	# Before tank selection, explain the customer's
+	# request rather than calculating live scores.
+	if before_tank_selection:
+		_show_order_requirements(category)
+		return
+
 	match category:
 		"want":
 			detail_heading.text = "WANT - Customer Happiness"
@@ -239,6 +294,137 @@ func _show_category(category: String) -> void:
 				+ "Your final results appear after submission."
 			)
 
+
+# ==================================================
+# CUSTOMER REQUIREMENTS BEFORE TANK SELECTION
+# ==================================================
+
+func _show_order_requirements(category: String) -> void:
+
+	var preference: String = (
+		GRADING.get_preference(order)
+	)
+
+	var animal_type: String = str(
+		order.get("animal_type", "")
+	)
+
+	match category:
+
+		"want":
+			detail_heading.text = (
+				"WANT - Customer Happiness"
+			)
+
+			detail_heading.add_theme_color_override(
+				"font_color",
+				Color("#B8502E")
+			)
+
+			detail_text.text = (
+				"Budget: %s\n"
+				+ "Preferred style: %s\n\n"
+				+ "Stay within the customer's budget "
+				+ "and match their preferred theme.\n\n"
+				+ "Finish promptly for the best "
+				+ "customer happiness score!"
+			) % [
+				MoneyManager.format_money(
+					GRADING.get_budget(order)
+				),
+				preference
+			]
+
+		"need":
+			detail_heading.text = (
+				"NEED - Animal Happiness"
+			)
+
+			detail_heading.add_theme_color_override(
+				"font_color",
+				Color("#117AA7")
+			)
+
+			var clues: Array[String] = (
+				HabitatRequests.get_order_clues(order)
+			)
+
+			var requirements: String = (
+				"Your animal needs:\n"
+			)
+
+			for i in range(clues.size()):
+				requirements += (
+					"%d. %s\n"
+					% [i + 1, clues[i]]
+				)
+
+			var tank_advice: String = (
+				"Either tank type is accepted."
+			)
+
+			if animal_type in [
+				"Ball Python",
+				"Corn Snake"
+			]:
+				tank_advice = (
+					"Choose a LONG tank for "
+					+ "full enclosure points."
+				)
+
+			detail_text.text = (
+				requirements
+				+ "\n"
+				+ tank_advice
+				+ "\n\nAdd substrate and leave "
+				+ "enough usable floor space."
+			)
+
+		"style":
+			detail_heading.text = (
+				"STYLE - Design Appeal"
+			)
+
+			detail_heading.add_theme_color_override(
+				"font_color",
+				Color("#4D8A31")
+			)
+
+			var style_advice: String = ""
+
+			match preference:
+
+				"Natural":
+					style_advice = (
+						"Use greenery, wood, "
+						+ "and coordinated earthy colors."
+					)
+
+				"Rocky":
+					style_advice = (
+						"Use rocks, fossils, "
+						+ "and coordinated stone colors."
+					)
+
+				"Lush":
+					style_advice = (
+						"Use plenty of plants "
+						+ "and coordinated greenery."
+					)
+
+				"Colorful":
+					style_advice = (
+						"Choose coordinated bright colors "
+						+ "and one complementary pair."
+					)
+
+			detail_text.text = (
+				"Customer preference: %s\n\n"
+				+ style_advice
+				+ "\n\nBalance decorations across "
+				+ "the enclosure.\n\n"
+				+ "Your final style score stays hidden!"
+			) % preference
 
 func _category_fill(category: String, active: bool) -> Color:
 	match category:

@@ -1484,8 +1484,6 @@ func _format_grid_span(first: int, last: int) -> String:
 # SPECIAL ITEM POSITION ADJUSTMENTS
 # ==================================================
 
-
-
 func _adjust_special_item_position(
 	filename: String,
 	cell: Vector3i,
@@ -1494,6 +1492,7 @@ func _adjust_special_item_position(
 
 	# ==========================================
 	# SKY HIDE: TOP TWO LAYERS
+	# BOTH TANKS
 	# ==========================================
 
 	if filename == "hide_sky.png":
@@ -1525,20 +1524,36 @@ func _adjust_special_item_position(
 			)
 
 	# ==========================================
-	# TALL TANK: HANGING WALL ITEMS
+	# HANGING ITEMS: TOP LAYER PLACEMENT
+	# BOTH TANKS
 	# ==========================================
 
-	if (
-		tank_type == "tall"
-		and filename in SUCTION_ITEMS
-	):
+	var hanging_decorations: Array[String] = [
+		"decor_hangingPlantGreen.png",
+		"decor_orchid.png",
+		"decor_stickyPlant_OB.png"
+	]
 
+	# Keep all existing tall-tank suction behavior.
+	# Extend top-layer placement to hanging
+	# decorations in the long tank.
+	var can_adjust_hanging: bool = (
+		filename in SUCTION_ITEMS
+		and (
+			tank_type == "tall"
+			or filename in hanging_decorations
+		)
+	)
+
+	if can_adjust_hanging:
+
+		# Highest valid starting layer.
 		var highest_start: int = (
 			grid_size.z - item_size.z
 		)
 
-		# Allow clicking any of the top layers
-		# without placing the item outside the tank.
+		# Clicking too high automatically lowers
+		# the item so it fits beneath the roof.
 		if (
 			highest_start >= 0
 			and cell.z > highest_start

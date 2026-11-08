@@ -242,8 +242,18 @@ func _process(delta: float) -> void:
 		line_changed.emit()
 		save_line()
 
-	# Schedule regular arrivals.
-	if customers.size() < MAX_CUSTOMERS:
+	
+	# ==========================================
+	# CUSTOMER ARRIVALS: 7 AM TO 7 PM ONLY
+	# ==========================================
+
+	if GameClock.is_night():
+
+		# At 7 PM, cancel the next scheduled arrival.
+		# Customers already inside can still shop.
+		arrival_seconds_left = -1.0
+
+	elif customers.size() < MAX_CUSTOMERS:
 
 		if arrival_seconds_left < 0.0:
 			schedule_next_customer()
@@ -253,6 +263,7 @@ func _process(delta: float) -> void:
 		if arrival_seconds_left <= 0.0:
 			add_random_customer()
 			schedule_next_customer()
+
 
 	save_elapsed += delta
 
@@ -341,6 +352,11 @@ func schedule_next_customer() -> void:
 
 
 func add_random_customer() -> void:
+
+	# Never admit a new customer after 7 PM
+	# or before 7 AM.
+	if GameClock.is_night():
+		return
 
 	if customers.size() >= MAX_CUSTOMERS:
 		return

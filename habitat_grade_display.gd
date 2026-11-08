@@ -146,7 +146,12 @@ func _build_screen() -> void:
 	_add_mini_habitat(order)
 
 	var animal_name: String = str(report.get("animal_name", "Animal"))
-	var animal_type: String = str(report.get("animal_type", ""))
+	var animal_type: String = str(
+		order.get(
+			"animal_species",
+			report.get("animal_type", "")
+		)
+	)
 	var people: Array = order.get("characters", [])
 	var names: String = ""
 	for person in people:

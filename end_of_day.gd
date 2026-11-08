@@ -66,6 +66,16 @@ func _ready() -> void:
 			+ "Please try again."
 		)
 
+	# Show any completed Notes page celebration
+	# that was saved but hasn't appeared yet.
+	if not NotebookClues.pending_completed_pages.is_empty():
+		call_deferred("_show_saved_notes_celebration")
+
+
+func _show_saved_notes_celebration() -> void:
+
+	NotebookClues.show_pending_page_completions(self)
+
 func update_summary_labels() -> void:
 	day_label.text = str(GameClock.summary_day)
 
@@ -124,7 +134,10 @@ func _show_automatic_habitat_result(
 	display.show_report(
 		result,
 		false,
-		Callable()
+		Callable(
+			self,
+			"_on_automatic_grade_closed"
+		).bind(display)
 	)
 
 	# Remember that this report has been shown.
@@ -175,6 +188,22 @@ func _on_resume_button_pressed() -> void:
 	GameClock.go_to_next_morning()
 	MoneyManager.start_new_day()
 	SceneManager.go_back()
+
+# ==================================================
+# AUTOMATIC HABITAT NOTEBOOK CELEBRATION
+# ==================================================
+
+func _on_automatic_grade_closed(
+	display: Control
+) -> void:
+
+	if is_instance_valid(display):
+		display.hide()
+		display.queue_free()
+
+	# Awarding the clues happened during submission.
+	# Show the completed-page notification afterward.
+	NotebookClues.show_pending_page_completions(self)
 
 func _on_settings_button_pressed() -> void:
 	SceneManager.go_to("res://settings.tscn")

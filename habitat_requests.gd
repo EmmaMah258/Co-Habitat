@@ -38,6 +38,33 @@ const ANIMAL_FOLDERS = {
 	"Frog": "Frog"
 }
 
+# ==================================================
+# HABITAT REQUEST BANKS
+# ==================================================
+
+# A-D are the four existing animal groups.
+# E can choose any animal EXCEPT Ball Pythons.
+const REQUEST_BANKS = [
+	"A", "B", "C", "D", "E"
+]
+
+const BANK_E_TYPES = [
+	"Corn Snake",
+	"Lizard",
+	"Frog"
+]
+
+# More specific species names for the order screens.
+# Keep the existing Lizard/Frog groups for grading.
+const ANIMAL_SPECIES = {
+	"Chianti": "Gecko",
+	"Sampson": "Gecko",
+	"Rose": "Chameleon",
+	"Tito": "Chameleon",
+	"Chomp": "Pacman Frog",
+	"Jewel": "Tree Frog"
+}
+
 var requests: Array[Dictionary] = []
 var completed_days: Array[int] = []
 var completed_results: Array[Dictionary] = []
@@ -45,6 +72,10 @@ var completed_results: Array[Dictionary] = []
 # -1 means there is no accepted habitat order.
 var active_request_day: int = -1
 var active_request_accepted_day: int = -1
+
+# The last game day on which an order was accepted.
+# Prevents accepting two habitat orders in one day.
+var last_accepted_game_day: int = -1
 
 # ==================================================
 # INITIALIZATION
@@ -67,7 +98,15 @@ func load_or_create_requests() -> void:
 	var config := ConfigFile.new()
 
 	if config.load(SAVE_PATH) == OK:
-
+		
+		last_accepted_game_day = int(
+			config.get_value(
+				"requests",
+				"last_accepted_game_day",
+				active_request_accepted_day
+			)
+		)
+		
 		# ==========================================
 		# RESTORE CUSTOMER SCHEDULE
 		# ==========================================
@@ -132,10 +171,26 @@ func load_or_create_requests() -> void:
 		)
 
 		# ==========================================
-		# CHECK SAVED SCHEDULE
+		# ACCEPT OLD AND NEW SAVED SCHEDULES
 		# ==========================================
 
-		if requests.size() == 5:
+		if requests.size() == 5 or requests.size() == 6:
+
+			var changed: bool = (
+				_ensure_request_details()
+			)
+
+			# Old saves have Toni plus Banks A-D.
+			# Add Bank E without deleting their progress.
+			if requests.size() == 5:
+
+				if _append_bank_e_request():
+					changed = true
+				else:
+					push_error(
+						"Could not add habitat Bank E!"
+					)
+					return
 
 			if (
 				active_request_day != -1
@@ -143,13 +198,15 @@ func load_or_create_requests() -> void:
 					active_request_day
 				).is_empty()
 			):
-
 				active_request_day = -1
 				active_request_accepted_day = -1
+				changed = true
 
+			if changed:
 				save_requests()
 
 			return
+
 
 	# ==========================================
 	# NEW GAME OR INVALID SCHEDULE
@@ -161,9 +218,17 @@ func load_or_create_requests() -> void:
 
 	active_request_day = -1
 	active_request_accepted_day = -1
-
+	last_accepted_game_day = -1
+	
 	generate_requests()
 	save_requests()
+
+	# Add Bank E: any available animal except
+	# a Ball Python, with a unique customer.
+	_append_bank_e_request()
+
+	# Give all orders their bank and species labels.
+	_ensure_request_details()
 
 # ==================================================
 # GENERATE UNIQUE CUSTOMERS
@@ -207,6 +272,139 @@ func generate_requests() -> void:
 				]
 		})
 
+
+# ==================================================
+# ADD BANK E WITHOUT DUPLICATE ANIMALS OR CUSTOMERS
+# ==================================================
+
+func _append_bank_e_request() -> bool:
+
+	var available_animals: Array[Dictionary] = []
+	var used_animals: Array[String] = []
+	var available_people: Array = HUMAN_POOL.duplicate()
+
+	# Find everyone and every animal already assigned.
+	for request in requests:
+
+		used_animals.append(
+			str(request.get("animal_name", ""))
+		)
+
+		for person in request.get("characters", []):
+			available_people.erase(str(person))
+
+	# Bank E excludes every Ball Python.
+	for animal_type in BANK_E_TYPES:
+
+		var options: Array = ANIMAL_POOLS[animal_type]
+
+		for animal_name in options:
+
+			if used_animals.has(str(animal_name)):
+				continue
+
+			available_animals.append({
+				"animal_type": animal_type,
+				"animal_name": str(animal_name)
+			})
+
+	if (
+		available_animals.is_empty()
+		or available_people.is_empty()
+	):
+		return false
+
+	var choice: Dictionary = (
+		available_animals.pick_random()
+	)
+
+	var animal_type: String = str(
+		choice["animal_type"]
+	)
+
+	var animal_name: String = str(
+		choice["animal_name"]
+	)
+
+	var customer_name: String = str(
+		available_people.pick_random()
+	)
+
+	requests.append({
+		"day": 5,
+		"bank": "E",
+		"characters": [customer_name],
+		"animal_type": animal_type,
+		"animal_species": str(
+			ANIMAL_SPECIES.get(
+				animal_name,
+				animal_type
+			)
+		),
+		"animal_name": animal_name,
+		"animal_texture":
+			"res://assets/animals/%s/%s.png" % [
+				ANIMAL_FOLDERS[animal_type],
+				animal_name
+			]
+	})
+
+	return true
+
+
+# ==================================================
+# ADD BANK AND SPECIES LABELS TO EXISTING ORDERS
+# ==================================================
+
+func _ensure_request_details() -> bool:
+
+	var changed: bool = false
+
+	for i in range(requests.size()):
+
+		var request: Dictionary = requests[i]
+
+		var day: int = int(
+			request.get("day", -1)
+		)
+
+		# Day 0 is Toni's tutorial.
+		if day == 0:
+			continue
+
+		if day < 1 or day > REQUEST_BANKS.size():
+			continue
+
+		var bank_name: String = str(
+			REQUEST_BANKS[day - 1]
+		)
+
+		if str(request.get("bank", "")) != bank_name:
+			request["bank"] = bank_name
+			changed = true
+
+		var animal_type: String = str(
+			request.get("animal_type", "")
+		)
+
+		var animal_name: String = str(
+			request.get("animal_name", "")
+		)
+
+		var species: String = str(
+			ANIMAL_SPECIES.get(
+				animal_name,
+				animal_type
+			)
+		)
+
+		if str(request.get("animal_species", "")) != species:
+			request["animal_species"] = species
+			changed = true
+
+		requests[i] = request
+
+	return changed
 
 # ==================================================
 # GET A DAY'S HABITAT REQUEST
@@ -254,15 +452,29 @@ func complete_current_request() -> void:
 # STORE HABITAT ORDERS
 # ==================================================
 
+
+# ==================================================
+# GET NEXT AVAILABLE HABITAT ORDER
+# ==================================================
+
 func get_pending_request() -> Dictionary:
-	# Finish the current habitat before offering another.
+
+	# Only one active habitat at a time.
 	if active_request_day != -1:
 		return {}
 
-	# Requests become available on their scheduled day.
-	# Missed requests remain available on later days.
+	# A customer cannot offer a second habitat
+	# on a day when one was already accepted.
+	if last_accepted_game_day == GameClock.get_day():
+		return {}
+
+	# Missed requests stay available.
+	# Offer the oldest unfinished request first.
 	for request in requests:
-		var day: int = int(request.get("day", -1))
+
+		var day: int = int(
+			request.get("day", -1)
+		)
 
 		if day > GameClock.get_day():
 			continue
@@ -275,15 +487,33 @@ func get_pending_request() -> Dictionary:
 	return {}
 
 
+# ==================================================
+# ACCEPT ONE HABITAT ORDER PER DAY
+# ==================================================
+
 func accept_pending_request() -> Dictionary:
+
 	var request: Dictionary = get_pending_request()
 
 	if request.is_empty():
 		return {}
 
+	var previous_last_day: int = (
+		last_accepted_game_day
+	)
+
 	active_request_day = int(request["day"])
 	active_request_accepted_day = GameClock.get_day()
-	save_requests()
+	last_accepted_game_day = GameClock.get_day()
+
+	if not save_requests():
+
+		# Undo the acceptance if saving fails.
+		active_request_day = -1
+		active_request_accepted_day = -1
+		last_accepted_game_day = previous_last_day
+
+		return {}
 
 	return request
 
@@ -338,6 +568,12 @@ func save_requests() -> bool:
 		active_request_accepted_day
 	)
 
+	config.set_value(
+		"requests",
+		"last_accepted_game_day",
+		last_accepted_game_day
+	)
+
 	if config.save(SAVE_PATH) != OK:
 		push_error(
 			"Could not save habitat request schedule!"
@@ -387,6 +623,60 @@ func get_order_clues(order: Dictionary) -> Array[String]:
 			]
 
 	return []
+
+# ==================================================
+# FIND THE NOTEBOOK PAGE FOR A COMPLETED HABITAT
+# ==================================================
+
+func _get_notebook_animal_id(order: Dictionary) -> String:
+
+	var animal_type: String = str(
+		order.get("animal_type", "")
+	)
+
+	var animal_name: String = str(
+		order.get("animal_name", "")
+	)
+
+	var species: String = str(
+		order.get("animal_species", animal_type)
+	)
+
+	match species:
+		"Ball Python":
+			return "python"
+
+		"Corn Snake":
+			return "corn"
+
+		"Gecko", "Crested Gecko":
+			return "gecko"
+
+		"Chameleon":
+			return "chameleon"
+
+		"Tree Frog", "Red-Eyed Tree Frog":
+			return "treefrog"
+
+		"Pacman Frog", "Pac-Man Frog":
+			return "pacman"
+
+	# Older orders may only store Lizard or Frog.
+	# Use the animal's name to identify its species.
+	match animal_name:
+		"Chianti", "Sampson":
+			return "gecko"
+
+		"Rose", "Tito":
+			return "chameleon"
+
+		"Jewel":
+			return "treefrog"
+
+		"Chomp":
+			return "pacman"
+
+	return ""
 
 # ==================================================
 # FIND A PREVIOUS HABITAT RESULT
@@ -573,10 +863,45 @@ func submit_active_request(
 
 		return {}
 
+
+	# ==========================================
+	# COMPLETED HABITAT: UNLOCK ANIMAL CLUES
+	# ==========================================
+
+	# Only reward clues after the completed habitat
+	# result has been saved successfully.
+	var notebook_animal_id: String = (
+		_get_notebook_animal_id(order)
+	)
+
+	if not notebook_animal_id.is_empty():
+
+		var unlocked_count: int = (
+			NotebookClues.grant_remaining_clues(
+				notebook_animal_id
+			)
+		)
+
+		# Toni's Day 0 habitat teaches the player
+		# how completing habitats unlocks Notes.
+		if (
+			int(order.get("day", -1)) == 0
+			and str(order.get("animal_name", "")) == "Toni"
+		):
+			NotebookClues.queue_toni_completion_message()
+
+		print(
+			"Habitat completed! Unlocked ",
+			unlocked_count,
+			" clues for ",
+			notebook_animal_id
+		)
+
 	# No leftover item should carry into another order.
 	SceneManager.pending_habitat_item.clear()
 
 	return result
+
 
 
 # ==================================================

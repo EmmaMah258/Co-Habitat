@@ -24,6 +24,10 @@ const HABITAT_BUILD_UI = preload(
 	"res://habitat_build_ui.gd"
 )
 
+const HABITAT_CHECK_POPUP = preload(
+	"res://habitat_check_popup.gd"
+)
+
 var build_ui: Control
 
 # ==================================================
@@ -140,6 +144,40 @@ func _ready() -> void:
 			"Welcome to the Habitat Builder!",
 			HABITAT_HELP_TEXT
 		)
+	# Show customer requirements before choosing a tank.
+	call_deferred("_show_pre_tank_order_popup")
+
+# ==================================================
+# SHOW CUSTOMER REQUEST BEFORE TANK SELECTION
+# ==================================================
+
+func _show_pre_tank_order_popup() -> void:
+
+	# Only show this before a tank is selected.
+	if selected_tank != "":
+		return
+
+	var order: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	if order.is_empty():
+		return
+
+	# Don't open duplicate popups.
+	if has_node("PreTankOrderPopup"):
+		return
+
+	var popup: CanvasLayer = (
+		HABITAT_CHECK_POPUP.new()
+	)
+
+	popup.name = "PreTankOrderPopup"
+	add_child(popup)
+
+	# True = show customer requirements,
+	# not the unfinished habitat's score.
+	popup.open_for_order(order, true)
 
 func setup_tank_click_mask(button: TextureButton) -> void:
 	var mask := BitMap.new()
@@ -493,11 +531,20 @@ func _position_view_order_button() -> void:
 
 func _on_view_order_pressed() -> void:
 
-	# Only open the order screen if an order exists.
 	if HabitatRequests.get_active_request().is_empty():
 		return
 
-	SceneManager.go_to("res://customer_screen.tscn")
+	# Before tank selection, reopen the
+	# customer requirements popup.
+	if selected_tank == "":
+		_show_pre_tank_order_popup()
+		return
+
+	# After tank selection, retain the
+	# original customer order screen.
+	SceneManager.go_to(
+		"res://customer_screen.tscn"
+	)
 
 func _on_pause_button_mouse_entered() -> void:
 	$PauseHover.show()

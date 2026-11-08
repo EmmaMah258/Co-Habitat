@@ -24,6 +24,28 @@ const SAVE_PATH = "user://notebook_state.cfg"
 var clue_progress: Dictionary = {}
 var saving_blocked: bool = false
 
+# ==================================================
+# NOTEBOOK PAGE COMPLETION CELEBRATIONS
+# ==================================================
+
+const ANIMAL_PAGE_NAMES = {
+	"python": "Ball Python",
+	"corn": "Corn Snake",
+	"gecko": "Gecko",
+	"chameleon": "Chameleon",
+	"pacman": "Pacman Frog",
+	"treefrog": "Tree Frog"
+}
+
+# Pages waiting for their congratulations overlay.
+var pending_completed_pages: Array[String] = []
+
+# Toni gets a special tutorial explanation.
+var toni_explanation_pending: bool = false
+
+# Prevent two congratulations dialogs at once.
+var completion_popup_open: bool = false
+
 # ==========================================
 # READY
 # ==========================================
@@ -140,12 +162,32 @@ func grant_clue(animal_id: String, clue_index: int) -> bool:
 	var progress: Dictionary = clue_progress[animal_id]
 	var earned: Array = progress["earned"]
 
-	# Mark the clue as earned
+	
+	# Mark the clue as earned.
 	earned[clue_index] = true
 
-	# Save progress
+	# Did this clue complete the entire animal page?
+	var page_complete: bool = true
+
+	for earned_value in earned:
+		if not bool(earned_value):
+			page_complete = false
+			break
+
+	# Queue one celebration for the completed page.
+	if (
+		page_complete
+		and not pending_completed_pages.has(animal_id)
+	):
+		pending_completed_pages.append(animal_id)
+
+	# Save the clue and any new celebration together.
 	if not save_progress():
 		earned[clue_index] = false
+
+		if page_complete:
+			pending_completed_pages.erase(animal_id)
+
 		return false
 
 	# Notify the notebook
@@ -364,6 +406,35 @@ func load_progress() -> void:
 		last_page = -1
 
 
+	# ==========================================
+	# RESTORE UNREAD COMPLETION NOTIFICATIONS
+	# ==========================================
+
+	pending_completed_pages.clear()
+
+	var saved_notifications: Array = config.get_value(
+		"notebook",
+		"pending_completed_pages",
+		[]
+	)
+
+	for saved_id in saved_notifications:
+		var animal_id: String = str(saved_id)
+
+		if (
+			animal_id in ANIMAL_IDS
+			and not pending_completed_pages.has(animal_id)
+		):
+			pending_completed_pages.append(animal_id)
+
+	toni_explanation_pending = bool(
+		config.get_value(
+			"notebook",
+			"toni_explanation_pending",
+			false
+		)
+	)
+
 # ==========================================
 # SAVE NOTEBOOK PROGRESS
 # ==========================================
@@ -406,6 +477,22 @@ func save_progress() -> bool:
 	)
 
 	# ==========================================
+	# SAVE COMPLETED PAGE NOTIFICATIONS
+	# ==========================================
+
+	config.set_value(
+		"notebook",
+		"pending_completed_pages",
+		pending_completed_pages
+	)
+
+	config.set_value(
+		"notebook",
+		"toni_explanation_pending",
+		toni_explanation_pending
+	)
+
+	# ==========================================
 	# WRITE SAVE FILE
 	# ==========================================
 
@@ -417,3 +504,184 @@ func save_progress() -> bool:
 		return false
 
 	return true
+
+# ==================================================
+# TONI'S SPECIAL NOTEBOOK EXPLANATION
+# ==================================================
+
+func queue_toni_completion_message() -> void:
+
+	# Make sure Toni's special message appears
+	# even if all Python clues were earned earlier.
+	if not pending_completed_pages.has("python"):
+		pending_completed_pages.append("python")
+
+	toni_explanation_pending = true
+
+	if not save_progress():
+		push_warning(
+			"Could not save Toni's notebook message!"
+		)
+
+
+# ==================================================
+# SHOW PENDING COMPLETED PAGE CELEBRATIONS
+# ==================================================
+
+func show_pending_page_completions(
+	screen: Control,
+	after: Callable = Callable()
+) -> void:
+
+	if completion_popup_open:
+		return
+
+	_show_next_completed_page_popup(screen, after)
+
+
+func _show_next_completed_page_popup(
+	screen: Control,
+	after: Callable
+) -> void:
+
+	if not is_instance_valid(screen):
+		return
+
+	if not screen.is_inside_tree():
+		return
+
+	# All messages have been shown.
+	# Continue whatever the player was doing.
+	if pending_completed_pages.is_empty():
+
+		if after.is_valid():
+			after.call()
+
+		return
+
+	var animal_id: String = (
+		pending_completed_pages[0]
+	)
+
+	var animal_name: String = str(
+		ANIMAL_PAGE_NAMES.get(
+			animal_id,
+			animal_id.capitalize()
+		)
+	)
+
+	var is_toni: bool = (
+		animal_id == "python"
+		and toni_explanation_pending
+	)
+
+	var message: String = (
+		"Congratulations!\n\n"
+		+ "All clues have been discovered for %s!\n\n"
+		+ "Go to the Notebook to see "
+		+ "your new information!"
+	) % animal_name
+
+	# ==========================================
+	# SPECIAL DAY 0 EXPLANATION
+	# ==========================================
+
+	if is_toni:
+		message = (
+			"Congratulations!\n\n"
+			+ "All clues have been discovered "
+			+ "for Ball Python!\n\n"
+			+ "When you finish a customer's habitat, "
+			+ "you automatically discover any remaining "
+			+ "clues about that animal!\n\n"
+			+ "You can also discover clues by helping "
+			+ "customers in the shop.\n\n"
+			+ "Visit your Notebook to reveal "
+			+ "your newly discovered information!"
+		)
+
+	# ==========================================
+	# CREATE THE MODAL POPUP
+	# ==========================================
+
+	var dialog := AcceptDialog.new()
+
+	dialog.title = "Notebook Page Complete!"
+	dialog.dialog_text = message
+	dialog.ok_button_text = "Awesome!"
+
+	dialog.add_to_group("clock_pause")
+
+	screen.add_child(dialog)
+
+	completion_popup_open = true
+
+
+	# ==========================================
+	# FINISH ONLY WHEN WINDOW IS HIDDEN
+	# ==========================================
+
+	dialog.visibility_changed.connect(
+		_on_completed_page_dialog_hidden.bind(
+			dialog,
+			screen,
+			after,
+			is_toni
+		)
+	)
+
+	dialog.popup_centered(
+		Vector2i(650, 320)
+	)
+
+# ==================================================
+# FINISH A COMPLETED NOTEBOOK PAGE POPUP
+# ==================================================
+
+func _on_completed_page_dialog_hidden(
+	dialog: AcceptDialog,
+	screen: Control,
+	after: Callable,
+	is_toni: bool
+) -> void:
+
+	# Ignore the signal when the popup opens.
+	if dialog.visible:
+		return
+
+	if not completion_popup_open:
+		return
+
+	# Mark this celebration as shown.
+	if not pending_completed_pages.is_empty():
+		pending_completed_pages.pop_front()
+
+	# Toni's tutorial explanation only happens once.
+	if is_toni:
+		toni_explanation_pending = false
+
+	if not save_progress():
+		push_warning(
+			"Could not save Notebook celebration!"
+		)
+
+	dialog.queue_free()
+
+	# Wait for Godot to release the old window
+	# before allowing another celebration.
+	await get_tree().process_frame
+
+	completion_popup_open = false
+
+	if not is_instance_valid(screen):
+		return
+
+	if not screen.is_inside_tree():
+		return
+
+	# Display the next completed page, or
+	# execute the original return callback.
+	_show_next_completed_page_popup(
+		screen,
+		after
+	)

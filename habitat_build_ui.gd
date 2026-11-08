@@ -1484,14 +1484,18 @@ func _format_grid_span(first: int, last: int) -> String:
 # SPECIAL ITEM POSITION ADJUSTMENTS
 # ==================================================
 
+
+
 func _adjust_special_item_position(
 	filename: String,
-	cell: Vector3i
+	cell: Vector3i,
+	item_size: Vector3i
 ) -> Vector3i:
 
-	# Sky Hide occupies the top two layers.
-	# Clicking either layer selects the same
-	# two-layer placement automatically.
+	# ==========================================
+	# SKY HIDE: TOP TWO LAYERS
+	# ==========================================
+
 	if filename == "hide_sky.png":
 
 		var bottom_layer: int = grid_size.z - 2
@@ -1501,6 +1505,48 @@ func _adjust_special_item_position(
 				cell.x,
 				cell.y,
 				bottom_layer
+			)
+
+	# ==========================================
+	# MISTING SYSTEM: LAYER 5 OR 6
+	# TALL TANK ONLY
+	# ==========================================
+
+	if (
+		tank_type == "tall"
+		and filename == "bowl_mister.png"
+	):
+
+		if cell.z == 4 or cell.z == 5:
+			return Vector3i(
+				cell.x,
+				cell.y,
+				4
+			)
+
+	# ==========================================
+	# TALL TANK: HANGING WALL ITEMS
+	# ==========================================
+
+	if (
+		tank_type == "tall"
+		and filename in SUCTION_ITEMS
+	):
+
+		var highest_start: int = (
+			grid_size.z - item_size.z
+		)
+
+		# Allow clicking any of the top layers
+		# without placing the item outside the tank.
+		if (
+			highest_start >= 0
+			and cell.z > highest_start
+		):
+			return Vector3i(
+				cell.x,
+				cell.y,
+				highest_start
 			)
 
 	return cell
@@ -1813,8 +1859,10 @@ func _try_place_pending_item() -> void:
 	# Automatically adjust special item placement.
 	selected_cell = _adjust_special_item_position(
 		filename,
-		selected_cell
+		selected_cell,
+		item_size
 	)
+
 
 	# Explain exactly why placement fails.
 	var placement_problem: String = (
@@ -1968,8 +2016,10 @@ func _try_move_selected_item(destination: Vector3i) -> void:
 	# Apply special positioning rules when moving items.
 	destination = _adjust_special_item_position(
 		str(original.get("filename", "")),
-		destination
+		destination,
+		item_size
 	)
+
 
 	var placement_problem: String = (
 		_get_placement_issue(
@@ -2386,15 +2436,16 @@ func _draw() -> void:
 			filename in ROOF_ITEMS
 		)
 
+		
 		# ==================================================
-		# SIZE ALL ITEMS USING THEIR GRID HEIGHT
+		# SIZE ITEMS USING THEIR GRID HEIGHT
 		# ==================================================
 
 		var fitted: Rect2
 
 		if is_flipped:
 
-			# Keep the existing top-down grid scaling.
+			# Normal flipped-view scaling.
 			fitted = _fit_item_sprite(
 				texture,
 				target,
@@ -2403,12 +2454,173 @@ func _draw() -> void:
 
 		else:
 
-			# Every front-view item fills the height
-			# represented by its occupied grid layers.
+			# Normal front-view scaling.
 			fitted = _fit_front_item_to_height(
 				texture,
 				target
 			)
+
+
+		
+		# ==================================================
+		# TALL TANK ONLY: BRANCH THICKNESS + PERSPECTIVE
+		# ==================================================
+
+		if (
+			tank_type == "tall"
+			and filename in VERTICAL_ONLY_BRANCHES
+		):
+
+			# The original artwork already has
+			# the correct proportions for the tank.
+			var branch_size: Vector2 = texture.get_size()
+
+			# Preserve our custom branch thickness.
+			var height_scale: float = 1.0
+
+			match filename:
+
+				"stick_tallBrown.png":
+					height_scale = 0.8
+
+				"stick_tallGray.png":
+					height_scale = 0.9
+
+				"stick_vines.png":
+					height_scale = 0.65
+
+				"stick_rope.png":
+					height_scale = 1.0
+
+			# Keep the original width and
+			# apply each branch's custom thickness.
+			var adjusted_size := Vector2(
+				branch_size.x,
+				branch_size.y * height_scale
+			)
+
+			# ==========================================
+			# FRONT VIEW: DEPTH PERSPECTIVE
+			# ==========================================
+
+			if not is_flipped:
+
+				# Depth 1 = back, Depth 4 = front.
+				var depth_ratio: float = clampf(
+					float(item_origin.y)
+					/ float(grid_size.y - 1),
+					0.0,
+					1.0
+				)
+
+				# Back branches are smaller.
+				# Front branches keep full size.
+				var perspective_scale: float = lerpf(
+					0.75,
+					1.0,
+					depth_ratio
+				)
+
+				# Scale width and height equally.
+				# This preserves their proportions
+				# and our custom thin appearance.
+				adjusted_size *= perspective_scale
+
+			# ==========================================
+			# FINAL DRAW POSITION
+			# ==========================================
+
+			# Keep the branch centered on its
+			# existing placement area.
+			var branch_center: Vector2 = (
+				target.get_center()
+			)
+
+			fitted = Rect2(
+				branch_center - adjusted_size * 0.5,
+				adjusted_size
+			)
+
+
+
+		# ==================================================
+		# TALL TANK ONLY: DEPTH-BASED ITEM PERSPECTIVE
+		# ==================================================
+
+		if (
+			tank_type == "tall"
+			and not is_flipped
+			and filename not in VERTICAL_ONLY_BRANCHES
+			and filename not in SUCTION_ITEMS
+			and filename not in ROOF_ITEMS
+			and filename != "hide_sky.png"
+		):
+
+			# Depth 1 is at the back of the tank.
+			# Depth 4 is closest to the front.
+			var depth_center: float = (
+				float(item_origin.y)
+				+ float(item_size.y - 1) * 0.5
+			)
+
+			var depth_ratio: float = clampf(
+				depth_center / float(grid_size.y - 1),
+				0.0,
+				1.0
+			)
+
+			# Back items appear smaller.
+			# Front items appear larger.
+			var perspective_scale: float = lerpf(
+				0.65,
+				1.0,
+				depth_ratio
+			)
+
+			# Scale both dimensions equally to
+			# preserve the original PNG proportions.
+			var adjusted_size: Vector2 = (
+				fitted.size * perspective_scale
+			)
+
+			# Limit the item's width based on its
+			# actual grid footprint.
+			# Front items may spread slightly wider.
+			var width_allowance: float = lerpf(
+				1.0,
+				1.18,
+				depth_ratio
+			)
+
+			var max_visual_width: float = (
+				target.size.x * width_allowance
+			)
+
+			# Prevent wide sprites (like Hide Boxes)
+			# from overwhelming the enclosure.
+			if adjusted_size.x > max_visual_width:
+
+				var shrink_factor: float = (
+					max_visual_width / adjusted_size.x
+				)
+
+				adjusted_size *= shrink_factor
+
+			# Keep the item's horizontal center
+			# and bottom resting position.
+			var bottom_center: Vector2 = Vector2(
+				fitted.position.x + fitted.size.x * 0.5,
+				fitted.position.y + fitted.size.y
+			)
+
+			fitted = Rect2(
+				Vector2(
+					bottom_center.x - adjusted_size.x * 0.5,
+					bottom_center.y - adjusted_size.y
+				),
+				adjusted_size
+			)
+
 
 		# ==================================================
 		# CUSTOM SIZES FOR SMALL DECORATIONS
@@ -2476,6 +2688,104 @@ func _draw() -> void:
 					else 90.0
 				)
 
+
+		# ==================================================
+		# TALL TANK ONLY: HANGING PLANT SIZE
+		# ==================================================
+
+		if (
+			tank_type == "tall"
+			and not is_flipped
+			and filename == "decor_hangingPlantGreen.png"
+		):
+
+			# Both Green and Purple hanging plants
+			# are slightly smaller.
+			var hanging_scale: float = 0.95
+
+			# Remember the original top center.
+			var top_center := Vector2(
+				fitted.position.x + fitted.size.x * 0.5,
+				fitted.position.y
+			)
+
+			# Shrink width and height equally.
+			fitted.size *= hanging_scale
+
+			# Keep the top attached to the same spot.
+			# The sides move inward as the plant shrinks.
+			fitted.position = Vector2(
+				top_center.x - fitted.size.x * 0.5,
+				top_center.y
+			)
+
+		# ==================================================
+		# CUSTOM ITEM ARTWORK POSITION ADJUSTMENTS
+		# ==================================================
+
+		# Adjust only the front-view artwork.
+		# Flipped-view grid positions stay unchanged.
+		if not is_flipped:
+
+			# ==========================================
+			# TALL TANK ONLY
+			# ==========================================
+
+			if tank_type == "tall":
+
+				match filename:
+
+					# Hanging Plant: adjust by color.
+					"decor_hangingPlantGreen.png":
+
+						var plant_color: String = str(
+							item.get("variant", "green")
+						)
+
+						match plant_color:
+
+							"green":
+								# Move left.
+								fitted.position.x -= 70.0
+
+							"purple":
+								# Move right.
+								fitted.position.x += 70.0
+
+					# Hanging Orchid: move down.
+					"decor_orchid.png":
+						fitted.position.y += 40.0
+
+					# Sticky Wall Plant: move down and shift by color.
+					"decor_stickyPlant_OB.png":
+
+						var sticky_color: String = str(
+							item.get("variant", "orange")
+						)
+
+						# Move down.
+						fitted.position.y += 40.0
+
+						# Color-specific horizontal offsets.
+						match sticky_color:
+
+							"green", "blue":
+								fitted.position.x += 20.0
+
+							"orange", "purple":
+								fitted.position.x -= 20.0
+
+			# ==========================================
+			# LONG TANK ONLY
+			# ==========================================
+
+			elif tank_type == "long":
+
+				# Sky Hide: move toward ceiling.
+				if filename == "hide_sky.png":
+					fitted.position.y -= 20.0
+
+
 		# Slight visual cheat so the Bound Branch
 		# doesn't look like it's floating.
 		var front_rotation: float = 0.0
@@ -2514,8 +2824,15 @@ func _draw() -> void:
 					texture,
 					fitted,
 					tint,
-					roof_item
+					(
+						roof_item
+						or (
+							tank_type == "long"
+							and filename == "hide_sky.png"
+						)
+					)
 				)
+
 
 	_draw_closed_doors()
 	_draw_open_doors()

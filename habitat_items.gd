@@ -447,28 +447,28 @@ const ITEM_DETAILS = {
 		"name": "Rope Branch",
 		"description": "A taught piece of rope that sticks to the walls.",
 		"price_cents": 650,
-		"size": Vector3i(4, 1, 2)
+		"size": Vector3i(4, 1, 1)
 	},
 
 	"stick_tallBrown.png": {
 		"name": "Tall Brown Branch",
 		"description": "A climbing branch for vertical habitats.",
 		"price_cents": 650,
-		"size": Vector3i(4, 2, 2)
+		"size": Vector3i(4, 1, 1)
 	},
 
 	"stick_tallGray.png": {
 		"name": "Tall Gray Branch",
 		"description": "A weathered climbing branch for tall tanks.",
 		"price_cents": 650,
-		"size": Vector3i(4, 2, 2)
+		"size": Vector3i(4, 1, 1)
 	},
 
 	"stick_vines.png": {
 		"name": "Vine Branch",
 		"description": "A winding branch covered with leafy vines.",
 		"price_cents": 800,
-		"size": Vector3i(4, 2, 2)
+		"size": Vector3i(4, 1, 1)
 	},
 
 

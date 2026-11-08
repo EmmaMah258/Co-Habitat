@@ -433,77 +433,219 @@ static func evaluate(order: Dictionary) -> Dictionary:
 		+ space_score
 	)
 
+	
+
 	# ==========================================
-	# STYLE - SECRET DESIGN SCORE / 20
+	# CUSTOMER-SPECIFIC COLOR SCORING / 7
 	# ==========================================
 
-	var color_score: int = 0
+	var orange_count: int = int(colors.get("orange", 0))
+	var blue_count: int = int(colors.get("blue", 0))
+	var purple_count: int = int(colors.get("purple", 0))
+	var green_count: int = int(colors.get("green", 0))
+	var brown_count: int = int(colors.get("brown", 0))
+	var gray_count: int = int(colors.get("gray", 0))
+	var black_count: int = int(colors.get("black", 0))
+
+	var accents: int = (
+		orange_count + blue_count + purple_count
+	)
+
+	var neutrals: int = (
+		green_count + brown_count
+		+ gray_count + black_count
+	)
+
+	# Reward repeated colors.
 	var matching: bool = false
 
 	for count in colors.values():
 		if int(count) >= 2:
 			matching = true
+			break
+
+	var color_score: int = 0
 
 	if matching:
 		color_score += 1
 
-	# Orange + blue is complementary.
-	if colors.has("orange") and colors.has("blue"):
-		color_score += 2
+	# ==========================================
+	# COMPLEMENTARY COLORS
+	# ==========================================
 
-	var accents: int = (
-		int(colors.get("orange", 0))
-		+ int(colors.get("blue", 0))
-		+ int(colors.get("purple", 0))
+	var orange_blue: bool = (
+		orange_count > 0 and blue_count > 0
 	)
 
-	var neutrals: int = entries.size() - accents
+	var purple_green: bool = (
+		purple_count > 0 and green_count > 0
+	)
 
-	# One colorful accent among neutral decorations.
-	if accents == 1 and neutrals >= 2:
+	var too_many_colors: bool = (
+		orange_blue and purple_green
+	)
+
+	# One complementary combination is good.
+	if orange_blue or purple_green:
 		color_score += 2
 
-	# A varied but coordinated accent palette.
-	if colors.has("purple") and (
-		colors.has("orange") or colors.has("blue")
-	):
-		color_score += 2
+	# ==========================================
+	# PERSONAL STYLE PREFERENCES
+	# ==========================================
 
-	# Reward a deliberately varied accent palette.
-	if colors.size() >= 3 and accents >= 2:
-		color_score += 2
+	match preference:
 
+		"Natural":
+
+			# Natural habitats look best with
+			# earthy greens and browns.
+			if green_count >= 1 and brown_count >= 1:
+				color_score += 2
+
+			if green_count + brown_count >= 3:
+				color_score += 2
+
+			# A neutral palette or one bright accent
+			# keeps the design natural-looking.
+			if accents <= 1 and (
+				green_count + brown_count >= 2
+			):
+				color_score += 2
+
+		"Rocky":
+
+			# Gray and black stone-themed habitats.
+			if gray_count >= 2:
+				color_score += 2
+
+			if gray_count >= 1 and black_count >= 1:
+				color_score += 2
+
+			if accents <= 1 and (
+				gray_count + black_count >= 2
+			):
+				color_score += 2
+
+		"Lush":
+
+			# Lots of coordinated greenery.
+			if green_count >= 2:
+				color_score += 2
+
+			if green_count >= 3:
+				color_score += 2
+
+			# One colorful accent is okay.
+			if accents <= 1 and green_count >= 2:
+				color_score += 2
+
+		"Colorful":
+
+			var bright_types: int = 0
+
+			for color_name in [
+				"orange", "blue", "purple"
+			]:
+				if colors.has(color_name):
+					bright_types += 1
+
+			# A coordinated colorful combination.
+			if bright_types >= 2 or purple_green:
+				color_score += 2
+
+			# Neutral items give the accents contrast.
+			if neutrals >= 2 and accents >= 1:
+				color_score += 2
+
+			# Reward variety without requiring
+			# every bright color.
+			if colors.size() >= 3 and accents >= 1:
+				color_score += 2
+
+	# Maximum color score is seven points.
 	color_score = mini(7, color_score)
+
+	# ==========================================
+	# TOO MANY COLORS PENALTY
+	# ==========================================
+
+	# Both complementary pairs are too busy,
+	# regardless of customer preference.
+	if too_many_colors:
+		color_score = mini(3, color_score)
+
+	# Natural, Rocky, and Lush customers prefer
+	# fewer competing bright accents.
+	elif preference != "Colorful" and accents >= 2:
+		color_score = mini(5, color_score)
+
+
+	# ==========================================
+	# BALANCE - 7 POINTS
+	# ==========================================
 
 	var balance_score: int = (
 		(4 if left and right else 0)
 		+ (3 if front and back else 0)
 	)
 
-	var major_theme_count: int = 0
+	# ==========================================
+	# CUSTOMER STYLE PREFERENCE - 6 POINTS
+	# ==========================================
 
-	for count in themes.values():
-		major_theme_count = maxi(
-			major_theme_count,
-			int(count)
-		)
+	var preferred_theme_items: int = 0
 
-	var theme_ratio: float = (
-		float(major_theme_count)
-		/ float(maxi(1, decor_count))
-	)
+	match preference:
+
+		"Natural":
+			preferred_theme_items = int(
+				themes["Natural"]
+			)
+
+		"Rocky":
+			preferred_theme_items = int(
+				themes["Rocky"]
+			)
+
+		"Lush", "Colorful":
+			preferred_theme_items = preferred_count
 
 	var theme_score: int = 0
 
 	if decor_count >= 2:
-		theme_score = (
-			6 if theme_ratio >= 0.70
-			else (4 if theme_ratio >= 0.50 else 2)
+
+		var preferred_ratio: float = clampf(
+			float(preferred_theme_items)
+			/ float(decor_count),
+			0.0,
+			1.0
 		)
 
+		if (
+			preferred_theme_items >= 2
+			and preferred_ratio >= 0.70
+		):
+			theme_score = 6
+
+		elif (
+			preferred_theme_items >= 2
+			and preferred_ratio >= 0.50
+		):
+			theme_score = 4
+
+		elif preferred_theme_items >= 1:
+			theme_score = 2
+
+	# ==========================================
+	# TOTAL STYLE SCORE
+	# ==========================================
+
 	var style: int = (
-		color_score + balance_score + theme_score
+		color_score
+		+ balance_score
+		+ theme_score
 	)
+
 
 	# ==========================================
 	# FINAL GRADE
@@ -528,25 +670,76 @@ static func evaluate(order: Dictionary) -> Dictionary:
 	elif total >= 60:
 		grade = "D"
 
+	
+	
 	var style_hint: String = (
-		"Try balancing decorations and using a consistent theme."
+		"Try balancing your decorations and "
+		+ "matching the customer's preferences."
 	)
 
-	if colors.has("orange") and colors.has("blue"):
+	if too_many_colors:
 		style_hint = (
-			"Your orange and blue accents complement "
-			+ "each other beautifully!"
+			"Too many colors! Choose either "
+			+ "Orange + Blue or Purple + Green, "
+			+ "not both."
 		)
 
-	elif accents == 1 and neutrals >= 2:
+	elif (
+		preference != "Colorful"
+		and accents >= 2
+	):
 		style_hint = (
-			"That pop of color brings the neutral palette to life!"
+			"This customer prefers a calmer palette. "
+			+ "Try fewer bright accent colors!"
 		)
 
-	elif matching:
+	elif balance_score < 7:
 		style_hint = (
-			"Repeated colors help tie the habitat together."
+			"Spread decorations across both sides "
+			+ "and toward the front and back!"
 		)
+
+	elif theme_score < 6:
+		style_hint = (
+			"This customer prefers %s habitats. "
+			+ "Try matching their favorite style!"
+		) % preference
+
+	elif color_score < 7:
+
+		match preference:
+
+			"Natural":
+				style_hint = (
+					"Try coordinating green plants "
+					+ "with brown wooden decorations!"
+				)
+
+			"Rocky":
+				style_hint = (
+					"Try combining gray rocks "
+					+ "and black stone-colored items!"
+				)
+
+			"Lush":
+				style_hint = (
+					"Add more coordinated greenery "
+					+ "for a lush appearance!"
+				)
+
+			"Colorful":
+				style_hint = (
+					"Try one complementary color pair "
+					+ "with matching accents!"
+				)
+
+	else:
+		style_hint = (
+			"Beautiful! Your habitat perfectly "
+			+ "matches the customer's style!"
+		)
+
+
 
 	return {
 		"want": want,

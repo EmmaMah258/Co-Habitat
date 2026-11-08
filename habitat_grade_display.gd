@@ -232,6 +232,11 @@ func _build_screen() -> void:
 
 	_add_continue_button()
 
+	# Keep the navigation hover artwork
+	# above the finished grading screen.
+	_add_grade_navigation_hovers()
+
+
 
 # ==================================================
 # GET THE CUSTOMER EVEN AFTER THE ORDER IS COMPLETE
@@ -535,3 +540,104 @@ func _on_continue_pressed() -> void:
 		continue_action.call()
 	else:
 		queue_free()
+		
+		
+
+# ==================================================
+# GRADING SCREEN NAVIGATION HOVERS
+# ==================================================
+
+func _add_grade_navigation_hovers() -> void:
+
+	_make_grade_navigation_button(
+		Rect2(33, 4, 58, 54),
+		"res://assets/ui/Other/Pause_Selected.png",
+		"res://pause.tscn"
+	)
+
+	_make_grade_navigation_button(
+		Rect2(96, 4, 58, 54),
+		"res://assets/ui/Other/Settings_Selected.png",
+		"res://settings.tscn"
+	)
+
+	_make_grade_navigation_button(
+		Rect2(308, 3, 204, 54),
+		"res://assets/ui/Shop/Shop_Selected.png",
+		"res://store.tscn"
+	)
+
+	_make_grade_navigation_button(
+		Rect2(526, 3, 204, 54),
+		"res://assets/ui/Habitat/Habitat_Selected.png",
+		"res://habitat.tscn"
+	)
+
+	_make_grade_navigation_button(
+		Rect2(745, 3, 204, 54),
+		"res://assets/ui/Notes/Notes_Selected.png",
+		"notes"
+	)
+
+
+func _make_grade_navigation_button(
+	area: Rect2,
+	hover_path: String,
+	destination: String
+) -> void:
+
+	# Use the original full-size hover artwork.
+	var hover := TextureRect.new()
+
+	hover.texture = load(hover_path) as Texture2D
+	hover.position = Vector2.ZERO
+	hover.size = Vector2(1280, 720)
+	hover.stretch_mode = TextureRect.STRETCH_SCALE
+
+	# Never allow the artwork to block clicks.
+	hover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hover.hide()
+
+	add_child(hover)
+
+	# Invisible button directly over the existing
+	# navigation artwork on the grading screen.
+	var button := Button.new()
+
+	button.position = area.position
+	button.size = area.size
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+
+	button.mouse_default_cursor_shape = (
+		Control.CURSOR_POINTING_HAND
+	)
+
+	add_child(button)
+
+	# Show and hide the original hover artwork.
+	button.mouse_entered.connect(
+		Callable(hover, "show")
+	)
+
+	button.mouse_exited.connect(
+		Callable(hover, "hide")
+	)
+
+	# Keep the navigation functional too.
+	button.pressed.connect(
+		Callable(
+			self,
+			"_on_grade_navigation_pressed"
+		).bind(destination)
+	)
+
+func _on_grade_navigation_pressed(
+	destination: String
+) -> void:
+
+	if destination == "notes":
+		SceneManager.open_notebook()
+	else:
+		SceneManager.go_to(destination)

@@ -101,6 +101,10 @@ const TABLE_BACKGROUND: Texture2D = preload(
 	"res://assets/backgrounds/background_table.png"
 )
 
+const MISTER_ART: Texture2D = preload(
+	"res://assets/habitat/items/bowl_mister.png"
+)
+
 # ==================================================
 # STATE
 # ==================================================
@@ -1477,8 +1481,34 @@ func _format_grid_span(first: int, last: int) -> String:
 	]
 
 # ==================================================
+# SPECIAL ITEM POSITION ADJUSTMENTS
+# ==================================================
+
+func _adjust_special_item_position(
+	filename: String,
+	cell: Vector3i
+) -> Vector3i:
+
+	# Sky Hide occupies the top two layers.
+	# Clicking either layer selects the same
+	# two-layer placement automatically.
+	if filename == "hide_sky.png":
+
+		var bottom_layer: int = grid_size.z - 2
+
+		if cell.z >= bottom_layer:
+			return Vector3i(
+				cell.x,
+				cell.y,
+				bottom_layer
+			)
+
+	return cell
+
+# ==================================================
 # CHECK ALL HABITAT PLACEMENT RULES
 # ==================================================
+
 
 func _get_placement_issue(
 	filename: String,
@@ -1486,6 +1516,53 @@ func _get_placement_issue(
 	item_size: Vector3i,
 	ignore_item_index: int = -1
 ) -> String:
+
+	# ==========================================
+	# SKY HIDE: TOP TWO LAYERS
+	# ==========================================
+
+	if filename == "hide_sky.png":
+
+		var bottom_layer: int = grid_size.z - 2
+
+		if cell_origin.z != bottom_layer:
+			return (
+				"Sky Hide must hang from the top! "
+				+ "Use Layer %d or %d."
+				% [bottom_layer + 1, bottom_layer + 2]
+			)
+
+	# ==========================================
+	# MISTING SYSTEM: ONE FIXED POSITION
+	# ==========================================
+
+	if filename == "bowl_mister.png":
+
+		if tank_type != "tall":
+			return "The Misting System requires a tall enclosure!"
+
+		# W1, D1, Layer 5 (zero-based coordinates).
+		var mister_position := Vector3i(0, 0, 4)
+
+		if cell_origin != mister_position:
+			return (
+				"The Misting System must be mounted "
+				+ "at Width 1, Depth 1, Layer 5!"
+			)
+
+		# Only one Misting System per habitat.
+		for index in range(placed_items.size()):
+
+			if index == ignore_item_index:
+				continue
+
+			var placed: Dictionary = placed_items[index]
+
+			if str(placed.get("filename", "")) == "bowl_mister.png":
+				return (
+					"Only one Misting System "
+					+ "is allowed per habitat!"
+				)
 
 	# ==========================================
 	# VERTICAL ENCLOSURE BRANCHES
@@ -1505,7 +1582,6 @@ func _get_placement_issue(
 
 	if filename in SUCTION_ITEMS:
 
-		# Depth 1 is the back wall.
 		if cell_origin.y != 0:
 			return (
 				"This item needs the back wall! "
@@ -1538,6 +1614,8 @@ func _get_placement_issue(
 		var can_place_above_floor: bool = (
 			filename in VERTICAL_ONLY_BRANCHES
 			or filename in SUCTION_ITEMS
+			or filename == "hide_sky.png"
+			or filename == "bowl_mister.png"
 		)
 
 		if not can_place_above_floor:
@@ -1732,6 +1810,12 @@ func _try_place_pending_item() -> void:
 		SceneManager.pending_habitat_item.clear()
 		return
 
+	# Automatically adjust special item placement.
+	selected_cell = _adjust_special_item_position(
+		filename,
+		selected_cell
+	)
+
 	# Explain exactly why placement fails.
 	var placement_problem: String = (
 		_get_placement_issue(
@@ -1879,6 +1963,12 @@ func _try_move_selected_item(destination: Vector3i) -> void:
 
 	var item_size: Vector3i = original.get(
 		"size", Vector3i.ONE
+	)
+
+	# Apply special positioning rules when moving items.
+	destination = _adjust_special_item_position(
+		str(original.get("filename", "")),
+		destination
 	)
 
 	var placement_problem: String = (
@@ -2224,6 +2314,10 @@ func _draw() -> void:
 			"size", Vector3i.ONE
 		)
 
+		var filename: String = str(
+			item.get("filename", "")
+		)
+
 		# In Flip view, show items whose occupied
 		# volume intersects the selected height layer.
 		if is_flipped:
@@ -2232,9 +2326,43 @@ func _draw() -> void:
 				or current_layer >= item_origin.z + item_size.z
 			):
 				continue
+		
+		
+		# ==================================================
+		# MISTING SYSTEM: ORIGINAL FRONT-VIEW ARTWORK
+		# ==================================================
+
+		if not is_flipped and filename == "bowl_mister.png":
+
+			var mister_art: Texture2D = preload(
+				"res://assets/habitat/items/bowl_mister.png"
+			)
+
+			# The turquoise mister is already positioned
+			# correctly in the original 1280x720 PNG.
+			#
+			# Source and destination rectangles are
+			# identical, so it keeps its exact original
+			# position and pixel size.
+
+			var mister_region := Rect2(
+				420, 80,
+				190, 140
+			)
+
+			draw_texture_rect_region(
+				mister_art,
+				mister_region,
+				mister_region,
+				Color.WHITE,
+				false
+			)
+
+			# Don't redraw it using normal grid scaling.
+			continue
 
 		var texture: Texture2D = _get_placed_sprite(
-			str(item.get("filename", "")),
+			filename,
 			str(item.get("variant", "default")),
 			is_flipped
 		)
@@ -2255,11 +2383,7 @@ func _draw() -> void:
 
 		# Keep ceiling-mounted lights near the roof.
 		var roof_item: bool = (
-			str(item.get("filename", "")) in ROOF_ITEMS
-		)
-
-		var filename: String = str(
-			item.get("filename", "")
+			filename in ROOF_ITEMS
 		)
 
 		# ==================================================
@@ -2285,7 +2409,7 @@ func _draw() -> void:
 				texture,
 				target
 			)
-			
+
 		# ==================================================
 		# CUSTOM SIZES FOR SMALL DECORATIONS
 		# ==================================================
@@ -2314,13 +2438,12 @@ func _draw() -> void:
 				visual_scale = 0.25
 
 			# Different mushroom sizes.
-
 			elif filename == "decor_blueBigMushroom.png":
 				visual_scale = 0.65
-				
+
 			elif filename == "decor_fossil.png":
 				visual_scale = 0.65
-				
+
 			elif filename == "plant_flower.png":
 				visual_scale = 0.65
 
@@ -2352,7 +2475,6 @@ func _draw() -> void:
 					if tank_type == "long"
 					else 90.0
 				)
-				
 
 		# Slight visual cheat so the Bound Branch
 		# doesn't look like it's floating.
@@ -2394,10 +2516,10 @@ func _draw() -> void:
 					tint,
 					roof_item
 				)
-			
+
 	_draw_closed_doors()
 	_draw_open_doors()
-
+	
 # ==================================================
 # DRAW CLOSED TANK OVER THE OPEN TANK
 # ==================================================
@@ -2640,13 +2762,19 @@ func _get_placed_sprite(
 	if filename == "bowl_mister.png":
 
 		if top_view:
+			# FLIPPED VIEW:
+			# Use the gray controller in the grid.
 			crop_area = Rect2i(
-				1020, 285, 260, 210
+				1090, 290, 150, 160
 			)
 		else:
+			# FRONT VIEW:
+			# Use the turquoise mister/nozzle piece
+			# (the one you called the purple X).
 			crop_area = Rect2i(
-				0, 295, 225, 200
+				420, 80, 180, 150
 			)
+
 
 	# ==========================================
 	# EXTRACT ARTWORK

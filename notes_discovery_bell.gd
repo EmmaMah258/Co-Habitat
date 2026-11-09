@@ -70,7 +70,8 @@ func _on_clues_changed(_animal_id: String) -> void:
 # ==========================================
 
 func update_notification() -> void:
-
-	# Only alert for clues earned since
-	# the last time the notebook was opened.
+	if get_parent().name in ["Notebook", "OpenNotes"]:
+		hide()
+		return
+		
 	visible = NotebookClues.has_new_clue_alert()

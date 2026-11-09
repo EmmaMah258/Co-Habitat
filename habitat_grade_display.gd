@@ -321,7 +321,7 @@ func _add_mini_habitat(order: Dictionary) -> void:
 
 	else:
 		source_region = Rect2(394, 72, 492, 578)
-		screen_position = Vector2(505, 320)
+		screen_position = Vector2(395, 320)
 		miniature_scale = 0.46
 
 	# Transparent artwork makes the old
@@ -331,9 +331,6 @@ func _add_mini_habitat(order: Dictionary) -> void:
 	window.position = screen_position
 	window.size = source_region.size * miniature_scale
 
-	# Hide artwork extending outside the enclosure.
-	# This removes the open doors sticking out
-	# into the customer grading screen.
 	window.clip_contents = true
 
 	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -395,7 +392,13 @@ func _add_mini_habitat(order: Dictionary) -> void:
 	if ResourceLoader.exists(animal_path):
 		var animal := Sprite2D.new()
 		animal.texture = load(animal_path) as Texture2D
-		animal.position = Vector2(645, 420)
+		# Tall tanks need the animal closer to the floor.
+		# Long tanks keep their original placement.
+		if tank == "tall":
+			animal.position = Vector2(645, 520)
+		else:
+			animal.position = Vector2(645, 420)
+
 		animal.scale = Vector2(0.36, 0.36)
 		canvas.add_child(animal)
 

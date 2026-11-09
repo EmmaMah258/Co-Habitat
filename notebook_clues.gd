@@ -51,7 +51,9 @@ const ANIMAL_PAGE_NAMES = {
 
 # Pages waiting for their congratulations overlay.
 var pending_completed_pages: Array[String] = []
-
+# Remember which animal pages already showed
+# their completion congratulations.
+var celebrated_pages: Array[String] = []
 # Toni gets a special tutorial explanation.
 var toni_explanation_pending: bool = false
 
@@ -242,10 +244,10 @@ func grant_clue(animal_id: String, clue_index: int) -> bool:
 			page_complete = false
 			break
 
-	# Queue one celebration for the completed page.
 	if (
 		page_complete
 		and not pending_completed_pages.has(animal_id)
+		and not celebrated_pages.has(animal_id)
 	):
 		pending_completed_pages.append(animal_id)
 
@@ -482,6 +484,25 @@ func load_progress() -> void:
 		)
 	))
 	
+	# Restore celebrations already shown.
+	celebrated_pages.clear()
+
+	var saved_celebrations: Array = config.get_value(
+		"notebook",
+		"celebrated_pages",
+		[]
+	)
+
+	for entry in saved_celebrations:
+		var animal_id: String = str(entry)
+
+		if (
+			animal_id in ANIMAL_IDS
+			and not pending_completed_pages.has(animal_id)
+			and not celebrated_pages.has(animal_id)
+		):
+			pending_completed_pages.append(animal_id)
+			
 	# ==========================================
 	# RESTORE UNREAD COMPLETION NOTIFICATIONS
 	# ==========================================
@@ -551,7 +572,12 @@ func save_progress() -> bool:
 		"last_page",
 		last_page
 	)
-
+	
+	config.set_value(
+		"notebook",
+		"celebrated_pages",
+		celebrated_pages
+	)
 	# ==========================================
 	# SAVE COMPLETED PAGE NOTIFICATIONS
 	# ==========================================
@@ -593,8 +619,12 @@ func save_progress() -> bool:
 
 func queue_toni_completion_message() -> void:
 
-	# Make sure Toni's special message appears
-	# even if all Python clues were earned earlier.
+	# Never repeat Toni's explanation if
+	# the Ball Python page was celebrated already.
+	if celebrated_pages.has("python"):
+		return
+
+	# Queue the message only if it isn't waiting.
 	if not pending_completed_pages.has("python"):
 		pending_completed_pages.append("python")
 
@@ -604,7 +634,6 @@ func queue_toni_completion_message() -> void:
 		push_warning(
 			"Could not save Toni's notebook message!"
 		)
-
 
 # ==================================================
 # SHOW PENDING COMPLETED PAGE CELEBRATIONS
@@ -734,9 +763,17 @@ func _on_completed_page_dialog_hidden(
 	if not completion_popup_open:
 		return
 
-	# Mark this celebration as shown.
+	# Mark this animal's celebration as shown.
+	# This is independent of whether its clues
+	# have been revealed in the Notebook.
 	if not pending_completed_pages.is_empty():
-		pending_completed_pages.pop_front()
+
+		var finished_animal: String = (
+			pending_completed_pages.pop_front()
+		)
+
+		if not celebrated_pages.has(finished_animal):
+			celebrated_pages.append(finished_animal)
 
 	# Toni's tutorial explanation only happens once.
 	if is_toni:

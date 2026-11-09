@@ -986,7 +986,13 @@ func show_notice_toast(
 	clue_toast.pivot_offset = clue_toast.size / 2.0
 
 	var animation := clue_toast.create_tween()
-	animation.tween_interval(4)
+	# Locked clue warnings disappear faster.
+	# New clue notifications stay longer.
+	var display_time: float = (
+		1.5 if title == "Note not discovered" else 4.0
+	)
+
+	animation.tween_interval(display_time)
 
 	animation.tween_property(
 		clue_toast,

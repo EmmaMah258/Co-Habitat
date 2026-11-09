@@ -866,11 +866,7 @@ func update_regular_customer_visuals() -> void:
 		# Habitat customers use CREATE.
 		habitat_build_button.visible = habitat_ready
 
-		# Keep the existing counter bell behavior.
-		bell_notification.visible = (
-			customer_ready
-			and CustomerAlerts.notifications_enabled()
-		)
+		bell_notification.hide()
 
 	else:
 		habitat_build_button.hide()
@@ -2792,13 +2788,8 @@ func load_store_state() -> void:
 	print("Store state loaded!")
 
 func update_bell_visibility() -> void:
+	bell_notification.hide()
 
-	bell_notification.visible = (
-		CustomerAlerts.customer_waiting
-		and CustomerAlerts.customer_at_counter
-		and customer_motion_state == CustomerMotion.WAITING
-		and CustomerAlerts.notifications_enabled()
-	)
 
 func _on_bell_notification_pressed() -> void:
 	if customer_image.visible:

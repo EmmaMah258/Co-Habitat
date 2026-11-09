@@ -159,17 +159,61 @@ func _ready() -> void:
 	help_button.z_as_relative = false
 	help_button.z_index = 90
 
-	if HabitatRequests.get_active_request().is_empty():
-		TutorialGuide.show_message(
-			self,
-			"No Custom Habitat Orders",
-			"Wait until a customer orders a custom habitat!"
+	# Show a small instruction instead of
+	# automatically opening a blocking popup.
+	_show_habitat_entry_hint()
+
+
+# ==================================================
+# NONBLOCKING HABITAT INSTRUCTIONS
+# ==================================================
+
+func _show_habitat_entry_hint() -> void:
+
+	var order: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	# No instruction needed while building.
+	if not order.is_empty() and selected_tank != "":
+		return
+
+	var hint := Label.new()
+
+	hint.name = "HabitatEntryHint"
+
+	if order.is_empty():
+		hint.text = (
+			"No habitat orders yet! Help a customer in Shop."
+		)
+	else:
+		hint.text = (
+			"Tap View Order to review the request, then choose a tank."
 		)
 
-	# Show the customer's requirements before tank selection.
-	# The new visual tutorial appears on the first Day 0 Flip.
-	call_deferred("_show_pre_tank_order_popup")
+	hint.position = Vector2(255, 105)
+	hint.size = Vector2(770, 42)
 
+	hint.horizontal_alignment = (
+		HORIZONTAL_ALIGNMENT_CENTER
+	)
+
+	hint.add_theme_font_size_override(
+		"font_size", 21
+	)
+
+	hint.add_theme_color_override(
+		"font_color", Color("#29201C")
+	)
+
+	hint.mouse_filter = (
+		Control.MOUSE_FILTER_IGNORE
+	)
+
+	hint.z_as_relative = false
+	hint.z_index = 45
+
+	add_child(hint)
 
 # ==================================================
 # SHOW CUSTOMER REQUEST BEFORE TANK SELECTION
@@ -215,9 +259,6 @@ func setup_tank_click_mask(button: TextureButton) -> void:
 
 var bell_texture: Texture2D = preload("res://assets/ui/bell.png")
 
-
-
-
 func _on_customer_waiting_changed(is_waiting: bool) -> void:
 
 	var tutorial_customer_ready: bool = (
@@ -229,11 +270,13 @@ func _on_customer_waiting_changed(is_waiting: bool) -> void:
 		CustomerLine.front_ready()
 	)
 
+	# Hide the customer bell while choosing a tank.
+	# Show it normally once a tank is selected.
 	bell_notification.visible = (
-		(tutorial_customer_ready or regular_customer_ready)
+		selected_tank != ""
+		and (tutorial_customer_ready or regular_customer_ready)
 		and CustomerAlerts.notifications_enabled()
 	)
-
 
 func _on_regular_line_changed() -> void:
 	_on_customer_waiting_changed(
@@ -316,7 +359,18 @@ func _on_tank_selection_confirmed() -> void:
 	selected_tank = pending_tank
 	pending_tank = ""
 
+	# Restore the customer bell after tank selection.
+	_on_customer_waiting_changed(
+		CustomerAlerts.customer_waiting
+	)
 	
+	var entry_hint: Label = (
+		get_node_or_null("HabitatEntryHint") as Label
+	)
+
+	if is_instance_valid(entry_hint):
+		entry_hint.hide()
+		
 	save_tank_selection()
 	update_tank_buttons()
 	_position_view_order_button()

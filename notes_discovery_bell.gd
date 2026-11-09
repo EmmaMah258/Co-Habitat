@@ -38,7 +38,11 @@ func _ready() -> void:
 
 	# Listen for new discoveries
 	NotebookClues.clues_changed.connect(_on_clues_changed)
-
+	
+	NotebookClues.notes_acknowledged.connect(
+		update_notification
+	)
+	
 	# Check saved discoveries
 	update_notification()
 
@@ -67,5 +71,6 @@ func _on_clues_changed(_animal_id: String) -> void:
 
 func update_notification() -> void:
 
-	# Show bell while there are unread clues
-	visible = NotebookClues.has_unread_clues()
+	# Only alert for clues earned since
+	# the last time the notebook was opened.
+	visible = NotebookClues.has_new_clue_alert()

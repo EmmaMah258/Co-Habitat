@@ -7,6 +7,18 @@ extends Node
 
 signal clues_changed(animal_id: String)
 
+signal notes_acknowledged
+
+# Animal groups shown in the notebook tabs.
+const CLUE_GROUPS = {
+	"Snakes": ["python", "corn"],
+	"Lizards": ["gecko", "chameleon"],
+	"Frogs": ["pacman", "treefrog"]
+}
+
+# How many earned clues the player has been notified about.
+var acknowledged_earned_count: int = 0
+
 const ANIMAL_IDS = [
 	"python",
 	"corn",
@@ -142,7 +154,63 @@ func has_unread_clues() -> bool:
 
 	# No unread discoveries remaining
 	return false
-	
+
+# ==========================================
+# NOTEBOOK NOTIFICATIONS AND TAB COUNTERS
+# ==========================================
+
+func count_earned_clues() -> int:
+	var total: int = 0
+
+	for animal_id in ANIMAL_IDS:
+		for clue_index in range(CLUES_PER_ANIMAL):
+			if is_earned(animal_id, clue_index):
+				total += 1
+
+	return total
+
+
+# Show the bell only for discoveries made
+# since the player last opened Notes.
+func has_new_clue_alert() -> bool:
+	return count_earned_clues() > acknowledged_earned_count
+
+
+# Opening Notes acknowledges the bell.
+# It does NOT reveal or delete any clues.
+func acknowledge_notes_opened() -> void:
+	var total: int = count_earned_clues()
+
+	if acknowledged_earned_count == total:
+		return
+
+	var previous: int = acknowledged_earned_count
+	acknowledged_earned_count = total
+
+	if not save_progress():
+		acknowledged_earned_count = previous
+		return
+
+	notes_acknowledged.emit()
+
+
+# Count discovered but unrevealed clues
+# for one animal-group tab.
+func count_unrevealed_in_group(group_name: String) -> int:
+	var total: int = 0
+	var animals: Array = CLUE_GROUPS.get(group_name, [])
+
+	for animal_id in animals:
+		for clue_index in range(CLUES_PER_ANIMAL):
+
+			if (
+				is_earned(str(animal_id), clue_index)
+				and not is_revealed(str(animal_id), clue_index)
+			):
+				total += 1
+
+	return total
+
 # ==========================================
 # AWARD A SPECIFIC CLUE
 # ==========================================
@@ -405,7 +473,15 @@ func load_progress() -> void:
 
 		last_page = -1
 
-
+	# Remember which discoveries were acknowledged.
+	acknowledged_earned_count = maxi(0, int(
+		config.get_value(
+			"notebook",
+			"acknowledged_earned_count",
+			0
+		)
+	))
+	
 	# ==========================================
 	# RESTORE UNREAD COMPLETION NOTIFICATIONS
 	# ==========================================
@@ -491,7 +567,13 @@ func save_progress() -> bool:
 		"toni_explanation_pending",
 		toni_explanation_pending
 	)
-
+	
+	config.set_value(
+		"notebook",
+		"acknowledged_earned_count",
+		acknowledged_earned_count
+	)
+	
 	# ==========================================
 	# WRITE SAVE FILE
 	# ==========================================

@@ -24,6 +24,9 @@ const CATEGORY_TEXTURES = [
 
 var current_category: int = 0
 
+# Only redraw the category headers when hovering.
+var category_hover_overlay: TextureRect
+
 @onready var item_info_label: Label = $ItemInfoLabel
 
 # ==================================================
@@ -746,6 +749,7 @@ var inventory_rows: VBoxContainer
 # ==================================================
 
 func _ready() -> void:
+	_create_category_hover_overlay()
 	clock_label = GameClock.create_clock_label(self)
 	GameClock.time_changed.connect(_update_clock_label)
 	_create_item_badges()
@@ -801,22 +805,62 @@ func _ready() -> void:
 # ==================================================
 
 func _show_category(index: int) -> void:
+
 	current_category = index
 	selected_item_index = 0
 	carousel_start_index = 0
 
+	# Remove the temporary header hover image.
+	if is_instance_valid(category_hover_overlay):
+		category_hover_overlay.hide()
+
 	background.texture = CATEGORY_TEXTURES[index]
 
 	_refresh_item_slots()
+
 	
-# Show yellow highlight while hovering.
+
+# ==================================================
+# CATEGORY HOVER
+# ==================================================
+
 func _preview_category(index: int) -> void:
-	background.texture = CATEGORY_TEXTURES[index]
+
+	if not is_instance_valid(category_hover_overlay):
+		return
+
+	# The background already highlights
+	# whichever category is currently selected.
+	if index == current_category:
+		category_hover_overlay.hide()
+		return
+
+	# Crop ONLY the category header row from
+	# the hovered category's background artwork.
+	var cropped := AtlasTexture.new()
+
+	cropped.atlas = CATEGORY_TEXTURES[index]
+
+	cropped.region = Rect2(
+		120, 140,
+		1040, 86
+	)
+
+	category_hover_overlay.texture = cropped
+	category_hover_overlay.show()
 
 
-# Restore the actual selected category.
+# ==================================================
+# RESTORE SELECTED CATEGORY
+# ==================================================
+
 func _restore_category() -> void:
-	_update_selected_card_background()
+
+	# Hide the temporary header artwork.
+	# The selected category and green card
+	# remain exactly as they were.
+	if is_instance_valid(category_hover_overlay):
+		category_hover_overlay.hide()
 
 
 # ==================================================
@@ -1244,38 +1288,73 @@ func _refresh_item_slots() -> void:
 # ==================================================
 
 func _on_previous_button_pressed() -> void:
+	_move_carousel_selection(-1)
 
-	var items: Array = ITEM_CATALOG[current_category]
-
-	if items.is_empty():
-		return
-
-	carousel_start_index = posmod(
-		carousel_start_index - 1,
-		items.size()
-	)
-
-	_keep_carousel_selection_visible()
-	_refresh_item_slots()
 
 # ==================================================
 # RIGHT ARROW
 # ==================================================
 
 func _on_next_button_pressed() -> void:
+	_move_carousel_selection(1)
+
+
+# ==================================================
+# MOVE SELECTED ITEM LEFT OR RIGHT
+# ==================================================
+
+func _move_carousel_selection(direction: int) -> void:
 
 	var items: Array = ITEM_CATALOG[current_category]
 
 	if items.is_empty():
 		return
 
-	carousel_start_index = posmod(
-		carousel_start_index + 1,
+	# Move the selection one item in the catalog.
+	# This wraps naturally in either direction.
+	selected_item_index = posmod(
+		selected_item_index + direction,
 		items.size()
 	)
 
-	_keep_carousel_selection_visible()
+	# How many different items fit on screen?
+	var visible_count: int = mini(
+		ITEMS_PER_PAGE,
+		items.size()
+	)
+
+	# Find where the selected item sits
+	# in the currently visible row.
+	var selected_slot: int = posmod(
+		selected_item_index - carousel_start_index,
+		items.size()
+	)
+
+	# Only scroll if the newly selected item
+	# is not currently visible.
+	if selected_slot >= visible_count:
+
+		if direction > 0:
+			# Going right:
+			# bring the next item into the last slot.
+			carousel_start_index = posmod(
+				selected_item_index - visible_count + 1,
+				items.size()
+			)
+
+		else:
+			# Going left:
+			# bring the previous item into the first slot.
+			carousel_start_index = selected_item_index
+
+	# Refresh pictures, green selection,
+	# prices, descriptions, and buttons.
 	_refresh_item_slots()
+
+
+# ==================================================
+# KEEP SELECTION VISIBLE WHEN SWIPING
+# ==================================================
 
 func _keep_carousel_selection_visible() -> void:
 
@@ -1284,16 +1363,17 @@ func _keep_carousel_selection_visible() -> void:
 	if items.is_empty():
 		return
 
-	# If the selected item scrolls out of view,
-	# select the first visible item instead.
-	var distance: int = posmod(
+	var selected_slot: int = posmod(
 		selected_item_index - carousel_start_index,
 		items.size()
 	)
 
-	if distance >= ITEMS_PER_PAGE:
+	# Swiping moves the row, so choose the first
+	# visible item only if the old selection
+	# has scrolled completely out of sight.
+	if selected_slot >= ITEMS_PER_PAGE:
 		selected_item_index = carousel_start_index
-		
+
 # ==================================================
 # GET CURRENTLY SELECTED ITEM
 # ==================================================
@@ -2216,6 +2296,39 @@ func _end_carousel_drag(point: Vector2) -> void:
 
 func _reset_carousel_swipe() -> void:
 	carousel_swipe_consumed = false
+
+
+# ==================================================
+# CATEGORY HEADER HOVER OVERLAY
+# ==================================================
+
+func _create_category_hover_overlay() -> void:
+
+	category_hover_overlay = TextureRect.new()
+
+	category_hover_overlay.name = "CategoryHoverOverlay"
+
+	# Only cover the row of category buttons.
+	# Never cover the item cards underneath.
+	category_hover_overlay.position = Vector2(120, 140)
+	category_hover_overlay.size = Vector2(1040, 86)
+
+	category_hover_overlay.expand_mode = (
+		TextureRect.EXPAND_IGNORE_SIZE
+	)
+
+	category_hover_overlay.stretch_mode = (
+		TextureRect.STRETCH_SCALE
+	)
+
+	category_hover_overlay.mouse_filter = (
+		Control.MOUSE_FILTER_IGNORE
+	)
+
+	category_hover_overlay.visible = false
+
+	background.add_child(category_hover_overlay)
+
 
 # ==================================================
 # NAVIGATION HOVERS

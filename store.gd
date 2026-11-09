@@ -1079,28 +1079,14 @@ func _on_discovery_popup_visibility_changed() -> void:
 
 
 func show_discovery_popup(
-	animal_id: String,
-	amount_cents: int = 1500
+	_animal_id: String,
+	_amount_cents: int = 1500
 ) -> void:
 
-	var animal_name: String = str(
-		DISCOVERY_ANIMAL_NAMES.get(animal_id, "an animal")
-	)
-
-	discovery_popup.title = "New Discovery!"
-
-	discovery_popup.dialog_text = (
-		"Your customer bought "
-		+ MoneyManager.format_money(amount_cents)
-		+ " in supplies!\n\n"
-		+ "You earned a clue about " + animal_name + "!\n\n"
-		+ "Open the Critter Notebook. Yellow clue buttons mean "
-		+ "a note is ready to reveal. Gray buttons mean "
-		+ "you haven't discovered that note yet."
-	)
-
-	discovery_popup.popup_centered(Vector2i(580, 270))
-
+	# Clue notifications now appear automatically
+	# through TutorialGuide's toast system.
+	# Keep this function so older calls still work.
+	return
 
 func all_animal_clues_collected() -> bool:
 
@@ -2235,7 +2221,7 @@ func _on_customer_interact_button_pressed() -> void:
 	):
 		return
 
-	var customer_name: String = TUTORIAL_CUSTOMER_NAMES[
+	var _customer_name: String = TUTORIAL_CUSTOMER_NAMES[
 		tutorial_customer_index
 	]
 
@@ -2288,16 +2274,6 @@ func _on_customer_interact_button_pressed() -> void:
 	# give another random clue instead.
 	if new_clue.is_empty():
 		new_clue = NotebookClues.grant_random_clue()
-
-	if not new_clue.is_empty():
-		show_discovery_popup(str(new_clue["animal"]))
-	else:
-		discovery_popup.title = "Purchase Complete!"
-		discovery_popup.dialog_text = (
-			customer_name
-			+ " purchased $15.00 in supplies!"
-		)
-		discovery_popup.popup_centered(Vector2i(500, 200))
 
 	# ==========================================
 	# FINISH THE TUTORIAL CHECKOUT

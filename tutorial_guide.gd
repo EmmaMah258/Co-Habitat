@@ -697,3 +697,316 @@ func show_once_any_day_with_image(
 			}
 		]
 	)
+
+
+# ==================================================
+# CO-HABITAT TOAST NOTIFICATIONS
+# ==================================================
+# Toasts do NOT pause the in-game clock.
+# They stay above gameplay and never block clicks.
+
+var toast_layer: CanvasLayer
+var toast_root: Control
+
+var money_toast: Panel
+var clue_toast: Panel
+
+var last_money_balance: int = 0
+var last_earned_counts: Dictionary = {}
+
+
+func _enter_tree() -> void:
+	call_deferred("_setup_toast_notifications")
+
+
+func _setup_toast_notifications() -> void:
+
+	if is_instance_valid(toast_layer):
+		return
+
+	toast_layer = CanvasLayer.new()
+	toast_layer.layer = 95
+	add_child(toast_layer)
+
+	toast_root = Control.new()
+	toast_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_layer.add_child(toast_root)
+	toast_root.set_anchors_and_offsets_preset(
+		Control.PRESET_FULL_RECT
+	)
+
+	# Start with the actual balance so loading a save
+	# doesn't generate a fake money notification.
+	last_money_balance = MoneyManager.balance_cents
+
+	MoneyManager.balance_changed.connect(
+		_on_toast_money_changed
+	)
+
+	# Count existing clues so saved discoveries
+	# won't generate new-clue notifications.
+	for animal_id in NotebookClues.ANIMAL_IDS:
+		last_earned_counts[animal_id] = (
+			_count_earned_clues(animal_id)
+		)
+
+	NotebookClues.clues_changed.connect(
+		_on_toast_clues_changed
+	)
+
+
+# ==================================================
+# ONLY SHOW DURING GAMEPLAY
+# ==================================================
+
+func _toast_gameplay_active() -> bool:
+
+	var scene: Node = get_tree().current_scene
+
+	return (
+		scene != null
+		and GameClock.GAMEPLAY_SCENES.has(
+			scene.scene_file_path
+		)
+	)
+
+
+# ==================================================
+# CREATE A COZY TOAST CARD
+# ==================================================
+
+func _make_toast_card(
+	message: String,
+	location: Vector2,
+	card_size: Vector2,
+	accent: Color,
+	icon_texture: Texture2D = null
+) -> Panel:
+
+	var card := Panel.new()
+	card.position = location
+	card.size = card_size
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#FFF2D9")
+	style.border_color = accent
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(12)
+	style.shadow_color = Color(0, 0, 0, 0.25)
+	style.shadow_size = 5
+	style.shadow_offset = Vector2(0, 3)
+
+	card.add_theme_stylebox_override("panel", style)
+
+	toast_root.add_child(card)
+
+	var text_left: float = 15.0
+
+	if icon_texture != null:
+
+		var picture := TextureRect.new()
+		picture.texture = icon_texture
+		picture.position = Vector2(11, 10)
+		picture.size = Vector2(54, 54)
+		picture.expand_mode = (
+			TextureRect.EXPAND_IGNORE_SIZE
+		)
+		picture.stretch_mode = (
+			TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		)
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		card.add_child(picture)
+		text_left = 73.0
+
+	var label := Label.new()
+	label.text = message
+	label.position = Vector2(text_left, 5)
+	label.size = Vector2(
+		card_size.x - text_left - 10.0,
+		card_size.y - 10.0
+	)
+
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	label.add_theme_font_size_override("font_size", 18)
+
+	label.add_theme_color_override(
+		"font_color",
+		accent if icon_texture == null else Color("#34261F")
+	)
+
+	card.add_child(label)
+
+	return card
+
+
+# ==================================================
+# MONEY CHANGE NOTIFICATIONS
+# ==================================================
+
+func _on_toast_money_changed() -> void:
+
+	var new_balance: int = MoneyManager.balance_cents
+	var difference: int = new_balance - last_money_balance
+
+	last_money_balance = new_balance
+
+	if difference == 0 or not _toast_gameplay_active():
+		return
+
+	if is_instance_valid(money_toast):
+		money_toast.queue_free()
+
+	var positive: bool = difference > 0
+
+	var sign_text: String = "+" if positive else "-"
+
+	var amount_text: String = (
+		sign_text
+		+ MoneyManager.format_money(absi(difference))
+	)
+
+	var accent: Color = (
+		Color("#248A51")
+		if positive
+		else Color("#C85B49")
+	)
+
+	money_toast = _make_toast_card(
+		amount_text,
+		Vector2(1040, 115),
+		Vector2(200, 51),
+		accent
+	)
+
+	var animation := money_toast.create_tween()
+	animation.tween_interval(2.2)
+
+	animation.tween_property(
+		money_toast,
+		"modulate:a",
+		0.0,
+		0.4
+	)
+
+	animation.parallel().tween_property(
+		money_toast,
+		"position:y",
+		100.0,
+		0.4
+	)
+
+	animation.tween_callback(money_toast.queue_free)
+
+
+# ==================================================
+# NEW CLUE NOTIFICATIONS
+# ==================================================
+
+func _count_earned_clues(animal_id: String) -> int:
+
+	var total: int = 0
+
+	for i in range(NotebookClues.CLUES_PER_ANIMAL):
+		if NotebookClues.is_earned(animal_id, i):
+			total += 1
+
+	return total
+
+
+func _on_toast_clues_changed(animal_id: String) -> void:
+
+	if not NotebookClues.ANIMAL_IDS.has(animal_id):
+		return
+
+	var previous: int = int(
+		last_earned_counts.get(animal_id, 0)
+	)
+
+	var current: int = _count_earned_clues(animal_id)
+
+	last_earned_counts[animal_id] = current
+
+	# Revealing an existing clue should NOT show
+	# another "New clue" notification.
+	if current <= previous:
+		return
+
+	if not _toast_gameplay_active():
+		return
+
+	var animal_name: String = str(
+		NotebookClues.ANIMAL_PAGE_NAMES.get(
+			animal_id,
+			"Animal"
+		)
+	)
+
+	show_notice_toast(
+		"New clue discovered!",
+		animal_name + " - Check Notes",
+	)
+
+
+# ==================================================
+# REUSABLE NONBLOCKING NOTICE
+# ==================================================
+
+func show_notice_toast(
+	title: String,
+	detail: String,
+	icon_path: String = ""
+) -> void:
+
+	if not is_instance_valid(toast_root):
+		return
+
+	if is_instance_valid(clue_toast):
+		clue_toast.queue_free()
+
+	var art: Texture2D = null
+
+	if icon_path != "" and ResourceLoader.exists(icon_path):
+		art = load(icon_path) as Texture2D
+
+	# Text-only toast, positioned below the Notes bell.
+	clue_toast = _make_toast_card(
+		title + "\n" + detail,
+		Vector2(835, 200),
+		Vector2(380, 72),
+		Color("#65B780"),
+		art
+	)
+
+	# Shrink the message toward the Notes tab.
+	clue_toast.pivot_offset = clue_toast.size / 2.0
+
+	var animation := clue_toast.create_tween()
+	animation.tween_interval(4)
+
+	animation.tween_property(
+		clue_toast,
+		"position",
+		Vector2(680, 12),
+		0.5
+	)
+
+	animation.parallel().tween_property(
+		clue_toast,
+		"scale",
+		Vector2(0.08, 0.08),
+		0.5
+	)
+
+	animation.parallel().tween_property(
+		clue_toast,
+		"modulate:a",
+		0.0,
+		0.5
+	)
+
+	animation.tween_callback(clue_toast.queue_free)

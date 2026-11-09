@@ -1,6 +1,8 @@
 
 extends Control
 
+var clock_label: Label
+
 # ==================================================
 # HABITAT ITEM STORE
 # ==================================================
@@ -75,23 +77,15 @@ var palette_icons: Array[TextureRect] = []
 
 const ITEM_SHOP_HELP_TEXT: String = """HABITAT ITEM SHOP
 
-Item sizes are LENGTH x WIDTH x HEIGHT.
+Sizes use L × W × H.
+L = left to right
+W = front to back
+H = bottom to top
 
-Length = left to right.
-Width = front to back.
-Height = bottom to top.
+★ = recommended, not required
+Palette icon = more color choices
 
-All measurements are in habitat grid cells.
-
-★ = Recommended item
-This item helps meet the animal's habitat needs.
-
-The paint palette icon means this item is available
-in multiple colors.
-
-A star is a recommendation, not a requirement.
-You can still purchase and place other items.
-"""
+All sizes are measured in grid squares."""
 
 # ==================================================
 # AVAILABLE HABITAT ITEMS
@@ -445,28 +439,28 @@ const ITEM_DETAILS = {
 
 	"stick_rope.png": {
 		"name": "Rope Branch",
-		"description": "A taught piece of rope that sticks to the walls.",
+		"description": "A taut rope that attaches to the walls of tall enclosures. Tall tanks only.",
 		"price_cents": 650,
 		"size": Vector3i(4, 1, 1)
 	},
 
 	"stick_tallBrown.png": {
 		"name": "Tall Brown Branch",
-		"description": "A climbing branch for vertical habitats.",
+		"description": "A climbing branch for vertical habitats. Tall tanks only.",
 		"price_cents": 650,
 		"size": Vector3i(4, 1, 1)
 	},
 
 	"stick_tallGray.png": {
 		"name": "Tall Gray Branch",
-		"description": "A weathered climbing branch for tall tanks.",
+		"description": "A weathered climbing branch. Tall tanks only.",
 		"price_cents": 650,
 		"size": Vector3i(4, 1, 1)
 	},
 
 	"stick_vines.png": {
 		"name": "Vine Branch",
-		"description": "A winding branch covered with leafy vines.",
+		"description": "A winding branch covered with leafy vines. Tall tanks only.",
 		"price_cents": 800,
 		"size": Vector3i(4, 1, 1)
 	},
@@ -553,7 +547,7 @@ const ITEM_DETAILS = {
 
 	"bowl_mister.png": {
 		"name": "Misting System",
-		"description": "A convenient system for misting a habitat.",
+		"description": "A convenient system for misting a habitat. Tall tanks and single location placement,",
 		"price_cents": 1400,
 		"size": Vector3i(1, 1, 2)
 	},
@@ -742,9 +736,17 @@ var inventory_rows: VBoxContainer
 # ==================================================
 
 func _ready() -> void:
+	clock_label = GameClock.create_clock_label(self)
+	GameClock.time_changed.connect(_update_clock_label)
 	_create_item_badges()
 	_restore_item_browser()
 
+	# Keep the Habitat tab highlighted in the item shop.
+	$HabitatHover.texture = preload(
+		"res://assets/ui/Habitat/here_habitat.png"
+	)
+	$HabitatHover.show()
+	
 	TutorialGuide.add_help_button(
 		self,
 		"Item Shop Guide",
@@ -1985,7 +1987,7 @@ func _on_habitat_button_mouse_entered() -> void:
 	$HabitatHover.show()
 
 func _on_habitat_button_mouse_exited() -> void:
-	$HabitatHover.hide()
+	$HabitatHover.show()
 
 
 func _on_notes_button_mouse_entered() -> void:
@@ -2000,3 +2002,7 @@ func _on_back_button_mouse_entered() -> void:
 
 func _on_back_button_mouse_exited() -> void:
 	$BackHover.hide()
+
+func _update_clock_label() -> void:
+	if is_instance_valid(clock_label):
+		clock_label.text = GameClock.get_time_string()

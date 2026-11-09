@@ -1,5 +1,7 @@
 extends Control
 
+var clock_label: Label
+
 @onready var balance_label: Label = $BalanceLabel
 
 @onready var bell_notification: TextureButton = $BellNotification
@@ -7,15 +9,18 @@ extends Control
 var bell_texture: Texture2D = preload("res://assets/ui/bell.png")
 
 
-const NOTEBOOK_COVER_HELP_TEXT = """CRITTER NOTEBOOK
-
-This is where you keep everything you learn about your animals.
-
-Click the notebook cover to open the pages, or use the tabs to jump to Snakes, Lizards, Frogs, Tips, or Other.
-
-Helping customers can earn animal-care clues. A small bell appears by the Notes button when there is a new note ready to discover.
-
-Your discoveries and the last page you visited are saved automatically."""
+const NOTEBOOK_COVER_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/Notes/Tabs/closed/snake_closed.png",
+		"title": "Explore your notebook",
+		"text": "Tap the cover or an animal tab."
+	},
+	{
+		"icon": "res://assets/ui/bell.png",
+		"title": "New clue!",
+		"text": "A bell by Notes means something new."
+	}
+]
 
 
 # ==========================================
@@ -66,7 +71,7 @@ func _ready() -> void:
 	)
 	
 	GameClock.time_changed.connect(_on_time_changed)
-
+	clock_label = GameClock.create_clock_label(self)
 	update_balance_label()
 	update_bell_appearance()
 	_on_customer_waiting_changed(CustomerAlerts.customer_waiting)
@@ -80,17 +85,17 @@ func _ready() -> void:
 	# Save the closed cover as the last visited location
 	NotebookClues.set_last_page(-1)
 	
-	TutorialGuide.add_help_button(
+	TutorialGuide.add_visual_help_button(
 		self,
-		"Critter Notebook Guide",
-		NOTEBOOK_COVER_HELP_TEXT
+		"Your Critter Notebook",
+		NOTEBOOK_COVER_CARDS
 	)
 
-	TutorialGuide.show_once(
+	TutorialGuide.show_once_any_day_visual(
 		self,
-		"notebook_cover",
-		"Your Critter Notebook!",
-		NOTEBOOK_COVER_HELP_TEXT
+		"notebook_cover_visual_v2",
+		"Your Critter Notebook",
+		NOTEBOOK_COVER_CARDS
 	)
 
 
@@ -119,10 +124,11 @@ func _on_regular_line_changed() -> void:
 	)
 
 
-
 func _on_time_changed() -> void:
 	update_bell_appearance()
 
+	if is_instance_valid(clock_label):
+		clock_label.text = GameClock.get_time_string()
 
 func update_bell_appearance() -> void:
 	bell_notification.texture_normal = bell_texture

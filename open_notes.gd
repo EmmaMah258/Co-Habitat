@@ -1,6 +1,8 @@
 
 extends Control
 
+var clock_label: Label
+
 @onready var balance_label: Label = $BalanceLabel
 @onready var bell_notification: TextureButton = $BellNotification
 @onready var notebook_background: TextureRect = $Background
@@ -8,16 +10,18 @@ extends Control
 var bell_texture: Texture2D = preload("res://assets/ui/bell.png")
 
 
-const NOTEBOOK_PAGES_HELP_TEXT = """READING YOUR CRITTER NOTEBOOK
-
-Use the page edges to flip forward or back. The tabs jump between animal groups, Tips, and Other.
-
-On animal pages, each little clue button represents one thing you can learn:
-
-GRAY = You have not discovered that note yet. Help customers to earn more clues.
-YELLOW = You've earned a clue! Click the yellow button to reveal the handwritten note.
-
-Once you reveal a note, it stays visible and is saved for next time."""
+const NOTEBOOK_PAGE_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/Notes/clueButtons/hide_clue.png",
+		"title": "Gray = locked",
+		"text": "Help customers to discover clues."
+	},
+	{
+		"icon": "res://assets/ui/Notes/clueButtons/hide_clue_discovered.png",
+		"title": "Yellow = ready",
+		"text": "Tap to reveal your note."
+	}
+]
 
 
 # ==========================================
@@ -174,7 +178,7 @@ func _ready() -> void:
 		_on_regular_line_changed
 	)
 	GameClock.time_changed.connect(_on_time_changed)
-
+	clock_label = GameClock.create_clock_label(self)
 	update_balance_label()
 	update_bell_appearance()
 	_on_customer_waiting_changed(CustomerAlerts.customer_waiting)
@@ -211,17 +215,19 @@ func _ready() -> void:
 	# Display the requested page
 	show_current_page()
 
-	TutorialGuide.add_help_button(
+	TutorialGuide.add_visual_help_button(
 		self,
-		"Reading the Notebook",
-		NOTEBOOK_PAGES_HELP_TEXT
+		"Finding Clues",
+		NOTEBOOK_PAGE_CARDS,
+		"Tap page edges or tabs to explore."
 	)
 
-	TutorialGuide.show_once(
+	TutorialGuide.show_once_any_day_visual(
 		self,
-		"notebook_pages",
-		"How Notebook Clues Work",
-		NOTEBOOK_PAGES_HELP_TEXT
+		"notebook_pages_visual_v2",
+		"Finding Clues",
+		NOTEBOOK_PAGE_CARDS,
+		"Tap page edges or tabs to explore."
 	)
 
 
@@ -238,6 +244,7 @@ func setup_animal_clues() -> void:
 	# One popup shared by every animal
 	clue_dialog = AcceptDialog.new()
 	clue_dialog.title = "Undiscovered Note"
+	clue_dialog.add_to_group("clock_pause")
 	add_child(clue_dialog)
 
 	for page_index in ANIMAL_CLUES:
@@ -484,9 +491,11 @@ func _on_regular_line_changed() -> void:
 	)
 
 
-
 func _on_time_changed() -> void:
 	update_bell_appearance()
+
+	if is_instance_valid(clock_label):
+		clock_label.text = GameClock.get_time_string()
 
 
 func update_bell_appearance() -> void:

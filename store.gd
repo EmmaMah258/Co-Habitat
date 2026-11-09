@@ -19,6 +19,14 @@ const EXIT_BEHIND_LINE_PROGRESS: float = 0.42
 
 var clock_label: Label
 
+const RESTOCK_TUTORIAL_IMAGE: String = (
+	"res://assets/ui/restock.png"
+)
+
+const BELL_TUTORIAL_IMAGE: String = (
+	"res://assets/ui/bell.png"
+)
+
 # ==================================================
 # INITIALIZATION
 # ==================================================
@@ -105,17 +113,35 @@ func _ready() -> void:
 	)
 
 	
-	# Add help button and first-time welcome.
-	TutorialGuide.add_help_button(
-		self, "Store Guide", STORE_HELP_TEXT
+	# Picture-led Store help.
+	TutorialGuide.add_visual_help_button(
+		self,
+		"Store Guide",
+		[
+			{
+				"icon": "res://assets/ui/restock.png",
+				"title": "Restock",
+				"text": "Tap the red ! above an empty shelf."
+			},
+			{
+				"icon": "res://assets/store/open_sign.png",
+				"title": "Open / close",
+				"text": "Tap the sign on the doors."
+			},
+			{
+				"icon": "res://assets/ui/bell.png",
+				"title": "Customers",
+				"text": "Tap a customer when the bell appears."
+			}
+		]
 	)
 
 	if tutorial_step == TutorialStep.RESTOCK:
-		TutorialGuide.show_once(
+		TutorialGuide.show_once_visual(
 			self,
-			"welcome_store",
+			"welcome_store_visual_v2",
 			"Welcome to Co-Habitat!",
-			STORE_WELCOME_TEXT
+			STORE_WELCOME_CARDS
 		)
 	
 	# Prepare the discovery popup
@@ -129,6 +155,12 @@ func _ready() -> void:
 	habitat_build_button.z_index = 50
 
 	setup_register_sale_label()
+	
+	# Also show the introduction if Emma and Grant
+	# reached the counter while we were away.
+	call_deferred(
+		"_show_day0_habitat_customer_intro"
+	)
 	
 func _exit_tree() -> void:
 	if (
@@ -450,8 +482,54 @@ func get_exit_transform(progress: float) -> Dictionary:
 # QUEUE NOTIFICATIONS
 # ==================================================
 
+
 func _on_regular_customer_line_changed() -> void:
 	update_regular_customer_visuals()
+
+	# Check whether the Day 0 habitat customers
+	# have reached the counter.
+	call_deferred(
+		"_show_day0_habitat_customer_intro"
+	)
+
+
+# ==========================================
+# FIRST HABITAT CUSTOMER POPUP
+# ==========================================
+
+func _show_day0_habitat_customer_intro() -> void:
+
+	if not is_inside_tree():
+		return
+
+	# Only show for Toni's Day 0 order.
+	if GameClock.get_day() != 0:
+		return
+
+	# Wait until the customers reach the counter.
+	if not CustomerLine.front_is_habitat():
+		return
+
+	if CustomerLine.customers.is_empty():
+		return
+
+	var front: Dictionary = CustomerLine.customers[0]
+
+	if int(front.get("request_day", -1)) != 0:
+		return
+
+	# Don't overlap another illustrated tutorial.
+	if has_node("TutorialVisualCard"):
+		return
+
+	# Show the same style as the first customer popup.
+	TutorialGuide.show_once_visual(
+		self,
+		"day0_habitat_counter_intro_v1",
+		"Your First Habitat Order!",
+		DAY0_HABITAT_CUSTOMER_CARDS
+	)
+
 
 
 # ==================================================
@@ -810,33 +888,40 @@ enum TutorialStep {
 var tutorial_step: int = TutorialStep.RESTOCK
 
 
-const STORE_WELCOME_TEXT = """Welcome to Co-Habitat! You're in charge of a little pet supply store.
-
-First, tap a red ! above an empty shelf to restock it. Then click the sign on the doors to open your shop.
-
-Restocking costs $5 per shelf and takes 5 in-game minutes, so spend wisely!
-
-Customers walk to the counter, even while you're looking at another screen. A bell will appear once someone reaches the counter.
-
-Help customers to earn money and discover animal-care clues. Your Critter Notebook keeps track of what you've learned!"""
-
-
-const STORE_HELP_TEXT = """STORE BASICS
-
-1. Tap a red ! to restock an empty shelf. Each shelf costs $5 and takes 5 in-game minutes.
-2. Click the door sign to open or close your shop.
-3. A customer may arrive while you're visiting another screen.
-4. When a customer reaches the counter, a bell appears. Click the customer to complete the sale.
-5. Sales earn money and may teach you something new for your Critter Notebook.
-
-The balance in the top right shows the money available to your store."""
+const STORE_WELCOME_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/restock.png",
+		"title": "Restock a shelf",
+		"text": "Tap the red ! • costs $5."
+	},
+	{
+		"icon": "res://assets/store/open_sign.png",
+		"title": "Open your shop",
+		"text": "Tap the door sign."
+	}
+]
 
 
-const CUSTOMER_HELP_TEXT = """Your first customer has reached the counter!
+const STORE_CUSTOMER_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/buy.png",
+		"title": "A customer is ready!",
+		"text": "Tap the customer to help them."
+	}
+]
 
-The bell appears only after someone finishes walking up. Tap the customer to complete their purchase.
 
-You can explore your Notebook or Habitat while a customer is still walking. They'll keep approaching the counter in the background."""
+# ==========================================
+# DAY 0 HABITAT ORDER TUTORIAL
+# ==========================================
+
+const DAY0_HABITAT_CUSTOMER_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/create.png",
+		"title": "Accept the order",
+		"text": "Tap the blue paw above them to get started!"
+	}
+]
 
 
 @onready var tutorial_label: Label = get_node_or_null("TutorialLabel") as Label
@@ -1297,11 +1382,51 @@ func try_restock_shelf(
 	tutorial_shelf_restocked()
 
 
+# ==========================================
+# PREVENT CLOSING THROUGH CUSTOMERS
+# ==========================================
+
+func _counter_customer_is_waiting() -> bool:
+
+	# Day 0 tutorial customer.
+	var tutorial_customer_ready: bool = (
+		GameClock.get_day() == 0
+		and not tutorial_customer_served
+		and customer_motion_state == CustomerMotion.WAITING
+		and customer_image.visible
+	)
+
+	# Regular customers and habitat-order customers.
+	return (
+		tutorial_customer_ready
+		or CustomerLine.front_ready()
+	)
+
+
+func _update_open_toggle_clickability() -> void:
+
+	# Don't let clicks pass through a waiting
+	# customer and activate the store sign.
+	open_toggle.mouse_filter = (
+		Control.MOUSE_FILTER_IGNORE
+		if _counter_customer_is_waiting()
+		else Control.MOUSE_FILTER_STOP
+	)
+
 # ==================================================
 # OPEN / CLOSED STORE TOGGLE
 # ==================================================
 
 func _on_open_toggle_toggled(toggled_on: bool) -> void:
+
+	# Do not close the store while someone
+	# is waiting at the counter.
+	if not toggled_on and _counter_customer_is_waiting():
+
+		open_toggle.set_pressed_no_signal(true)
+		update_open_toggle_appearance()
+
+		return
 
 	update_open_toggle_appearance()
 	# DAY 0: Prevent opening before restocking.
@@ -1319,7 +1444,7 @@ func _on_open_toggle_toggled(toggled_on: bool) -> void:
 		tutorial_label.show()
 		
 		tutorial_label.text = (
-		    "Stock a shelf first! Tap any red ! before opening."
+			"Restock a shelf before opening."
 		)
 
 		update_next_day_button()
@@ -1602,7 +1727,7 @@ func update_tutorial_hint() -> void:
 
 		TutorialStep.RESTOCK:
 			tutorial_label.text = (
-				"DAY 0: Tap a red ! to restock an empty shelf."
+				"DAY 0: Tap a red ! to restock a shelf."
 			)
 
 		TutorialStep.OPEN_STORE:
@@ -1808,11 +1933,11 @@ func restore_customer_at_counter() -> void:
 	
 	update_tutorial_hint()
 
-	TutorialGuide.show_once(
+	TutorialGuide.show_once_visual(
 		self,
-		"counter_customer",
+		"counter_customer_visual_v2",
 		"Your First Customer!",
-		CUSTOMER_HELP_TEXT
+		STORE_CUSTOMER_CARDS
 	)
 
 
@@ -1980,6 +2105,7 @@ func set_customer_exit_progress(progress: float) -> void:
 
 func _process(delta: float) -> void:
 	update_regular_customer_visuals()
+	_update_open_toggle_clickability()
 	
 	if (
 		customer_motion_state != CustomerMotion.ENTERING
@@ -2025,11 +2151,11 @@ func on_customer_walk_finished() -> void:
 		
 		update_tutorial_hint()
 
-		TutorialGuide.show_once(
+		TutorialGuide.show_once_visual(
 			self,
-			"counter_customer",
+			"counter_customer_visual_v2",
 			"Your First Customer!",
-			CUSTOMER_HELP_TEXT
+			STORE_CUSTOMER_CARDS
 		)
 
 

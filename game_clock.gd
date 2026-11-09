@@ -68,16 +68,38 @@ func _process(delta: float) -> void:
 	):
 		return
 
-	# Pause during tutorials, dialogs, and grading.
+
+	# Pause during the actual Pause screen.
+	if get_tree().paused:
+		return
+
+	# Pause the in-game clock while any popup is open.
 	for popup in get_tree().get_nodes_in_group("clock_pause"):
 
-		if popup is Window and popup.visible:
-			return
+		if not is_instance_valid(popup):
+			continue
 
-		if popup is Control and popup.visible:
-			return
+		if popup.is_queued_for_deletion():
+			continue
 
+		# Regular Godot popup windows.
+		if popup is Window:
+			if popup.visible:
+				return
+
+		# Custom illustrated popup layers.
+		elif popup is CanvasLayer:
+			if popup.visible:
+				return
+
+		# Custom popup controls and overlays.
+		elif popup is CanvasItem:
+			if popup.is_visible_in_tree():
+				return
+
+	# No popup is open. Keep time moving!
 	seconds_accumulator += delta
+
 
 	if seconds_accumulator < SECONDS_PER_GAME_MINUTE:
 		return
@@ -239,6 +261,55 @@ func get_time_string() -> String:
 		period
 	]
 
+
+# ==================================================
+# SHARED CLOCK DISPLAY
+# ==================================================
+# Gives gameplay screens the same clock as Store.
+
+func create_clock_label(screen: Control) -> Label:
+
+	var label := Label.new()
+
+	label.name = "ClockLabel"
+	label.position = Vector2(982, 72)
+	label.size = Vector2(270, 36)
+
+	label.horizontal_alignment = (
+		HORIZONTAL_ALIGNMENT_RIGHT
+	)
+
+	label.mouse_filter = (
+		Control.MOUSE_FILTER_IGNORE
+	)
+
+	# Keep the clock above artwork without
+	# covering the navigation buttons.
+	label.z_as_relative = false
+	label.z_index = 60
+
+	label.add_theme_font_size_override(
+		"font_size", 24
+	)
+
+	label.add_theme_color_override(
+		"font_color", Color.WHITE
+	)
+
+	label.add_theme_color_override(
+		"font_outline_color", Color.BLACK
+	)
+
+	label.add_theme_constant_override(
+		"outline_size", 4
+	)
+
+	screen.add_child(label)
+
+	# Show the correct time immediately.
+	label.text = get_time_string()
+
+	return label
 
 # ==================================================
 # SAVE CLOCK

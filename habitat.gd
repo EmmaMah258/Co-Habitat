@@ -1,5 +1,7 @@
 extends Control
 
+var clock_label: Label
+
 @onready var balance_label: Label = $BalanceLabel
 @onready var bell_notification: TextureButton = $BellNotification
 
@@ -39,11 +41,14 @@ const HABITAT_SAVE_PATH = "user://habitat_state.cfg"
 
 const HABITAT_HELP_TEXT = """HABITAT BUILDER
 
-Different animals need different living spaces, so choosing an enclosure is an important first step.
+1. Pick a long or tall tank.
+2. Open the tank and add substrate.
+3. Tap Flip to build.
+4. Tap Items to buy or place habitat items.
 
-You can choose a long or tall tank. Read the confirmation carefully: once you confirm a tank, that choice is saved and cannot be changed for this habitat.
+Need help? Check the Notebook for animal-care clues.
 
-Need animal-care ideas? Visit the Notebook to learn about hides, water, heat, plants, and other needs. """
+Tank choice is permanent for this habitat."""
 
 
 var selected_tank: String = ""
@@ -59,6 +64,7 @@ func _ready() -> void:
 		_on_regular_line_changed
 	)
 	GameClock.time_changed.connect(_on_time_changed)
+	clock_label = GameClock.create_clock_label(self)
 	tank_confirmation_dialog.add_to_group("clock_pause")
 	update_balance_label()
 	update_bell_appearance()
@@ -122,12 +128,34 @@ func _ready() -> void:
 		# so it gets priority for mouse input too.
 		move_child(bell, get_child_count() - 1)
 
-	TutorialGuide.add_help_button(
+
+	TutorialGuide.add_visual_help_button(
 		self,
 		"Habitat Guide",
-		HABITAT_HELP_TEXT
+		[
+			{
+				"icon": "res://assets/ui/restock.png",
+				"title": "Add substrate",
+				"text": "Open your tank and tap Restock."
+			},
+			{
+				"icon": "res://assets/ui/Habitat/Flip_Selected.png",
+				"title": "Flip your tank",
+				"text": "Open the building grid."
+			},
+			{
+				"icon": "res://assets/ui/Habitat/Items_Selected.png",
+				"title": "Choose items",
+				"text": "Buy supplies and place them."
+			}
+		],
+		"Use + and - to change height layers."
 	)
-	var help_button: Control = get_node("TutorialHelpButton")
+
+	var help_button: Control = get_node(
+		"TutorialHelpButton"
+	)
+
 	help_button.z_as_relative = false
 	help_button.z_index = 90
 
@@ -137,15 +165,11 @@ func _ready() -> void:
 			"No Custom Habitat Orders",
 			"Wait until a customer orders a custom habitat!"
 		)
-	else:
-		TutorialGuide.show_once(
-			self,
-			"first_habitat",
-			"Welcome to the Habitat Builder!",
-			HABITAT_HELP_TEXT
-		)
-	# Show customer requirements before choosing a tank.
+
+	# Show the customer's requirements before tank selection.
+	# The new visual tutorial appears on the first Day 0 Flip.
 	call_deferred("_show_pre_tank_order_popup")
+
 
 # ==================================================
 # SHOW CUSTOMER REQUEST BEFORE TANK SELECTION
@@ -216,10 +240,11 @@ func _on_regular_line_changed() -> void:
 		CustomerAlerts.customer_waiting
 	)
 
-
-
 func _on_time_changed() -> void:
 	update_bell_appearance()
+
+	if is_instance_valid(clock_label):
+		clock_label.text = GameClock.get_time_string()
 
 func update_bell_appearance() -> void:
 	bell_notification.texture_normal = bell_texture
@@ -471,8 +496,8 @@ func setup_order_notes_button() -> void:
 	view_order_button = Button.new()
 
 	view_order_button.name = "ViewOrderButton"
-	view_order_button.text = "Order Request"
-	view_order_button.size = Vector2(124, 46)
+	view_order_button.text = "View Order"
+	view_order_button.size = Vector2(140, 46)
 
 	view_order_button.tooltip_text = (
 		"Review the customer's habitat request."
@@ -501,30 +526,21 @@ func _position_view_order_button() -> void:
 	if not is_instance_valid(view_order_button):
 		return
 
-	view_order_button.size = Vector2(156, 46)
+	view_order_button.size = Vector2(124, 46)
 
-	# Always center horizontally.
-	var center_x: float = (
-		1280.0 - view_order_button.size.x
-	) / 2.0
+	# Long tank: buttons on the far left.
+	if selected_tank == "long":
+		view_order_button.position = Vector2(10, 445)
 
-	if selected_tank in ["long", "tall"]:
+	# Tall tank: buttons beside the enclosure.
+	elif selected_tank == "tall":
+		view_order_button.position = Vector2(245, 445)
 
-		# Between Flip and Items in the bottom toolbar.
-		view_order_button.position = Vector2(
-			center_x,
-			666.0
-		)
-
+	# Before choosing a tank, keep View Order
+	# centered above the selection area.
 	else:
-
-		# While choosing a tank, keep the button
-		# on the empty wall above the enclosures.
-		view_order_button.position = Vector2(
-			center_x,
-			160.0
-		)
-	
+		view_order_button.position = Vector2(578, 160)
+		
 # ==================================================
 # VIEW CUSTOMER HABITAT ORDER
 # ==================================================
@@ -561,7 +577,7 @@ func _on_shop_button_mouse_exited() -> void:
 func _on_habitat_button_mouse_entered() -> void:
 	$HabitatHover.show()
 func _on_habitat_button_mouse_exited() -> void:
-	$HabitatHover.hide()
+	$HabitatHover.show()
 func _on_notes_button_mouse_entered() -> void:
 	$NotesHover.show()
 func _on_notes_button_mouse_exited() -> void:

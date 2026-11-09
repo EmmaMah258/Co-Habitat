@@ -1,6 +1,8 @@
 
 extends Control
 
+var clock_label: Label
+
 const HABITAT_GRADING = preload(
 	"res://habitat_grading.gd"
 )
@@ -11,34 +13,32 @@ const HABITAT_GRADE_DISPLAY = preload(
 
 var order_clue_labels: Array[Label] = []
 
-const FIRST_ORDER_TUTORIAL: String = """Emma: Hi! This is Toni, our ball python! We'd love a cozy little home for him.
+const FIRST_ORDER_TUTORIAL: String = """Emma: This is Toni, our ball python!
 
-Grant: He needs a good hiding place, fresh water, and somewhere safe to stay warm.
+Grant: He needs hides, water, and heat.
 
-Here's how custom habitats work:
+How to build:
+1. Read the order
+2. Pick a tank
+3. Add substrate
+4. Tap Flip
+5. Tap Items
 
-1. Read the customer's three requirements.
-2. Choose a long or tall tank. Your choice is permanent!
-3. Open the tank and use Restock to add substrate.
-4. Click Flip to place hides, bowls, heating, and other supplies.
-5. Check your Notebook if you need animal-care clues!
-
-You can come back and review this order anytime.
+You can return to this order anytime.
 
 Ready? Let's build Toni's home!"""
 
 
 const ORDER_HELP_TEXT: String = """CUSTOM HABITAT ORDERS
 
-Every customer has three habitat requirements.
+Read the 3 requests.
+Pick a tank.
+Add substrate.
+Use Flip and Items to build.
 
-Read their order carefully before building!
+Need help? Check the Notebook.
 
-Choose a tank, add substrate, then use Flip and Items to arrange their supplies.
-
-Your Notebook has animal-care clues if you need help.
-
-You can return to this order screen anytime."""
+You can return to this order anytime."""
 
 # ==================================================
 # CUSTOMER ORDER SCREEN
@@ -65,6 +65,9 @@ var submit_dialog: ConfirmationDialog
 
 func _ready() -> void:
 
+	clock_label = GameClock.create_clock_label(self)
+	GameClock.time_changed.connect(_update_clock_label)
+	
 	# Use the existing scene artwork instead of
 	# adding duplicate full-screen images.
 	setup_scene_art()
@@ -72,6 +75,26 @@ func _ready() -> void:
 	# Keep navigation buttons and hovers above
 	# all customer artwork.
 	setup_navigation_hovers()
+
+	# Keep Habitat highlighted on the customer order screen.
+	$HabitatHover.texture = preload(
+		"res://assets/ui/Habitat/here_habitat.png"
+	)
+
+	# The navigation setup normally hides hover images
+	# when the mouse leaves. Disable that for Habitat.
+	var hide_habitat_hover := Callable(
+		$HabitatHover, "hide"
+	)
+
+	if $HabitatButton.mouse_exited.is_connected(
+		hide_habitat_hover
+	):
+		$HabitatButton.mouse_exited.disconnect(
+			hide_habitat_hover
+		)
+
+	$HabitatHover.show()
 
 	var order: Dictionary = (
 		HabitatRequests.get_active_request()
@@ -946,3 +969,7 @@ func _on_next_day_button_pressed() -> void:
 	SceneManager.go_to(
 		"res://end_of_day.tscn"
 	)
+
+func _update_clock_label() -> void:
+	if is_instance_valid(clock_label):
+		clock_label.text = GameClock.get_time_string()

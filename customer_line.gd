@@ -118,10 +118,6 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 
-	for popup in get_tree().get_nodes_in_group("clock_pause"):
-		if popup is Window and popup.visible:
-			return
-
 	# Continue the Day 0 tutorial departure
 	# even while visiting another gameplay screen.
 	update_tutorial_exit_offscreen(delta)

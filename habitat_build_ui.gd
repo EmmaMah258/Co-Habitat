@@ -23,6 +23,9 @@ var check_habitat_button: Button
 var inventory_button: Button
 var inventory_popup: PopupPanel
 var inventory_rows: VBoxContainer
+var view_side_label: Label
+var layer_preview_panel: Panel
+var layer_preview_segments: Array[ColorRect] = []
 
 var return_all_button: Button
 var return_all_dialog: ConfirmationDialog
@@ -362,6 +365,18 @@ func _create_ui() -> void:
 
 	add_child(hint_label)
 
+	# View label at the top of the habitat.
+	view_side_label = Label.new()
+	view_side_label.position = Vector2(540, 72)
+	view_side_label.size = Vector2(200, 36)
+	view_side_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	view_side_label.add_theme_font_size_override("font_size", 24)
+	view_side_label.add_theme_color_override("font_color", Color("#FFE6B3"))
+	view_side_label.add_theme_color_override("font_outline_color", Color("#29201C"))
+	view_side_label.add_theme_constant_override("outline_size", 4)
+	view_side_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(view_side_label)
+	
 	# Grid: only visible while flipped.
 	floor_grid = GridContainer.new()
 
@@ -413,6 +428,19 @@ func _create_ui() -> void:
 		_change_layer.bind(-1)
 	)
 
+	layer_preview_panel = Panel.new()
+	layer_preview_panel.size = Vector2(82, 124)
+	layer_preview_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var preview_style := StyleBoxFlat.new()
+	preview_style.bg_color = Color(0, 0, 0, 0.18)
+	preview_style.border_color = Color("#29201C")
+	preview_style.set_border_width_all(3)
+	preview_style.set_corner_radius_all(8)
+	layer_preview_panel.add_theme_stylebox_override("panel", preview_style)
+
+	add_child(layer_preview_panel)
+	
 	# Return an already-placed item to inventory.
 	return_item_button = Button.new()
 
@@ -487,17 +515,24 @@ func _create_ui() -> void:
 	# The ONLY Check Habitat button. It is visible on the flipped grid.
 	check_habitat_button = Button.new()
 	check_habitat_button.name = "CheckHabitatButton"
-	check_habitat_button.text = "Check\nHabitat"
-	check_habitat_button.size = Vector2(122, 62)
+	check_habitat_button.text = "Check Build"
+	check_habitat_button.size = Vector2(124, 46)
 	check_habitat_button.tooltip_text = (
 		"Preview your Want and Need scores without submitting."
 	)
 	habitat_screen.call(
 		"style_habitat_action_button", check_habitat_button, true
 	)
+	# Keep Check Build above the habitat interface.
+	check_habitat_button.z_as_relative = false
+	check_habitat_button.z_index = 60
+
 	check_habitat_button.visible = false
 	add_child(check_habitat_button)
-	check_habitat_button.pressed.connect(_on_check_habitat_pressed)
+
+	check_habitat_button.pressed.connect(
+		_on_check_habitat_pressed
+	)
 
 	# ==================================================
 	# RETURN ALL ITEMS BUTTON
@@ -712,6 +747,11 @@ func refresh() -> void:
 
 	floor_grid.visible = is_flipped
 
+	view_side_label.visible = true
+	view_side_label.text = (
+		"Back Wall" if is_flipped else ""
+	)
+
 	layer_label.visible = is_flipped
 	layer_up_button.visible = is_flipped
 	layer_down_button.visible = is_flipped
@@ -729,6 +769,7 @@ func refresh() -> void:
 	# Only show Check Habitat and Inventory in the flipped builder.
 	check_habitat_button.visible = is_flipped
 	inventory_button.visible = is_flipped
+	layer_preview_panel.visible = is_flipped
 
 	return_all_button.visible = (
 		is_flipped
@@ -744,9 +785,9 @@ func refresh() -> void:
 
 	elif not is_open:
 		hint_label.text = (
-			"Click the tank to open its doors!"
+			"Click the tank to open it."
 			if not has_substrate
-			else "Click the tank to open, or Flip to build!"
+			else "Click the tank to open it, or Flip to build."
 		)
 
 	elif not has_substrate:
@@ -756,7 +797,7 @@ func refresh() -> void:
 
 	else:
 		hint_label.text = (
-			"Ready to build! Click Flip to use the grid."
+			"Ready to build! Click Flip."
 		)
 		
 	queue_redraw()
@@ -842,6 +883,13 @@ func _on_flip_pressed() -> void:
 	is_flipped = not is_flipped
 	refresh()
 
+	if is_flipped:
+		TutorialGuide.show_once_any_day(
+			habitat_screen,
+			"builder_start_with_items",
+			"Start Building",
+			"Tap Items to place things in the habitat."
+		)
 
 # ==================================================
 # CHECK HABITAT (POPUP ONLY - NO SUBMISSION)
@@ -947,31 +995,39 @@ func _setup_grid() -> void:
 		else 936.0
 	)
 
-	# Check Habitat stays LEFT of the tank, never on a grid cell.
+	# Place Check Build below View Order,
+	# outside the enclosure grid.
 	check_habitat_button.position = (
-		Vector2(10, 445) if tank_type == "long"
-		else Vector2(245, 445)
+		Vector2(10, 505)
+		if tank_type == "long"
+		else Vector2(245, 505)
 	)
 
 	# Height label.
 	layer_label.position = Vector2(
-		panel_x, 270.0
+		panel_x, 250.0
 	)
 
 	layer_label.size = Vector2(124, 30)
 
+	# Little layer preview above the buttons.
+	layer_preview_panel.position = Vector2(
+		panel_x + 20.0, 118.0
+	)
+	_rebuild_layer_preview()
+
 	# Side-by-side layer buttons.
 	layer_up_button.position = Vector2(
-		panel_x, 310.0
+		panel_x, 290.0
 	)
 
 	layer_down_button.position = Vector2(
-		panel_x + 66.0, 310.0
+		panel_x + 66.0, 290.0
 	)
 
 	# Return Item underneath.
 	return_item_button.position = Vector2(
-		panel_x, 385.0
+		panel_x, 365.0
 	)
 
 	# Both buttons share the same location, but
@@ -982,18 +1038,64 @@ func _setup_grid() -> void:
 
 	inventory_button.position = Vector2(
 		panel_x,
-		445.0
+		425.0
 	)
 
 	# Return All underneath Inventory.
 	return_all_button.position = Vector2(
 		panel_x,
-		505.0
+		485.0
 	)
 
 	_update_grid_ui()
 
+func _rebuild_layer_preview() -> void:
 
+	for child in layer_preview_panel.get_children():
+		layer_preview_panel.remove_child(child)
+		child.queue_free()
+
+	layer_preview_segments.clear()
+
+	var container := VBoxContainer.new()
+	container.position = Vector2(12, 10)
+	container.size = Vector2(58, 96)
+	container.add_theme_constant_override("separation", 3)
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer_preview_panel.add_child(container)
+
+	for layer_index in range(grid_size.z - 1, -1, -1):
+		var segment := ColorRect.new()
+		segment.custom_minimum_size = Vector2(58, 1)
+		segment.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		segment.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		container.add_child(segment)
+		layer_preview_segments.append(segment)
+
+	var substrate_strip := ColorRect.new()
+	substrate_strip.position = Vector2(12, 108)
+	substrate_strip.size = Vector2(58, 6)
+	substrate_strip.color = Color("#8D5A34")
+	substrate_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer_preview_panel.add_child(substrate_strip)
+
+	_update_layer_preview()
+
+
+func _update_layer_preview() -> void:
+
+	if not is_instance_valid(layer_preview_panel):
+		return
+
+	for index in range(layer_preview_segments.size()):
+		var segment: ColorRect = layer_preview_segments[index]
+		var layer_number: int = grid_size.z - 1 - index
+
+		segment.color = (
+			Color("#F5CE86")
+			if layer_number == current_layer
+			else Color(1, 1, 1, 0.18)
+		)
 
 # ==================================================
 # CELL SELECTION AND ITEM PLACEMENT
@@ -1097,6 +1199,7 @@ func _update_grid_ui() -> void:
 	
 	check_habitat_button.visible = is_flipped
 	inventory_button.visible = is_flipped
+	layer_preview_panel.visible = is_flipped
 
 	return_all_button.visible = (
 		is_flipped
@@ -1138,6 +1241,7 @@ func _update_grid_ui() -> void:
 		)
 
 	_update_cell_styles()
+	_update_layer_preview()
 	queue_redraw()
 
 # ==================================================
@@ -3560,6 +3664,7 @@ func _create_inventory_popup() -> void:
 
 	inventory_popup = PopupPanel.new()
 	inventory_popup.name = "BuilderInventoryPopup"
+	inventory_popup.add_to_group("clock_pause")
 
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color("#F1E6D1")

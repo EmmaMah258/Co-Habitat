@@ -18,6 +18,7 @@ var history: Array[String] = []
 var habitat_items_category: int = 0
 var habitat_items_index: int = 0
 var habitat_items_variants: Dictionary = {}
+var habitat_items_scroll_index: int = 0
 
 # ==================================================
 # ITEM WAITING TO BE PLACED

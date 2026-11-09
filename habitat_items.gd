@@ -60,6 +60,15 @@ var selected_variants: Dictionary = {}
 
 var selected_item_index: int = 0
 
+# First item currently displayed in the carousel.
+# This is independent of the selected item.
+var carousel_start_index: int = 0
+
+# Mouse and touchscreen swipe tracking.
+var carousel_drag_start: Vector2 = Vector2.ZERO
+var carousel_dragging: bool = false
+var carousel_swipe_consumed: bool = false
+
 # Cache previews so we don't process the same
 # artwork repeatedly while switching categories.
 var preview_cache: Dictionary = {}
@@ -793,6 +802,7 @@ func _ready() -> void:
 func _show_category(index: int) -> void:
 	current_category = index
 	selected_item_index = 0
+	carousel_start_index = 0
 
 	background.texture = CATEGORY_TEXTURES[index]
 
@@ -1056,9 +1066,8 @@ func _refresh_item_slots() -> void:
 
 		var slot: TextureButton = item_slots[slot_index]
 
-		# Wrap around endlessly!
 		var item_index: int = (
-			selected_item_index + slot_index
+			carousel_start_index + slot_index
 		) % items.size()
 
 		var filename: String = str(items[item_index])
@@ -1117,12 +1126,13 @@ func _on_previous_button_pressed() -> void:
 	if items.is_empty():
 		return
 
-	selected_item_index = (
-		selected_item_index - 1 + items.size()
-	) % items.size()
+	carousel_start_index = posmod(
+		carousel_start_index - 1,
+		items.size()
+	)
 
+	_keep_carousel_selection_visible()
 	_refresh_item_slots()
-
 
 # ==================================================
 # RIGHT ARROW
@@ -1135,15 +1145,31 @@ func _on_next_button_pressed() -> void:
 	if items.is_empty():
 		return
 
-	selected_item_index = (
-		selected_item_index + 1
-	) % items.size()
+	carousel_start_index = posmod(
+		carousel_start_index + 1,
+		items.size()
+	)
 
+	_keep_carousel_selection_visible()
 	_refresh_item_slots()
 
+func _keep_carousel_selection_visible() -> void:
 
+	var items: Array = ITEM_CATALOG[current_category]
 
+	if items.is_empty():
+		return
 
+	# If the selected item scrolls out of view,
+	# select the first visible item instead.
+	var distance: int = posmod(
+		selected_item_index - carousel_start_index,
+		items.size()
+	)
+
+	if distance >= ITEMS_PER_PAGE:
+		selected_item_index = carousel_start_index
+		
 # ==================================================
 # GET CURRENTLY SELECTED ITEM
 # ==================================================
@@ -1924,6 +1950,11 @@ func _restore_item_browser() -> void:
 
 	background.texture = CATEGORY_TEXTURES[current_category]
 
+	carousel_start_index = posmod(
+		SceneManager.habitat_items_scroll_index,
+		maxi(1, items.size())
+	)
+
 	_refresh_item_slots()
 
 
@@ -1940,6 +1971,9 @@ func _exit_tree() -> void:
 		selected_variants.duplicate(true)
 	)
 
+	SceneManager.habitat_items_scroll_index = (
+		carousel_start_index
+	)
 
 # ==================================================
 # SELECT ONE OF THE FIVE VISIBLE ITEMS
@@ -1947,17 +1981,118 @@ func _exit_tree() -> void:
 
 func _on_item_slot_selected(slot_index: int) -> void:
 
+	# A swipe should scroll, not select an item.
+	if carousel_swipe_consumed:
+		return
+
 	var items: Array = ITEM_CATALOG[current_category]
 
 	if items.is_empty():
 		return
 
+	# Select the clicked item without scrolling.
 	selected_item_index = (
-		selected_item_index + slot_index
+		carousel_start_index + slot_index
 	) % items.size()
 
 	_refresh_item_slots()
-	
+
+
+# ==========================================
+# SWIPE / DRAG ITEM CAROUSEL
+# ==========================================
+
+func _input(event: InputEvent) -> void:
+
+	# Desktop mouse dragging.
+	if event is InputEventMouseButton:
+
+		if event.button_index != MOUSE_BUTTON_LEFT:
+			return
+
+		if event.pressed:
+			_begin_carousel_drag(event.position)
+		else:
+			_end_carousel_drag(event.position)
+
+	# Touchscreen swiping.
+	elif event is InputEventScreenTouch:
+
+		if event.pressed:
+			_begin_carousel_drag(event.position)
+		else:
+			_end_carousel_drag(event.position)
+
+
+func _begin_carousel_drag(point: Vector2) -> void:
+
+	carousel_dragging = false
+
+	# Only start dragging when touching an item.
+	for slot in item_slots:
+
+		if (
+			slot.visible
+			and slot.get_global_rect().has_point(point)
+		):
+			carousel_drag_start = point
+			carousel_dragging = true
+			return
+
+
+func _end_carousel_drag(point: Vector2) -> void:
+
+	if not carousel_dragging:
+		return
+
+	carousel_dragging = false
+
+	var distance: float = (
+		point.x - carousel_drag_start.x
+	)
+
+	# Small movements count as clicks.
+	if absf(distance) < 70.0:
+		return
+
+	var items: Array = ITEM_CATALOG[current_category]
+
+	if items.size() <= 1:
+		return
+
+	# Don't select an item when scrolling.
+	carousel_swipe_consumed = true
+
+	# Longer drags scroll more items.
+	var steps: int = clampi(
+		roundi(absf(distance) / 180.0),
+		1,
+		5
+	)
+
+	if distance < 0.0:
+		# Swipe left: see later items.
+		carousel_start_index = posmod(
+			carousel_start_index + steps,
+			items.size()
+		)
+	else:
+		# Swipe right: see earlier items.
+		carousel_start_index = posmod(
+			carousel_start_index - steps,
+			items.size()
+		)
+
+	_keep_carousel_selection_visible()
+	_refresh_item_slots()
+
+	# Reset after the release event finishes.
+	call_deferred("_reset_carousel_swipe")
+
+
+func _reset_carousel_swipe() -> void:
+	carousel_swipe_consumed = false
+
 # ==================================================
 # NAVIGATION HOVERS
 # ==================================================

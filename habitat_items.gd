@@ -72,7 +72,8 @@ var carousel_swipe_consumed: bool = false
 # Cache previews so we don't process the same
 # artwork repeatedly while switching categories.
 var preview_cache: Dictionary = {}
-
+# Cache card backgrounds with movable green selection.
+var selection_background_cache: Dictionary = {}
 # ==================================================
 # MULTIPLE COLOR AND STAR INDICATORS
 # ==================================================
@@ -448,7 +449,7 @@ const ITEM_DETAILS = {
 
 	"stick_rope.png": {
 		"name": "Rope Branch",
-		"description": "A taut rope that attaches to the walls of tall enclosures. Tall tanks only.",
+		"description": "A taut rope that attaches to the walls. Tall tanks only.",
 		"price_cents": 650,
 		"size": Vector3i(4, 1, 1)
 	},
@@ -815,7 +816,7 @@ func _preview_category(index: int) -> void:
 
 # Restore the actual selected category.
 func _restore_category() -> void:
-	background.texture = CATEGORY_TEXTURES[current_category]
+	_update_selected_card_background()
 
 
 # ==================================================
@@ -1048,6 +1049,128 @@ func _get_item_preview(
 
 
 # ==================================================
+# MOVE GREEN SELECTION WITHOUT MOVING ITEMS
+# ==================================================
+
+func _update_selected_card_background() -> void:
+
+	var items: Array = ITEM_CATALOG[current_category]
+
+	if items.is_empty():
+		return
+
+	# Find which of the five visible cards is selected.
+	var selected_slot: int = posmod(
+		selected_item_index - carousel_start_index,
+		items.size()
+	)
+
+	if selected_slot >= ITEMS_PER_PAGE:
+		return
+
+	# Original artwork already has the first card green.
+	if selected_slot == 0:
+		background.texture = CATEGORY_TEXTURES[current_category]
+		return
+
+	var cache_key: String = "%d_%d" % [
+		current_category,
+		selected_slot
+	]
+
+	# Reuse previously generated backgrounds.
+	if selection_background_cache.has(cache_key):
+		background.texture = selection_background_cache[cache_key]
+		return
+
+	var image: Image = (
+		CATEGORY_TEXTURES[current_category].get_image()
+	)
+
+	# Coordinates of the five existing card frames.
+	# These match the 1280 x 720 background artwork.
+	var card_areas: Array[Rect2i] = [
+		Rect2i(170, 238, 177, 211),
+		Rect2i(367, 238, 178, 211),
+		Rect2i(555, 238, 178, 211),
+		Rect2i(737, 238, 180, 211),
+		Rect2i(938, 238, 175, 211)
+	]
+
+	# First card becomes cream.
+	_recolor_item_card(
+		image,
+		card_areas[0],
+		false
+	)
+
+	# Selected card becomes green.
+	_recolor_item_card(
+		image,
+		card_areas[selected_slot],
+		true
+	)
+
+	var result := ImageTexture.create_from_image(image)
+
+	selection_background_cache[cache_key] = result
+	background.texture = result
+
+
+# ==================================================
+# RECOLOR AN EXISTING CARD
+# ==================================================
+
+func _recolor_item_card(
+	image: Image,
+	area: Rect2i,
+	make_green: bool
+) -> void:
+
+	var cream := Color8(245, 222, 193)
+	var cream_edge := Color8(226, 199, 163)
+
+	var green := Color8(35, 138, 77)
+	var green_edge := Color8(17, 112, 56)
+
+	var old_fill: Color = (
+		cream if make_green else green
+	)
+
+	var old_edge: Color = (
+		cream_edge if make_green else green_edge
+	)
+
+	var new_fill: Color = (
+		green if make_green else cream
+	)
+
+	var new_edge: Color = (
+		green_edge if make_green else cream_edge
+	)
+
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+
+			var pixel: Color = image.get_pixel(x, y)
+
+			# Match the artwork colors, including
+			# tiny differences along pixel edges.
+			if (
+				absf(pixel.r - old_fill.r) < 0.02
+				and absf(pixel.g - old_fill.g) < 0.02
+				and absf(pixel.b - old_fill.b) < 0.02
+			):
+				image.set_pixel(x, y, new_fill)
+
+			elif (
+				absf(pixel.r - old_edge.r) < 0.02
+				and absf(pixel.g - old_edge.g) < 0.02
+				and absf(pixel.b - old_edge.b) < 0.02
+			):
+				image.set_pixel(x, y, new_edge)
+
+# ==================================================
 # INFINITE ITEM CAROUSEL
 # ==================================================
 
@@ -1112,6 +1235,7 @@ func _refresh_item_slots() -> void:
 	previous_button.disabled = items.size() <= 1
 	next_button.disabled = items.size() <= 1
 
+	_update_selected_card_background()
 	_update_selected_item_info()
 
 

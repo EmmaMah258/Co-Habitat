@@ -155,7 +155,8 @@ func _ready() -> void:
 	habitat_build_button.z_index = 50
 
 	setup_register_sale_label()
-	
+	_create_debug_habitat_button() #REMOVE
+		
 	# Also show the introduction if Emma and Grant
 	# reached the counter while we were away.
 	call_deferred(
@@ -2876,3 +2877,96 @@ func _on_open_toggle_mouse_entered() -> void:
 
 func _on_open_toggle_mouse_exited() -> void:
 	update_open_toggle_appearance()
+
+
+# ==================================================
+# TEMPORARY DEBUG HABITAT BUTTON REMOVE
+# ==================================================
+
+func _create_debug_habitat_button() -> void:
+
+	# Hide the button in release builds.
+	if not OS.has_feature("debug"):
+		return
+
+	var button := Button.new()
+
+	button.name = "DebugNextHabitatButton"
+	button.text = "DEV: Next Habitat"
+
+	# Bottom left of the Store screen.
+	button.position = Vector2(18, 550)
+	button.size = Vector2(190, 45)
+
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_default_cursor_shape = (
+		Control.CURSOR_POINTING_HAND
+	)
+
+	# Keep the button above Store artwork.
+	button.z_as_relative = false
+	button.z_index = 90
+
+	# Temporary cream and green debug styling.
+	var style := StyleBoxFlat.new()
+
+	style.bg_color = Color("#F5CE86")
+	style.border_color = Color("#29201C")
+
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(9)
+
+	button.add_theme_stylebox_override(
+		"normal", style
+	)
+
+	var hover_style: StyleBoxFlat = (
+		style.duplicate() as StyleBoxFlat
+	)
+
+	hover_style.bg_color = Color("#65B780")
+
+	button.add_theme_stylebox_override(
+		"hover", hover_style
+	)
+
+	button.add_theme_color_override(
+		"font_color", Color("#29201C")
+	)
+
+	button.add_theme_color_override(
+		"font_hover_color", Color("#29201C")
+	)
+
+	add_child(button)
+
+	button.pressed.connect(
+		_on_debug_next_habitat_pressed
+	)
+
+
+# ==================================================
+# JUMP STRAIGHT INTO HABITAT BUILDING
+# ==================================================
+
+func _on_debug_next_habitat_pressed() -> void:
+
+	var order: Dictionary = (
+		HabitatRequests.debug_start_next_habitat()
+	)
+
+	if order.is_empty():
+		TutorialGuide.show_message(
+			self,
+			"No More Habitats!",
+			"All scheduled habitats are complete."
+		)
+		return
+
+	# Clear any unfinished item placement.
+	SceneManager.pending_habitat_item.clear()
+
+	# Go directly to the Habitat Builder.
+	SceneManager.go_to(
+		"res://habitat.tscn"
+	)

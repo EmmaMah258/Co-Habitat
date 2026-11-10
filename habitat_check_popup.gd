@@ -274,7 +274,14 @@ func _show_category(category: String) -> void:
 			var checks: Array = evaluation.get("care_checks", [])
 			var lines: String = ""
 			for i in range(mini(clues.size(), checks.size())):
+				# Unknown care information stays hidden.
+				if not HabitatRequests.is_order_requirement_known(
+					order, i
+				):
+					lines += "???: Read the clue in Notes\n"
+					continue
 				var status: String = "OK" if bool(checks[i]) else "MISSING"
+				
 				if i == 0 and str(order.get("animal_type", "")) in ["Ball Python", "Corn Snake"]:
 					status = "%d/%d hides" % [
 						int(evaluation.get("hide_count", 0)),

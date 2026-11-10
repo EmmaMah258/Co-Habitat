@@ -106,6 +106,15 @@ All sizes are measured in grid squares."""
 
 const ITEMS_PER_PAGE: int = 5
 
+# Items that only work in tall habitats.
+const TALL_ONLY_ITEMS: Array[String] = [
+	"stick_rope.png",
+	"stick_tallBrown.png",
+	"stick_tallGray.png",
+	"stick_vines.png",
+	"bowl_mister.png"
+]
+
 # Same order as CATEGORY_TEXTURES:
 # Hides, Sticks, Plants, Bowls, Heating, Decor.
 
@@ -153,18 +162,12 @@ const ITEM_CATALOG = [
 		"decor_hangingPlantGreen.png",
 		"decor_orchid.png",
 		"decor_stickyPlant_OB.png",
-		"decor_bigCrystal.png",
 		"decor_blackRock1.png",
-		"decor_blackRock2.png",
+		"decor_grayRock1.png",
+		"decor_leaf1.png",
 		"decor_blueBigMushroom.png",
 		"decor_blueLittleMushroom.png",
-		"decor_grayRock1.png",
-		"decor_grayRock2.png",
-		"decor_leaf1.png",
-		"decor_leaf2.png",
-		"decor_leaf3.png",
-		"decor_leaf4.png",
-		"decor_leaf5.png",
+		"decor_bigCrystal.png",
 		"decor_mushrooms.png",
 		"decor_smallCrystal.png",
 		"decor_fossil.png"
@@ -188,6 +191,88 @@ const VARIANT_SWATCHS = {
 
 const ITEM_VARIANTS = {
 
+	# ==========================================
+	# BLACK ROCK - STYLES A AND B
+	# ==========================================
+
+	"decor_blackRock1.png": [
+		{
+			"id": "a",
+			"name": "A",
+			"swatch": "#454545",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 400
+		},
+		{
+			"id": "b",
+			"name": "B",
+			"swatch": "#696969",
+			"source_filename": "decor_blackRock2.png",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 450
+		}
+	],
+
+	# ==========================================
+	# GRAY ROCK - STYLES A AND B
+	# ==========================================
+
+	"decor_grayRock1.png": [
+		{
+			"id": "a",
+			"name": "A",
+			"swatch": "#A7A7A7",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 350
+		},
+		{
+			"id": "b",
+			"name": "B",
+			"swatch": "#C2C2C2",
+			"source_filename": "decor_grayRock2.png",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 450
+		}
+	],
+
+	# ==========================================
+	# DECORATIVE LEAVES - STYLES A THROUGH E
+	# ==========================================
+
+	"decor_leaf1.png": [
+		{
+			"id": "a",
+			"name": "A",
+			"swatch": "#AF945E",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 200
+		},
+		{
+			"id": "b",
+			"name": "B",
+			"swatch": "#A98A59",
+			"source_filename": "decor_leaf2.png",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 250
+		},
+		{
+			"id": "c",
+			"name": "C",
+			"swatch": "#987F4D",
+			"source_filename": "decor_leaf3.png",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 250
+		},
+		{
+			"id": "d",
+			"name": "D",
+			"swatch": "#B49A66",
+			"source_filename": "decor_leaf4.png",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 300
+		}
+	],
+	
 	"stick_bound.png": [
 		{
 			"id": "plain",
@@ -560,7 +645,7 @@ const ITEM_DETAILS = {
 
 	"bowl_mister.png": {
 		"name": "Misting System",
-		"description": "A convenient system for misting a habitat. Tall tanks and single location placement,",
+		"description": "Mists a tall habitat from a fixed mounting spot.",
 		"price_cents": 1400,
 		"size": Vector3i(1, 1, 2)
 	},
@@ -610,20 +695,6 @@ const ITEM_DETAILS = {
 		"size": Vector3i(2, 2, 2)
 	},
 
-	"decor_blackRock1.png": {
-		"name": "Black Rock A",
-		"description": "A dark decorative stone with a rugged shape.",
-		"price_cents": 400,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_blackRock2.png": {
-		"name": "Black Rock B",
-		"description": "A second style of dark, natural-looking rock.",
-		"price_cents": 450,
-		"size": Vector3i(1, 1, 1)
-	},
-
 	"decor_blueBigMushroom.png": {
 		"name": "Large Blue Mushroom",
 		"description": "A whimsical blue mushroom for fantasy habitats.",
@@ -635,55 +706,6 @@ const ITEM_DETAILS = {
 		"name": "Small Blue Mushroom",
 		"description": "A tiny blue mushroom with a magical look.",
 		"price_cents": 500,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_grayRock1.png": {
-		"name": "Gray Rock A",
-		"description": "A simple gray stone for natural decoration.",
-		"price_cents": 350,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_grayRock2.png": {
-		"name": "Gray Rock B",
-		"description": "Another gray stone for creating rocky scenery.",
-		"price_cents": 450,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_leaf1.png": {
-		"name": "Decorative Leaf A",
-		"description": "A fallen leaf for the habitat floor.",
-		"price_cents": 200,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_leaf2.png": {
-		"name": "Decorative Leaf B",
-		"description": "A different leaf shape for natural ground cover.",
-		"price_cents": 250,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_leaf3.png": {
-		"name": "Decorative Leaf C",
-		"description": "An extra leaf to add variety to the floor.",
-		"price_cents": 250,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_leaf4.png": {
-		"name": "Decorative Leaf D",
-		"description": "A decorative leaf with a unique shape.",
-		"price_cents": 300,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_leaf5.png": {
-		"name": "Decorative Leaf E",
-		"description": "A final leafy accent for a natural look.",
-		"price_cents": 300,
 		"size": Vector3i(1, 1, 1)
 	},
 
@@ -734,6 +756,27 @@ const ITEM_DETAILS = {
 		"description": "Colorful artificial vines that attach to the back wall.",
 		"price_cents": 950,
 		"size": Vector3i(1, 1, 4)
+	},
+	
+	"decor_blackRock1.png": {
+		"name": "Black Rock",
+		"description": "A dark decorative stone with a rugged shape.",
+		"price_cents": 400,
+		"size": Vector3i(1, 1, 1)
+	},
+	
+	"decor_grayRock1.png": {
+		"name": "Gray Rock",
+		"description": "A simple gray stone for natural decoration.",
+		"price_cents": 350,
+		"size": Vector3i(1, 1, 1)
+	},
+
+	"decor_leaf1.png": {
+		"name": "Decorative Leaf",
+		"description": "A fallen leaf for the habitat floor.",
+		"price_cents": 100,
+		"size": Vector3i(1, 1, 1)
 	}
 }
 
@@ -1229,9 +1272,22 @@ func _refresh_item_slots() -> void:
 		next_button.disabled = true
 		return
 
+	# Categories with 5 or fewer items don't
+	# need to scroll or repeat their products.
+	if items.size() <= ITEMS_PER_PAGE:
+		carousel_start_index = 0
+
 	for slot_index in range(ITEMS_PER_PAGE):
 
 		var slot: TextureButton = item_slots[slot_index]
+
+		# Leave unused slots empty instead of
+		# repeating products in short categories.
+		if slot_index >= items.size():
+			slot.hide()
+			recommended_stars[slot_index].hide()
+			palette_icons[slot_index].hide()
+			continue
 
 		var item_index: int = (
 			carousel_start_index + slot_index
@@ -1263,6 +1319,9 @@ func _refresh_item_slots() -> void:
 		slot.tooltip_text = str(
 			details.get("name", filename)
 		)
+
+		if filename in TALL_ONLY_ITEMS:
+			slot.tooltip_text += "\nTALL TANK ONLY"
 
 		if is_recommended:
 			slot.tooltip_text += "\n★ Recommended for this habitat"
@@ -1436,6 +1495,10 @@ func _update_selected_item_info() -> void:
 	var item_name: String = str(
 		item.get("name", "Unknown Item")
 	)
+	
+	# Warn players before they purchase.
+	if str(item.get("filename", "")) in TALL_ONLY_ITEMS:
+		item_name += "  [TALL ONLY]"
 
 	if _is_recommended_item(str(item.get("filename", ""))):
 		item_name += "  ★"
@@ -1455,8 +1518,17 @@ func _update_selected_item_info() -> void:
 	var color_text: String = ""
 
 	if item.has("variant_name"):
+
+		var is_decor_style: bool = (
+			str(item.get("filename", "")) in [
+				"decor_blackRock1.png",
+				"decor_grayRock1.png",
+				"decor_leaf1.png"
+			]
+		)
+
 		color_text = (
-			"   Color: "
+			("   Style: " if is_decor_style else "   Color: ")
 			+ str(item["variant_name"])
 		)
 
@@ -2261,7 +2333,8 @@ func _end_carousel_drag(point: Vector2) -> void:
 
 	var items: Array = ITEM_CATALOG[current_category]
 
-	if items.size() <= 1:
+	# No swiping needed when all products fit.
+	if items.size() <= ITEMS_PER_PAGE:
 		return
 
 	# Don't select an item when scrolling.

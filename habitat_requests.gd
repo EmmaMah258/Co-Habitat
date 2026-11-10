@@ -581,13 +581,86 @@ func save_requests() -> bool:
 		return false
 
 	return true
-	
+
+# ==================================================
+# NOTEBOOK KNOWLEDGE UNLOCKS HABITAT REQUIREMENTS
+# ==================================================
+# -1 = The customer tells you this requirement.
+#  0 = Read the first Notebook clue.
+#  1 = Read the second Notebook clue.
+#  2 = Read the third Notebook clue.
+#
+# Earning a yellow clue is NOT enough.
+# The player must click it in Notes.
+
+const REQUIREMENT_CLUE_LINKS = {
+	"python": [0, 1, 2],
+	"corn": [0, 1, 2],
+	"gecko": [0, 1, 2],
+	"chameleon": [0, 1, 2],
+	"pacman": [2, 1, 0],
+	"treefrog": [0, 1, 2]
+}
+
+# Is this requirement known to the player?
+func is_order_requirement_known(
+	order: Dictionary,
+	requirement_index: int
+) -> bool:
+
+	var animal_id: String = (
+		_get_notebook_animal_id(order)
+	)
+
+	# Unknown animal types use existing behavior.
+	if not REQUIREMENT_CLUE_LINKS.has(animal_id):
+		return true
+
+	var links: Array = (
+		REQUIREMENT_CLUE_LINKS[animal_id]
+	)
+
+	if (
+		requirement_index < 0
+		or requirement_index >= links.size()
+	):
+		return true
+
+	var clue_index: int = int(
+		links[requirement_index]
+	)
+
+	# This requirement is supplied by the customer.
+	if clue_index == -1:
+		return true
+
+	# ONLY reading the clue unlocks the requirement.
+	return NotebookClues.is_revealed(
+		animal_id,
+		clue_index
+	)
+
+
+# Return requirements the player currently knows.
+func get_order_clues(order: Dictionary) -> Array[String]:
+
+	var clues: Array[String] = (
+		get_all_order_clues(order)
+	)
+
+	for i in range(clues.size()):
+
+		if not is_order_requirement_known(order, i):
+			clues[i] = "???"
+
+	return clues
+
 # ==================================================
 # CUSTOMER HABITAT REQUIREMENTS
 # ==================================================
 
-func get_order_clues(order: Dictionary) -> Array[String]:
-
+func get_all_order_clues(order: Dictionary) -> Array[String]:
+	
 	var animal_type: String = str(
 		order.get("animal_type", "")
 	)

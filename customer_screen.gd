@@ -13,25 +13,21 @@ const HABITAT_GRADE_DISPLAY = preload(
 
 var order_clue_labels: Array[Label] = []
 
-const FIRST_ORDER_TUTORIAL: String = """Emma: This is Toni, our ball python!
+const FIRST_ORDER_TUTORIAL: String = """Meet Rigatoni, our ball python!
 
-Grant: He needs hides, water, and heat.
+??? means a care requirement you haven't learned yet.
 
-How to build:
-1. Read the order
-2. Pick a tank
-3. Add substrate
-4. Tap Flip
-5. Tap Items
+Help customers to earn yellow clues.
+Tap yellow clues in Notes to reveal what Toni needs.
 
-You can return to this order anytime.
-
-Ready? Let's build Toni's home!"""
+Then build Toni's home!"""
 
 
 const ORDER_HELP_TEXT: String = """CUSTOM HABITAT ORDERS
 
 Read the 3 requests.
+??? = Unknown care requirement.
+
 Pick a tank.
 Add substrate.
 Use Flip and Items to build.

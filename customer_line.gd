@@ -109,6 +109,9 @@ func _process(delta: float) -> void:
 		clear_line()
 		saved_day = GameClock.get_day()
 		save_line()
+	
+	# Remove any shoppers who are reserved for habitat orders.
+	_remove_duplicate_habitat_shoppers()
 
 	var scene := get_tree().current_scene
 
@@ -333,7 +336,59 @@ func set_tutorial_completed(value: bool) -> void:
 	if not value and GameClock.get_day() == 0:
 		clear_line()
 
+# ==================================================
+# RESERVE HABITAT CUSTOMERS
+# ==================================================
 
+func _get_reserved_habitat_names() -> Array[String]:
+	var reserved: Array[String] = []
+	var request: Dictionary = HabitatRequests.get_active_request()
+
+	if request.is_empty():
+		request = HabitatRequests.get_pending_request()
+
+	for character in request.get("characters", []):
+		var character_name: String = str(character)
+
+		if not reserved.has(character_name):
+			reserved.append(character_name)
+
+	return reserved
+
+
+# Remove any regular shoppers who are also
+# assigned to the current habitat order.
+func _remove_duplicate_habitat_shoppers() -> void:
+	var reserved_names: Array[String] = _get_reserved_habitat_names()
+
+	if reserved_names.is_empty():
+		return
+
+	var removed_any: bool = false
+
+	for i in range(customers.size() - 1, -1, -1):
+		var entry: Dictionary = customers[i]
+
+		if str(entry.get("kind", "shop")) != "shop":
+			continue
+
+		if reserved_names.has(str(entry.get("name", ""))):
+			customers.remove_at(i)
+			removed_any = true
+
+	if not removed_any:
+		return
+
+	for i in range(customers.size()):
+		var entry: Dictionary = customers[i]
+		entry["target_depth"] = float(i)
+		customers[i] = entry
+
+	last_front_ready = front_ready()
+
+	save_line()
+	line_changed.emit()
+	
 # ==================================================
 # ARRIVALS
 # ==================================================
@@ -396,7 +451,7 @@ func add_random_customer() -> void:
 	if available_names.is_empty():
 		return
 
-	var customer_name: String = available_names.pick_random()
+	var customer_name: String = ""
 
 	var customer_kind: String = "shop"
 	var request_day: int = -1
@@ -433,6 +488,20 @@ func add_random_customer() -> void:
 				customer_kind = "habitat"
 				request_day = int(pending["day"])
 
+	# Don't assign a habitat customer to a regular shopping visit.
+	if customer_kind == "shop":
+		var shop_choices: Array[String] = []
+		var reserved_names: Array[String] = _get_reserved_habitat_names()
+
+		for available_name in available_names:
+			if not reserved_names.has(available_name):
+				shop_choices.append(available_name)
+
+		if shop_choices.is_empty():
+			return
+
+		customer_name = shop_choices.pick_random()
+	
 	# ==========================================
 	# RANDOM SHOPPING PURCHASE
 	# ==========================================

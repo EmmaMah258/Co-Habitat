@@ -1746,20 +1746,33 @@ func _on_variant_button_4_pressed() -> void:
 	_choose_variant(3)
 
 
+
 # ==================================================
-# RECOMMENDED ITEMS
+# RECOMMENDED ITEMS - ONLY AFTER READING CLUES
 # ==================================================
 
 func _is_recommended_item(filename: String) -> bool:
 
-	var request: Dictionary = HabitatRequests.get_active_request()
-
-	var animal_type: String = str(
-		request.get("animal_type", "Ball Python")
+	var request: Dictionary = (
+		HabitatRequests.get_active_request()
 	)
 
-	# All regular hides are useful.
-	# Sky Hide is a specialized hanging hide.
+	# No current habitat means no recommendations.
+	if request.is_empty():
+		return false
+
+	var animal_type: String = str(
+		request.get("animal_type", "")
+	)
+
+	var animal_name: String = str(
+		request.get("animal_name", "")
+	)
+
+	# Match the item to one of the three
+	# animal-care requirements.
+	var requirement_index: int = -1
+
 	var ground_hide: bool = (
 		filename.begins_with("hide_")
 		and filename != "hide_sky.png"
@@ -1770,52 +1783,102 @@ func _is_recommended_item(filename: String) -> bool:
 		"bowl_small.png"
 	]
 
-	var heat_lamp: bool = (
-		filename == "heat_light.png"
-	)
-
 	var plant: bool = filename.begins_with("plant_")
 	var decoration: bool = filename.begins_with("decor_")
 
 	match animal_type:
 
+		# ======================================
+		# BALL PYTHON
+		# ======================================
+
 		"Ball Python":
-			return (
-				ground_hide
-				or water_bowl
-				or heat_lamp
-			)
+
+			if ground_hide:
+				requirement_index = 0
+
+			elif water_bowl:
+				requirement_index = 1
+
+			elif filename == "heat_light.png":
+				requirement_index = 2
+
+		# ======================================
+		# CORN SNAKE
+		# ======================================
 
 		"Corn Snake":
-			var exploring_branch: bool = filename in [
+
+			if ground_hide:
+				requirement_index = 0
+
+			elif filename in [
 				"stick_bound.png",
 				"stick_brown.png",
 				"stick_gray.png"
-			]
+			]:
+				requirement_index = 1
 
-			return (
-				ground_hide
-				or exploring_branch
-				or heat_lamp
-			)
+			elif filename == "heat_light.png":
+				requirement_index = 2
+
+		# ======================================
+		# LIZARDS
+		# ======================================
 
 		"Lizard":
-			return (
-				ground_hide
-				or plant
-				or decoration
-				or water_bowl
-			)
+
+			# Chameleons have different needs.
+			if animal_name in ["Rose", "Tito"]:
+
+				if plant:
+					requirement_index = 0
+
+				elif filename == "bowl_mister.png":
+					requirement_index = 1
+
+				elif filename.begins_with("stick_"):
+					requirement_index = 2
+
+			# Crested Geckos
+			else:
+
+				if ground_hide:
+					requirement_index = 0
+
+				elif plant or decoration:
+					requirement_index = 1
+
+				elif water_bowl:
+					requirement_index = 2
+
+		# ======================================
+		# FROGS
+		# ======================================
 
 		"Frog":
-			return (
-				ground_hide
-				or plant
-				or decoration
-				or water_bowl
-			)
 
-	return false
+			if plant or ground_hide:
+				requirement_index = 0
+
+			elif water_bowl:
+				requirement_index = 1
+
+			elif decoration:
+				requirement_index = 2
+
+	# This item is not a recommended item.
+	if requirement_index == -1:
+		return false
+
+	# Only display the star after the player
+	# has CLICKED and REVEALED the matching
+	# Notebook clue.
+	return HabitatRequests.is_order_requirement_known(
+		request,
+		requirement_index
+	)
+
 
 # ==================================================
 # COLOR PALETTE ICON

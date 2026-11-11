@@ -428,20 +428,41 @@ func _add_mini_habitat(order: Dictionary) -> void:
 	items.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(items)
 
-	# Place the animal AFTER the items, but BEFORE glass.
-	var animal_path: String = str(order.get("animal_texture", ""))
+
+	# ==================================================
+	# ANIMAL DISPLAY IN COMPLETED HABITATS
+	# ==================================================
+
+	# Place the animal AFTER the items,
+	# but BEFORE the glass doors.
+	var animal_path: String = str(
+		order.get("animal_texture", "")
+	)
+
 	if ResourceLoader.exists(animal_path):
+
 		var animal := Sprite2D.new()
 		animal.texture = load(animal_path) as Texture2D
-		# Tall tanks need the animal closer to the floor.
-		# Long tanks keep their original placement.
+
+		# Keep existing tank positioning.
 		if tank == "tall":
 			animal.position = Vector2(645, 520)
 		else:
 			animal.position = Vector2(645, 420)
 
-		animal.scale = Vector2(0.36, 0.36)
+		# Pacman Frogs need to appear smaller
+		# than the other habitat animals.
+		var species: String = str(
+			order.get("animal_species", "")
+		)
+
+		if species == "Pacman Frog":
+			animal.scale = Vector2(0.26, 0.26)
+		else:
+			animal.scale = Vector2(0.36, 0.36)
+
 		canvas.add_child(animal)
+
 
 	# Finally close the glass doors over the pet and items.
 	var doors := TextureRect.new()
@@ -449,7 +470,7 @@ func _add_mini_habitat(order: Dictionary) -> void:
 	doors.size = Vector2(1280, 720)
 	doors.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(doors)
-
+  
 
 # ==================================================
 # CONTINUE / BACK BUTTON

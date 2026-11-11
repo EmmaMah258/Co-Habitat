@@ -146,8 +146,6 @@ func _ready() -> void:
 			STORE_WELCOME_CARDS
 		)
 	
-	# Prepare the discovery popup
-	setup_discovery_popup()
 
 	# Apply the store drawing order after
 	# all customer layers have been created.
@@ -157,7 +155,6 @@ func _ready() -> void:
 	habitat_build_button.z_index = 50
 
 	setup_register_sale_label()
-	_create_debug_habitat_button() #REMOVE
 		
 	# Also show the introduction if Emma and Grant
 	# reached the counter while we were away.
@@ -1034,56 +1031,8 @@ const DISCOVERY_ANIMAL_NAMES = {
 	"treefrog": "Red-Eyed Tree Frogs"
 }
 
-var discovery_popup: AcceptDialog
+# Tracks the one-time all-clues celebration.
 var all_clues_message_seen: bool = false
-
-
-# ==========================================
-# CREATE DISCOVERY POPUP
-# ==========================================
-
-
-
-func setup_discovery_popup() -> void:
-
-	discovery_popup = AcceptDialog.new()
-	discovery_popup.add_to_group("clock_pause")
-
-	discovery_popup.title = "New Discovery!"
-	discovery_popup.ok_button_text = "Awesome!"
-
-	add_child(discovery_popup)
-
-	# Wait until the actual popup window is hidden.
-	# The confirmed signal happens too early.
-	discovery_popup.visibility_changed.connect(
-		_on_discovery_popup_visibility_changed
-	)
-
-
-func _on_discovery_popup_visibility_changed() -> void:
-
-	# Ignore the signal when the popup opens.
-	if discovery_popup.visible:
-		return
-
-	# Give Godot one full frame to release
-	# the old exclusive window.
-	await get_tree().process_frame
-
-	if not is_inside_tree():
-		return
-
-	if discovery_popup.visible:
-		return
-
-	# Only show a celebration when a page
-	# has actually been completed.
-	if NotebookClues.pending_completed_pages.is_empty():
-		return
-
-	NotebookClues.show_pending_page_completions(self)
-
 
 # ==========================================
 # SHOW DISCOVERY POPUP
@@ -1109,6 +1058,44 @@ func all_animal_clues_collected() -> bool:
 				return false
 
 	return true
+	
+
+# ==================================================
+# ALL NOTEBOOK CLUES EARNED CELEBRATION
+# ==================================================
+
+func _show_all_clues_card(message: String) -> void:
+
+	TutorialGuide.show_visual(
+		self,
+		"All Clues Collected!",
+		[
+			{
+				"icon": "res://assets/ui/Notes/clueButtons/hide_clue_discovered.png",
+				"title": "All 18 Clues Earned!",
+				"text": message
+			}
+		],
+		"Remember: Click yellow clues in Notes to learn them.",
+		Callable(
+			self,
+			"_after_all_clues_card_closed"
+		)
+	)
+
+
+func _after_all_clues_card_closed() -> void:
+
+	if not is_inside_tree():
+		return
+
+	# Show completed Notebook page celebrations
+	# after the previous card has closed.
+	if not NotebookClues.pending_completed_pages.is_empty():
+		NotebookClues.show_pending_page_completions(
+			self
+		)
+
 
 
 # ==================================================
@@ -1348,28 +1335,33 @@ func try_restock_shelf(
 		return
 
 
+	
 	# Try to purchase the supplies.
 	if not MoneyManager.spend(RESTOCK_COST_CENTS):
 
-		var dialog := AcceptDialog.new()
-		dialog.title = "Not Enough Money!"
-		dialog.dialog_text = (
-			"Restocking this shelf costs "
-			+ MoneyManager.format_money(RESTOCK_COST_CENTS)
-			+ ".\n\nYour current balance is "
-			+ MoneyManager.format_money(
-				MoneyManager.balance_cents
-			)
-			+ "."
+		TutorialGuide.show_visual(
+			self,
+			"Not Enough Money!",
+			[
+				{
+					"icon": "res://assets/ui/restock.png",
+					"title": "Can't Restock Yet!",
+					"text": (
+						"Restocking costs %s.\n\n"
+						+ "Your current balance is %s."
+					) % [
+						MoneyManager.format_money(
+							RESTOCK_COST_CENTS
+						),
+						MoneyManager.format_money(
+							MoneyManager.balance_cents
+						)
+					]
+				}
+			]
 		)
 
-		add_child(dialog)
-		dialog.add_to_group("clock_pause")
-		dialog.confirmed.connect(dialog.queue_free)
-		dialog.canceled.connect(dialog.queue_free)
-		dialog.popup_centered(Vector2i(500, 200))
 		return
-
 
 	# The shelf is now completely restocked.
 	shelf_stock[shelf_index] = SHELF_CAPACITY
@@ -2242,15 +2234,26 @@ func _on_customer_interact_button_pressed() -> void:
 	# PROCESS THE TUTORIAL PURCHASE
 	# ==========================================
 	
-	# The tutorial customer also buys one item.
-	if not take_one_item_from_stock():
-		discovery_popup.title = "Out of Stock!"
-		discovery_popup.dialog_text = (
-			"Restock a shelf before serving this customer."
-		)
-		discovery_popup.popup_centered(Vector2i(500, 200))
-		return
 
+	if not take_one_item_from_stock():
+
+		TutorialGuide.show_visual(
+			self,
+			"Out of Stock!",
+			[
+				{
+					"icon": "res://assets/ui/restock.png",
+					"title": "Empty Shelves!",
+					"text": (
+						"Your customer needs supplies!\n\n"
+						+ "Restock an empty shelf before "
+						+ "serving them."
+					)
+				}
+			]
+		)
+
+		return
 
 	# Mark the customer as leaving immediately.
 	customer_motion_state = CustomerMotion.EXITING
@@ -2407,21 +2410,28 @@ func checkout_regular_customer() -> void:
 	# RANDOMIZED PURCHASE
 	# ==========================================
 
-	# Every completed shopping purchase needs inventory.
-	if not take_one_item_from_stock():
-		discovery_popup.title = "Out of Stock!"
-		discovery_popup.dialog_text = (
-			"There are no supplies left on the shelves!\n\n"
-			+ customer_name
-			+ " left without making a purchase."
-		)
 
-		discovery_popup.popup_centered(Vector2i(540, 210))
+	if not take_one_item_from_stock():
+
+		TutorialGuide.show_visual(
+			self,
+			"Out of Stock!",
+			[
+				{
+					"icon": "res://assets/ui/restock.png",
+					"title": "No Supplies Left!",
+					"text": (
+						"All your shelves are empty!\n\n"
+						+ "%s left without making "
+						+ "a purchase."
+					) % customer_name
+				}
+			]
+		)
 
 		update_regular_customer_visuals()
 		GameClock.advance_time(15)
 		return
-
 
 	MoneyManager.add_shopping_sale(purchase_amount)
 	show_purchase_amount(purchase_amount)
@@ -2447,15 +2457,12 @@ func checkout_regular_customer() -> void:
 			all_clues_message_seen = true
 			save_store_state()
 
-			discovery_popup.title = "All Clues Collected!"
-			discovery_popup.dialog_text = (
+			_show_all_clues_card(
 				"Congratulations!\n\n"
 				+ "You've earned all 18 animal-care clues!\n\n"
-				+ "Visit your Critter Notebook to reveal "
-				+ "any notes you haven't read yet."
+				+ "Visit Notes and click any yellow clues "
+				+ "you haven't read yet."
 			)
-
-			discovery_popup.popup_centered(Vector2i(580, 260))
 
 		else:
 			show_discovery_popup(
@@ -2473,14 +2480,13 @@ func checkout_regular_customer() -> void:
 		all_clues_message_seen = true
 		save_store_state()
 
-		discovery_popup.title = "All Clues Collected!"
-		discovery_popup.dialog_text = (
+		_show_all_clues_card(
 			"You've earned all 18 animal-care clues!\n\n"
 			+ "Customers will continue purchasing supplies, "
-			+ "but there are no more clues to discover."
+			+ "but there are no more clues to earn.\n\n"
+			+ "Visit Notes to read any yellow clues "
+			+ "you haven't revealed yet."
 		)
-
-		discovery_popup.popup_centered(Vector2i(580, 240))
 
 	# Otherwise, there is no clue popup.
 	# The customer still pays their random amount.
@@ -2915,96 +2921,3 @@ func _on_open_toggle_mouse_entered() -> void:
 
 func _on_open_toggle_mouse_exited() -> void:
 	update_open_toggle_appearance()
-
-
-# ==================================================
-# TEMPORARY DEBUG HABITAT BUTTON REMOVE
-# ==================================================
-
-func _create_debug_habitat_button() -> void:
-
-	# Hide the button in release builds.
-	if not OS.has_feature("debug"):
-		return
-
-	var button := Button.new()
-
-	button.name = "DebugNextHabitatButton"
-	button.text = "DEV: Next Habitat"
-
-	# Bottom left of the Store screen.
-	button.position = Vector2(18, 550)
-	button.size = Vector2(190, 45)
-
-	button.focus_mode = Control.FOCUS_NONE
-	button.mouse_default_cursor_shape = (
-		Control.CURSOR_POINTING_HAND
-	)
-
-	# Keep the button above Store artwork.
-	button.z_as_relative = false
-	button.z_index = 90
-
-	# Temporary cream and green debug styling.
-	var style := StyleBoxFlat.new()
-
-	style.bg_color = Color("#F5CE86")
-	style.border_color = Color("#29201C")
-
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(9)
-
-	button.add_theme_stylebox_override(
-		"normal", style
-	)
-
-	var hover_style: StyleBoxFlat = (
-		style.duplicate() as StyleBoxFlat
-	)
-
-	hover_style.bg_color = Color("#65B780")
-
-	button.add_theme_stylebox_override(
-		"hover", hover_style
-	)
-
-	button.add_theme_color_override(
-		"font_color", Color("#29201C")
-	)
-
-	button.add_theme_color_override(
-		"font_hover_color", Color("#29201C")
-	)
-
-	add_child(button)
-
-	button.pressed.connect(
-		_on_debug_next_habitat_pressed
-	)
-
-
-# ==================================================
-# JUMP STRAIGHT INTO HABITAT BUILDING
-# ==================================================
-
-func _on_debug_next_habitat_pressed() -> void:
-
-	var order: Dictionary = (
-		HabitatRequests.debug_start_next_habitat()
-	)
-
-	if order.is_empty():
-		TutorialGuide.show_message(
-			self,
-			"No More Habitats!",
-			"All scheduled habitats are complete."
-		)
-		return
-
-	# Clear any unfinished item placement.
-	SceneManager.pending_habitat_item.clear()
-
-	# Go directly to the Habitat Builder.
-	SceneManager.go_to(
-		"res://habitat.tscn"
-	)

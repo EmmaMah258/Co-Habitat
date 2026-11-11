@@ -294,8 +294,9 @@ func _build_screen() -> void:
 		GAME_STATS.average_grade()
 	)
 
+	
 	# ==========================================
-	# UNSEEN ANIMALS
+	# ANIMALS YOU COULD HAVE MET
 	# ==========================================
 
 	content.add_child(
@@ -306,16 +307,43 @@ func _build_screen() -> void:
 		GAME_STATS.unseen_animals()
 	)
 
-	var unseen_text: String = (
-		", ".join(PackedStringArray(unseen))
-		if not unseen.is_empty()
-		else "You met every animal!"
-	)
+	if unseen.is_empty():
 
-	var unseen_label := _label(unseen_text, 18)
+		content.add_child(
+			_label("You met every animal!", 18)
+		)
 
-	unseen_label.custom_minimum_size.x = 820
-	content.add_child(unseen_label)
+	else:
+
+		var description := _label(
+			"Some little friends you missed along the way!",
+			18
+		)
+
+		content.add_child(description)
+
+		# Three animal cards per row.
+		var animal_grid := GridContainer.new()
+
+		animal_grid.columns = 3
+		animal_grid.custom_minimum_size.x = 815
+
+		animal_grid.add_theme_constant_override(
+			"h_separation", 12
+		)
+
+		animal_grid.add_theme_constant_override(
+			"v_separation", 12
+		)
+
+		content.add_child(animal_grid)
+
+		for animal_name in unseen:
+
+			_add_unseen_animal_card(
+				animal_grid,
+				animal_name
+			)
 
 	# ==========================================
 	# BOTTOM BUTTONS
@@ -448,3 +476,209 @@ func _ask_new_game() -> void:
 	confirm.pressed.connect(
 		SceneManager.start_fresh_game
 	)
+
+# ==================================================
+# LOOK UP ANIMAL NAME, SPECIES, AND ARTWORK
+# ==================================================
+
+func _get_unseen_animal_info(
+	animal_name: String
+) -> Dictionary:
+
+	for animal_type in HabitatRequests.ANIMAL_POOLS.keys():
+
+		var animals: Array = (
+			HabitatRequests.ANIMAL_POOLS[animal_type]
+		)
+
+		if not animals.has(animal_name):
+			continue
+
+		var folder: String = str(
+			HabitatRequests.ANIMAL_FOLDERS[animal_type]
+		)
+
+		var species: String = str(
+			HabitatRequests.ANIMAL_SPECIES.get(
+				animal_name,
+				animal_type
+			)
+		)
+
+		var texture_path: String = (
+			"res://assets/animals/%s/%s.png"
+			% [folder, animal_name]
+		)
+
+		return {
+			"species": species,
+			"animal_type": str(animal_type),
+			"texture": texture_path
+		}
+
+	return {}
+
+# ==================================================
+# DRAW AN UNSEEN ANIMAL CARD
+# ==================================================
+
+func _add_unseen_animal_card(
+	parent: GridContainer,
+	animal_name: String
+) -> void:
+
+	var info: Dictionary = (
+		_get_unseen_animal_info(animal_name)
+	)
+
+	if info.is_empty():
+		return
+
+	# ==========================================
+	# CREAM CARD
+	# ==========================================
+
+	var card := PanelContainer.new()
+
+	card.custom_minimum_size = Vector2(255, 195)
+
+	var card_style := _style(
+		Color("#F7E5C8")
+	)
+
+	card.add_theme_stylebox_override(
+		"panel", card_style
+	)
+
+	parent.add_child(card)
+
+	# Padding around the artwork and text.
+	var margin := MarginContainer.new()
+
+	for side in ["left", "top", "right", "bottom"]:
+		margin.add_theme_constant_override(
+			"margin_" + side, 8
+		)
+
+	card.add_child(margin)
+
+	var column := VBoxContainer.new()
+
+	column.add_theme_constant_override(
+		"separation", 4
+	)
+
+	margin.add_child(column)
+
+	# ==========================================
+	# ANIMAL ILLUSTRATION
+	# ==========================================
+
+	var picture := TextureRect.new()
+
+	picture.custom_minimum_size = (
+		Vector2(230, 125)
+	)
+
+	picture.expand_mode = (
+		TextureRect.EXPAND_IGNORE_SIZE
+	)
+
+	picture.stretch_mode = (
+		TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	)
+
+	picture.mouse_filter = (
+		Control.MOUSE_FILTER_IGNORE
+	)
+
+	var texture_path: String = str(
+		info.get("texture", "")
+	)
+
+	if ResourceLoader.exists(texture_path):
+
+		var original: Texture2D = (
+			load(texture_path) as Texture2D
+		)
+
+		if original != null:
+
+			# Crop empty space from the original
+			# 1280x720 animal illustrations.
+			var cropped := AtlasTexture.new()
+
+			cropped.atlas = original
+
+			cropped.region = (
+				_get_animal_gallery_crop(
+					str(info["species"])
+				)
+			)
+
+			picture.texture = cropped
+
+	column.add_child(picture)
+
+	# ==========================================
+	# ANIMAL NAME
+	# ==========================================
+
+	var name_label := _label(
+		animal_name, 20
+	)
+
+	name_label.horizontal_alignment = (
+		HORIZONTAL_ALIGNMENT_CENTER
+	)
+
+	column.add_child(name_label)
+
+	# ==========================================
+	# SPECIES LABEL
+	# ==========================================
+
+	var species_label := _label(
+		str(info["species"]), 15
+	)
+
+	species_label.horizontal_alignment = (
+		HORIZONTAL_ALIGNMENT_CENTER
+	)
+
+	species_label.add_theme_color_override(
+		"font_color",
+		Color("#605750")
+	)
+
+	column.add_child(species_label)
+
+# ==================================================
+# CROP ANIMAL ARTWORK FOR GALLERY THUMBNAILS
+# ==================================================
+
+func _get_animal_gallery_crop(
+	species: String
+) -> Rect2:
+
+	match species:
+
+		"Ball Python":
+			return Rect2(325, 160, 610, 480)
+
+		"Corn Snake":
+			return Rect2(270, 140, 760, 450)
+
+		"Gecko":
+			return Rect2(335, 70, 715, 590)
+
+		"Chameleon":
+			return Rect2(180, 0, 940, 720)
+
+		"Pacman Frog":
+			return Rect2(225, 100, 885, 610)
+
+		"Tree Frog":
+			return Rect2(210, 190, 800, 470)
+
+	return Rect2(0, 0, 1280, 720)

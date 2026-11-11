@@ -239,6 +239,11 @@ func start_fresh_game() -> void:
 	# Clear navigation and item-shop state.
 	history.clear()
 
+	# A new game must not remember that we were
+	# viewing the previous playthrough's results.
+	gallery_from_results = false
+	gallery_return_scene = "res://main_menu.tscn"
+
 	notebook_start_page = 0
 	notebook_last_page = -1
 

@@ -823,7 +823,11 @@ func _update_completed_gallery_button() -> void:
 # ==================================================
 
 func _open_completed_gallery() -> void:
-
+	
+	# No completed habitats in a fresh game.
+	if HabitatRequests.completed_results.is_empty():
+		return
+		
 	if is_instance_valid(gallery_overlay):
 		return
 

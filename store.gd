@@ -13,7 +13,7 @@ var shelf_stock_labels: Array[Label] = []
 var register_sale_label: Label
 var last_sale_amount_cents: int = -1
 
-const REGULAR_CUSTOMER_CLUE_CHANCE: float = 0.40
+const REGULAR_CUSTOMER_CLUE_CHANCE: float = 0.25
 
 const EXIT_BEHIND_LINE_PROGRESS: float = 0.42
 
@@ -162,7 +162,14 @@ func _ready() -> void:
 	call_deferred(
 		"_show_day0_habitat_customer_intro"
 	)
-	
+	# Show completed Notebook celebrations here,
+	# instead of returning to the customer screen.
+	if not NotebookClues.pending_completed_pages.is_empty():
+		NotebookClues.call_deferred(
+			"show_pending_page_completions",
+			self
+		)
+
 func _exit_tree() -> void:
 	if (
 		customer_motion_state == CustomerMotion.ENTERING
@@ -2416,7 +2423,6 @@ func checkout_regular_customer() -> void:
 
 	var new_clue: Dictionary = {}
 
-	# Only 20% of regular customers share a clue.
 	if (
 		not all_animal_clues_collected()
 		and randf() < REGULAR_CUSTOMER_CLUE_CHANCE

@@ -3,14 +3,6 @@ extends Control
 
 var clock_label: Label
 
-const HABITAT_GRADING = preload(
-	"res://habitat_grading.gd"
-)
-
-const HABITAT_GRADE_DISPLAY = preload(
-	"res://habitat_grade_display.gd"
-)
-
 var order_clue_labels: Array[Label] = []
 
 const FIRST_ORDER_TUTORIAL: String = """Meet Rigatoni, our ball python!
@@ -34,7 +26,9 @@ Use Flip and Items to build.
 
 Need help? Check the Notebook.
 
-You can return to this order anytime."""
+Use Check Build in Flip to review your habitat.
+
+When you're ready, tap Submit Order!"""
 
 # ==================================================
 # CUSTOMER ORDER SCREEN
@@ -53,7 +47,6 @@ const COUNTER_FOREGROUND: Texture2D = preload(
 @onready var counter_foreground: TextureRect = $Counter
 @onready var balance_label: Label = $BalanceLabel
 
-var submit_dialog: ConfirmationDialog
 
 # ==================================================
 # INITIALIZATION
@@ -63,7 +56,7 @@ func _ready() -> void:
 
 	clock_label = GameClock.create_clock_label(self)
 	GameClock.time_changed.connect(_update_clock_label)
-	
+
 	# Use the existing scene artwork instead of
 	# adding duplicate full-screen images.
 	setup_scene_art()
@@ -125,7 +118,8 @@ func _ready() -> void:
 	balance_label.z_as_relative = false
 	balance_label.z_index = 50
 
-	# Add our interactive notebook buttons.
+	# Add Help and Let's Build! buttons.
+	# Submission now happens in the flipped habitat.
 	setup_order_action_buttons()
 
 	# Explain habitat orders automatically once on Day 0.
@@ -135,6 +129,7 @@ func _ready() -> void:
 		"Your First Habitat Order!",
 		FIRST_ORDER_TUTORIAL
 	)
+
 
 # ==================================================
 # BACKGROUND AND COUNTER LAYERS
@@ -298,9 +293,10 @@ func show_order_customers(order: Dictionary) -> void:
 
 		else:
 
-			# Later orders: one special customer.
-			character.position = Vector2(425, 350)
-			character.scale = Vector2(1.0, 1.0)
+			# Later orders: one customer.
+			# Keep tall hairstyles below the top bar.
+			character.position = Vector2(435, 390)
+			character.scale = Vector2(0.76, 0.76)
 
 		add_child(character)
 
@@ -323,8 +319,25 @@ func show_animal_order(order: Dictionary) -> void:
 			load(animal_path) as Texture2D
 		)
 
-		animal.position = Vector2(1070, 245)
-		animal.scale = Vector2(0.46, 0.46)
+		# Adjust animal artwork to fit the order notebook.
+		var preview_animal_name: String = str(
+			order.get("animal_name", "")
+		)
+
+		if preview_animal_name in ["Rose", "Tito", "Chomp"]:
+			# Chameleons and Pacman Frogs.
+			animal.position = Vector2(1070, 260)
+			animal.scale = Vector2(0.32, 0.32)
+
+		elif preview_animal_name in ["Sampson", "Chianti"]:
+			# Geckos: a little smaller.
+			animal.position = Vector2(1070, 245)
+			animal.scale = Vector2(0.40, 0.40)
+
+		else:
+			# Other animals.
+			animal.position = Vector2(1070, 245)
+			animal.scale = Vector2(0.46, 0.46)
 
 		animal.z_as_relative = false
 		animal.z_index = 20
@@ -368,7 +381,7 @@ func show_animal_order(order: Dictionary) -> void:
 	)
 
 	show_order_clues(order)
-	
+
 	# ==================================================
 	# SHOW HABITAT DEADLINE ON THE ORDER
 	# ==================================================
@@ -395,6 +408,7 @@ func show_animal_order(order: Dictionary) -> void:
 		Vector2(330, 24),
 		16
 	)
+
 
 # ==================================================
 # LABELS AND BUTTONS
@@ -434,6 +448,7 @@ func add_order_label(
 	label.z_index = 30
 
 	add_child(label)
+
 
 # ==================================================
 # CUSTOMER ORDER CLUES
@@ -551,6 +566,7 @@ func animate_order_clues() -> void:
 			0.28
 		)
 
+
 # ==================================================
 # NAVIGATION
 # ==================================================
@@ -573,6 +589,7 @@ func _go_to_pause() -> void:
 
 func _go_to_settings() -> void:
 	SceneManager.go_to("res://settings.tscn")
+
 
 # ==================================================
 # ORDER BUTTON STYLING
@@ -613,9 +630,11 @@ func _style_order_button(
 	button.add_theme_color_override(
 		"font_color", Color("#29201C")
 	)
+
 	button.add_theme_color_override(
 		"font_hover_color", Color("#29201C")
 	)
+
 	button.add_theme_color_override(
 		"font_pressed_color", Color("#29201C")
 	)
@@ -648,7 +667,10 @@ func _style_order_button(
 
 func setup_order_action_buttons() -> void:
 
-	# Small help button on the notebook page.
+	# ==================================================
+	# HELP BUTTON
+	# ==================================================
+
 	var help_button := Button.new()
 
 	help_button.name = "OrderHelpButton"
@@ -665,7 +687,10 @@ func setup_order_action_buttons() -> void:
 		_show_order_help
 	)
 
-	# Main button to begin building.
+	# ==================================================
+	# LET'S BUILD BUTTON
+	# ==================================================
+
 	var build_button := Button.new()
 
 	build_button.name = "StartBuildingButton"
@@ -685,44 +710,10 @@ func setup_order_action_buttons() -> void:
 		_on_start_building_pressed
 	)
 
-	# ==================================================
-	# SUBMIT HABITAT BUTTON (ONLY ACTION ON THIS ROW)
-	# ==================================================
+	# No Submit Habitat button here anymore!
+	# Players submit directly from the flipped
+	# Habitat Builder using Submit Order.
 
-	var submit_button := Button.new()
-
-	submit_button.name = "SubmitHabitatButton"
-	submit_button.text = "Submit Habitat"
-	submit_button.position = Vector2(948, 658)
-	submit_button.size = Vector2(264, 53)
-
-	submit_button.tooltip_text = (
-		"Turn in this habitat and reveal the final grade."
-	)
-
-	_style_order_button(submit_button, true)
-
-	add_child(submit_button)
-
-	submit_button.pressed.connect(
-		_ask_to_submit_habitat
-	)
-
-	# ==================================================
-	# SUBMISSION CONFIRMATION
-	# ==================================================
-
-	submit_dialog = ConfirmationDialog.new()
-
-	submit_dialog.title = "Submit Habitat?"
-	submit_dialog.ok_button_text = "Submit Habitat"
-
-	submit_dialog.add_to_group("clock_pause")
-	add_child(submit_dialog)
-
-	submit_dialog.confirmed.connect(
-		_submit_habitat
-	)
 
 # ==================================================
 # REOPEN ORDER TUTORIAL
@@ -746,6 +737,7 @@ func _show_order_help() -> void:
 			"How Habitat Orders Work",
 			ORDER_HELP_TEXT
 		)
+
 
 # ==================================================
 # RELEASE HABITAT CUSTOMER AFTER STARTING
@@ -772,7 +764,8 @@ func _release_waiting_habitat_customer(
 	# Day 0 automatically draws Emma and Grant
 	# walking out together.
 	CustomerLine.serve_front()
-	
+
+
 # ==================================================
 # START BUILDING
 # ==================================================
@@ -792,146 +785,6 @@ func _on_start_building_pressed() -> void:
 	)
 
 	SceneManager.go_to("res://habitat.tscn")
-	
-# ==================================================
-# ASK BEFORE SUBMITTING
-# ==================================================
-
-
-func _ask_to_submit_habitat() -> void:
-
-	var order: Dictionary = (
-		HabitatRequests.get_active_request()
-	)
-
-	if order.is_empty():
-		return
-
-	# Check the minimum submission requirements.
-	var blocker: String = (
-		HabitatRequests.get_submission_blocker()
-	)
-
-	if blocker != "":
-		TutorialGuide.show_message(
-			self,
-			"Habitat Not Ready!",
-			blocker
-		)
-		return
-
-	var evaluation: Dictionary = (
-		HABITAT_GRADING.evaluate(order)
-	)
-
-	if evaluation.is_empty():
-		return
-
-	submit_dialog.dialog_text = (
-		"Turn in %s's habitat?\n\n"
-		+ "Care requirements met: %d/3\n"
-		+ "Habitat value: %s\n\n"
-		+ "The customer will grade the habitat "
-		+ "as it is now.\n\n"
-		+ "You cannot change or retrieve placed "
-		+ "items after submitting.\n\n"
-		+ "Submit even if it is unfinished?"
-	) % [
-		str(order.get("animal_name", "the animal")),
-		int(evaluation.get("care_met", 0)),
-		MoneyManager.format_money(
-			int(evaluation.get("value_cents", 0))
-		)
-	]
-
-	submit_dialog.popup_centered(
-		Vector2i(610, 300)
-	)
-
-# ==================================================
-# SUBMIT AND REVEAL THE GRADE
-# ==================================================
-
-func _submit_habitat() -> void:
-
-	var result: Dictionary = (
-		HabitatRequests.submit_active_request()
-	)
-
-	if result.is_empty():
-
-		TutorialGuide.show_message(
-			self,
-			"Submission Failed",
-			"The habitat could not be submitted. "
-			+ "Your order is still active."
-		)
-		return
-
-	# If the player submits without ever clicking
-	# Let's Build, release the waiting customer now.
-	_release_waiting_habitat_customer(
-		int(result.get("day", -1))
-	)
-
-	# Prevent another submission on this screen.
-	for button_name in [
-		"StartBuildingButton",
-		"SubmitHabitatButton"
-	]:
-
-		var button := (
-			get_node_or_null(button_name) as Button
-		)
-
-		if button != null:
-			button.disabled = true
-
-	# ==========================================
-	# SHOW THE NEW VISUAL GRADE SCREEN
-	# ==========================================
-
-	var display: Control = (
-		HABITAT_GRADE_DISPLAY.new()
-	)
-
-	add_child(display)
-
-	display.name = "HabitatGradeDisplay"
-
-	display.show_report(
-		result,
-		false,
-		Callable(self, "_on_grade_result_closed")
-	)
-
-# ==================================================
-# FINISH THE CUSTOMER ORDER
-# ==================================================
-
-
-func _on_grade_result_closed() -> void:
-
-	# Close the grading screen first.
-	var grade_display: Control = (
-		get_node_or_null("HabitatGradeDisplay") as Control
-	)
-
-	if grade_display != null:
-		grade_display.hide()
-		grade_display.queue_free()
-
-	# Show any completed Notebook page celebrations.
-	# When they are finished, return to the Store.
-	NotebookClues.show_pending_page_completions(
-		self,
-		Callable(self, "_return_to_store_after_clues")
-	)
-
-
-func _return_to_store_after_clues() -> void:
-
-	SceneManager.go_to("res://store.tscn")
 
 
 # ==================================================
@@ -966,6 +819,8 @@ func _on_next_day_button_pressed() -> void:
 		"res://end_of_day.tscn"
 	)
 
+
 func _update_clock_label() -> void:
+
 	if is_instance_valid(clock_label):
 		clock_label.text = GameClock.get_time_string()

@@ -356,6 +356,17 @@ static func evaluate(order: Dictionary) -> Dictionary:
 		entries,
 		["bowl_big.png", "bowl_small.png"]
 	)
+	
+	# Chameleons need a mister, not a water bowl.
+	var misting: bool = _has_filename(
+		entries,
+		["bowl_mister.png"]
+	)
+
+	var is_chameleon: bool = (
+		str(order.get("animal_species", "")) == "Chameleon"
+		or str(order.get("animal_name", "")) in ["Rose", "Tito"]
+	)
 
 	var heating: bool = _has_filename(
 		entries,
@@ -388,7 +399,11 @@ static func evaluate(order: Dictionary) -> Dictionary:
 			checks = [hide, sticks, heating]
 
 		"Lizard":
-			checks = [hide, plants or decorations, water]
+
+			if is_chameleon:
+				checks = [plants, misting, sticks]
+			else:
+				checks = [hide, plants or decorations, water]
 
 		"Frog":
 			checks = [plants and hide, water, decorations]

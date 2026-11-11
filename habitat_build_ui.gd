@@ -20,6 +20,7 @@ const HABITAT_CHECK_POPUP = preload(
 )
 
 var check_habitat_button: Button
+var submit_order_button: Button
 var inventory_button: Button
 var inventory_popup: PopupPanel
 var inventory_rows: VBoxContainer
@@ -158,6 +159,19 @@ var layer_up_button: Button
 var layer_down_button: Button
 var return_item_button: Button
 var cancel_placement_button: Button
+
+# ==================================================
+# ITEM PLACEMENT PREVIEW
+# ==================================================
+
+var preview_button: Button
+
+var preview_enabled: bool = true
+
+var preview_cell := Vector3i(-1, -1, -1)
+
+var drag_start_cell := Vector3i(-1, -1, -1)
+var drag_start_item_index: int = -1
 
 var floor_grid: GridContainer
 
@@ -490,6 +504,31 @@ func _create_ui() -> void:
 		_cancel_pending_placement
 	)
 
+	# ==================================================
+	# PREVIEW BUTTON
+	# ==================================================
+
+	preview_button = Button.new()
+	preview_button.text = "Preview: ON"
+	preview_button.size = Vector2(124, 46)
+
+	preview_button.tooltip_text = (
+		"Show or hide the item before placing it."
+	)
+
+	habitat_screen.call(
+		"style_habitat_action_button",
+		preview_button,
+		true
+	)
+
+	preview_button.visible = false
+	add_child(preview_button)
+
+	preview_button.pressed.connect(
+		_toggle_item_preview
+	)
+
 	# Open owned-item inventory directly from the builder.
 	inventory_button = Button.new()
 	inventory_button.text = "Inventory"
@@ -533,6 +572,37 @@ func _create_ui() -> void:
 	check_habitat_button.pressed.connect(
 		_on_check_habitat_pressed
 	)
+	
+	# ==================================================
+	# SUBMIT ORDER - FLIPPED HABITAT ONLY
+	# ==================================================
+
+	submit_order_button = Button.new()
+	submit_order_button.name = "SubmitOrderButton"
+	submit_order_button.text = "Submit Order"
+	submit_order_button.size = Vector2(124, 46)
+
+	submit_order_button.tooltip_text = (
+		"Finish this habitat and receive your final grade."
+	)
+
+	# False = white/cream instead of yellow.
+	habitat_screen.call(
+		"style_habitat_action_button",
+		submit_order_button,
+		false
+	)
+
+	submit_order_button.z_as_relative = false
+	submit_order_button.z_index = 60
+	submit_order_button.visible = false
+
+	add_child(submit_order_button)
+
+	submit_order_button.pressed.connect(
+		Callable(habitat_screen, "_ask_to_submit_order")
+	)
+
 
 	# ==================================================
 	# RETURN ALL ITEMS BUTTON
@@ -766,8 +836,17 @@ func refresh() -> void:
 		and not SceneManager.pending_habitat_item.is_empty()
 	)
 	
+	preview_button.visible = (
+		is_flipped
+		and (
+			not SceneManager.pending_habitat_item.is_empty()
+			or selected_placed_item_index >= 0
+		)
+	)
+
 	# Only show Check Habitat and Inventory in the flipped builder.
 	check_habitat_button.visible = is_flipped
+	submit_order_button.visible = is_flipped
 	inventory_button.visible = is_flipped
 	layer_preview_panel.visible = is_flipped
 
@@ -831,7 +910,15 @@ func _on_substrate_pressed() -> void:
 		)
 		return
 
-	substrate_dialog.popup_centered()
+	TutorialGuide.show_confirmation(
+		habitat_screen,
+		"Purchase Substrate?",
+		"Fill this enclosure with substrate for $20.00?",
+		"Buy for $20",
+		Callable(self, "_purchase_substrate"),
+		"res://assets/ui/buy.png"
+	)
+
 
 
 func _purchase_substrate() -> void:
@@ -995,9 +1082,15 @@ func _setup_grid() -> void:
 		else 936.0
 	)
 
-	# Place Check Build below View Order,
-	# outside the enclosure grid.
+	# Yellow Check Build button on top.
 	check_habitat_button.position = (
+		Vector2(10, 445)
+		if tank_type == "long"
+		else Vector2(245, 445)
+	)
+
+	# White Submit Order button directly underneath.
+	submit_order_button.position = (
 		Vector2(10, 505)
 		if tank_type == "long"
 		else Vector2(245, 505)
@@ -1046,7 +1139,13 @@ func _setup_grid() -> void:
 		panel_x,
 		485.0
 	)
-
+	
+	# Preview button below Return All.
+	preview_button.position = Vector2(
+		panel_x,
+		545.0
+	)
+	
 	_update_grid_ui()
 
 func _rebuild_layer_preview() -> void:
@@ -1166,7 +1265,10 @@ func _change_layer(amount: int) -> void:
 	selected_cell = Vector3i(-1, -1, -1)
 
 	_update_grid_ui()
-
+	
+	_update_preview_hover(
+		get_viewport().get_mouse_position()
+	)
 
 func _update_grid_ui() -> void:
 
@@ -1197,7 +1299,16 @@ func _update_grid_ui() -> void:
 		and not SceneManager.pending_habitat_item.is_empty()
 	)
 	
+	preview_button.visible = (
+		is_flipped
+		and (
+			not SceneManager.pending_habitat_item.is_empty()
+			or selected_placed_item_index >= 0
+		)
+	)
+
 	check_habitat_button.visible = is_flipped
+	submit_order_button.visible = is_flipped
 	inventory_button.visible = is_flipped
 	layer_preview_panel.visible = is_flipped
 
@@ -1226,7 +1337,7 @@ func _update_grid_ui() -> void:
 	elif selected_cell.x < 0:
 
 		hint_label.text = (
-			"Click an occupied square to select an item."
+			"Click Items or Inventory to to start decorating."
 		)
 
 	else:
@@ -2251,18 +2362,28 @@ func _return_selected_item() -> void:
 # CONFIRM RETURN ALL
 # ==================================================
 
+
 func _confirm_return_all() -> void:
 
 	if placed_items.is_empty():
 		return
 
-	return_all_dialog.dialog_text = (
+	var message: String = (
 		"Return all %d placed items to inventory?\n\n"
-		+ "You will keep every purchased item and color.\n"
+		+ "You will keep every purchased item "
+		+ "and color.\n\n"
 		+ "Your substrate will stay in the tank."
 	) % placed_items.size()
 
-	return_all_dialog.popup_centered()
+	TutorialGuide.show_confirmation(
+		habitat_screen,
+		"Return All Items?",
+		message,
+		"Return All",
+		Callable(self, "_return_all_items"),
+		"res://assets/ui/Habitat/Items_Selected.png"
+	)
+
 
 
 # ==================================================
@@ -2952,6 +3073,9 @@ func _draw() -> void:
 					)
 				)
 
+
+	# Draw the transparent placement ghost.
+	_draw_item_preview()
 
 	_draw_closed_doors()
 	_draw_open_doors()
@@ -4017,3 +4141,399 @@ func _start_inventory_placement(
 			% str(details.get("name", filename))
 		)
 		
+
+# ==================================================
+# TOGGLE ITEM PREVIEW
+# ==================================================
+
+func _toggle_item_preview() -> void:
+
+	preview_enabled = not preview_enabled
+
+	preview_button.text = (
+		"Preview: ON"
+		if preview_enabled
+		else "Preview: OFF"
+	)
+
+	if preview_enabled:
+		_update_preview_hover(
+			get_viewport().get_mouse_position()
+		)
+	else:
+		preview_cell = Vector3i(-1, -1, -1)
+		_update_grid_ui()
+
+	queue_redraw()
+
+
+# ==================================================
+# GET ITEM CURRENTLY BEING PREVIEWED
+# ==================================================
+
+func _get_preview_item() -> Dictionary:
+
+	# A new item takes priority.
+	if not SceneManager.pending_habitat_item.is_empty():
+		return SceneManager.pending_habitat_item
+
+	# Drag an existing item directly.
+	if (
+		drag_start_item_index >= 0
+		and drag_start_item_index < placed_items.size()
+	):
+		return placed_items[drag_start_item_index]
+
+	# Or preview movement of an already-selected item.
+	if (
+		selected_placed_item_index >= 0
+		and selected_placed_item_index < placed_items.size()
+	):
+		return placed_items[selected_placed_item_index]
+
+	return {}
+
+
+func _get_preview_ignore_index() -> int:
+
+	if not SceneManager.pending_habitat_item.is_empty():
+		return -1
+
+	if drag_start_item_index >= 0:
+		return drag_start_item_index
+
+	return selected_placed_item_index
+
+
+# ==================================================
+# CONVERT MOUSE POSITION TO GRID CELL
+# ==================================================
+
+func _preview_cell_from_position(
+	viewport_position: Vector2
+) -> Vector3i:
+
+	if not is_flipped or not floor_grid.visible:
+		return Vector3i(-1, -1, -1)
+
+	var local_position: Vector2 = (
+		floor_grid.get_global_transform_with_canvas()
+		.affine_inverse() * viewport_position
+	)
+
+	var area := Rect2(
+		Vector2.ZERO,
+		floor_grid.size
+	)
+
+	if not area.has_point(local_position):
+		return Vector3i(-1, -1, -1)
+
+	var cell_width: float = (
+		floor_grid.size.x / float(grid_size.x)
+	)
+
+	var cell_depth: float = (
+		floor_grid.size.y / float(grid_size.y)
+	)
+
+	return Vector3i(
+		clampi(
+			floori(local_position.x / cell_width),
+			0,
+			grid_size.x - 1
+		),
+		clampi(
+			floori(local_position.y / cell_depth),
+			0,
+			grid_size.y - 1
+		),
+		current_layer
+	)
+
+
+# ==================================================
+# CAN WE INTERACT WITH THE GRID?
+# ==================================================
+
+func _preview_grid_available() -> bool:
+
+	if (
+		grade_preview_only
+		or not visible
+		or not is_flipped
+	):
+		return false
+
+	if (
+		is_instance_valid(inventory_popup)
+		and inventory_popup.visible
+	):
+		return false
+
+	if (
+		is_instance_valid(return_all_dialog)
+		and return_all_dialog.visible
+	):
+		return false
+
+	if habitat_screen.has_node("HabitatCheckPopup"):
+		return false
+
+	return true
+
+
+# ==================================================
+# UPDATE GHOST POSITION AND PLACEMENT FEEDBACK
+# ==================================================
+
+func _update_preview_hover(
+	viewport_position: Vector2
+) -> void:
+
+	if not _preview_grid_available():
+		preview_cell = Vector3i(-1, -1, -1)
+		queue_redraw()
+		return
+
+	var new_cell: Vector3i = (
+		_preview_cell_from_position(viewport_position)
+	)
+
+	if new_cell == preview_cell:
+		return
+
+	preview_cell = new_cell
+
+	var item: Dictionary = _get_preview_item()
+
+	if (
+		not preview_enabled
+		or item.is_empty()
+		or preview_cell.x < 0
+	):
+		_update_grid_ui()
+		return
+
+	var filename: String = str(
+		item.get("filename", "")
+	)
+
+	var item_size: Vector3i = item.get(
+		"size",
+		Vector3i.ONE
+	)
+
+	var origin: Vector3i = (
+		_adjust_special_item_position(
+			filename,
+			preview_cell,
+			item_size
+		)
+	)
+
+	var issue: String = _get_placement_issue(
+		filename,
+		origin,
+		item_size,
+		_get_preview_ignore_index()
+	)
+
+	if issue.is_empty():
+		hint_label.text = (
+			"Ready! Click or release to place."
+		)
+	else:
+		hint_label.text = issue
+
+	queue_redraw()
+
+
+# ==================================================
+# DRAW TRANSPARENT ITEM PREVIEW
+# ==================================================
+
+func _draw_item_preview() -> void:
+
+	if (
+		not preview_enabled
+		or not is_flipped
+		or preview_cell.x < 0
+	):
+		return
+
+	var item: Dictionary = _get_preview_item()
+
+	if item.is_empty():
+		return
+
+	var filename: String = str(
+		item.get("filename", "")
+	)
+
+	var variant: String = str(
+		item.get("variant", "default")
+	)
+
+	var item_size: Vector3i = item.get(
+		"size",
+		Vector3i.ONE
+	)
+
+	var origin: Vector3i = (
+		_adjust_special_item_position(
+			filename,
+			preview_cell,
+			item_size
+		)
+	)
+
+	var issue: String = _get_placement_issue(
+		filename,
+		origin,
+		item_size,
+		_get_preview_ignore_index()
+	)
+
+	var valid: bool = issue.is_empty()
+
+	# Green = valid. Red = blocked.
+	var preview_color := Color(
+		0.35, 0.95, 0.55, 0.58
+	) if valid else Color(
+		1.0, 0.30, 0.30, 0.58
+	)
+
+	var footprint: Rect2 = _get_top_item_rect(
+		origin,
+		item_size
+	)
+
+	# Show the full occupied grid footprint.
+	var background_color: Color = preview_color
+	background_color.a = 0.13
+
+	draw_rect(
+		footprint,
+		background_color,
+		true
+	)
+
+	var outline_color: Color = preview_color
+	outline_color.a = 0.95
+
+	draw_rect(
+		footprint,
+		outline_color,
+		false,
+		3.0
+	)
+
+	# Reuse the same image as actual placement.
+	var texture: Texture2D = _get_placed_sprite(
+		filename,
+		variant,
+		true
+	)
+
+	if texture == null:
+		return
+
+	var fitted: Rect2 = _fit_item_sprite(
+		texture,
+		footprint,
+		false
+	)
+
+	draw_texture_rect(
+		texture,
+		fitted,
+		false,
+		preview_color
+	)
+
+# ==================================================
+# MOUSE PREVIEW AND DRAG-TO-PLACE
+# ==================================================
+
+func _input(event: InputEvent) -> void:
+
+	if not _preview_grid_available():
+		drag_start_cell = Vector3i(-1, -1, -1)
+		drag_start_item_index = -1
+		return
+
+	# Follow the mouse continuously.
+	if event is InputEventMouseMotion:
+		_update_preview_hover(event.position)
+		return
+
+	if not event is InputEventMouseButton:
+		return
+
+	if event.button_index != MOUSE_BUTTON_LEFT:
+		return
+
+	var event_cell: Vector3i = (
+		_preview_cell_from_position(event.position)
+	)
+
+	# Remember where the drag started.
+	if event.pressed:
+
+		drag_start_cell = event_cell
+		drag_start_item_index = -1
+
+		if (
+			event_cell.x >= 0
+			and SceneManager.pending_habitat_item.is_empty()
+		):
+			drag_start_item_index = (
+				_find_placed_item_at_cell(event_cell)
+			)
+
+		_update_preview_hover(event.position)
+		return
+
+	# Mouse released.
+	var started: Vector3i = drag_start_cell
+	var dragged_index: int = drag_start_item_index
+
+	drag_start_cell = Vector3i(-1, -1, -1)
+	drag_start_item_index = -1
+
+	# Same cell: the existing Button.pressed
+	# connection handles normal click-to-place.
+	if (
+		started.x < 0
+		or event_cell.x < 0
+		or started == event_cell
+	):
+		_update_preview_hover(event.position)
+		return
+
+	# Moved to another cell: handle the drag.
+	if not SceneManager.pending_habitat_item.is_empty():
+
+		_select_cell(
+			event_cell.x,
+			event_cell.y
+		)
+
+	elif (
+		dragged_index >= 0
+		and dragged_index < placed_items.size()
+	):
+
+		selected_placed_item_index = dragged_index
+
+		_try_move_selected_item(event_cell)
+
+	elif selected_placed_item_index >= 0:
+
+		_select_cell(
+			event_cell.x,
+			event_cell.y
+		)
+
+	_update_preview_hover(event.position)

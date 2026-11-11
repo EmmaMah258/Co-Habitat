@@ -275,11 +275,14 @@ func _add_customers(order: Dictionary) -> void:
 		var person := Sprite2D.new()
 		person.texture = load(path) as Texture2D
 		person.centered = true
-		person.position = (
-			Vector2(485 + i * 225, 360)
-			if people.size() > 1 else Vector2(585, 360)
-		)
-		person.scale = Vector2(0.65, 0.65)
+		if people.size() > 1:
+			# Keep Emma and Grant's existing layout.
+			person.position = Vector2(485 + i * 225, 360)
+			person.scale = Vector2(0.65, 0.65)
+		else:
+			person.position = Vector2(700, 375)
+			person.scale = Vector2(0.58, 0.58)
+
 		add_child(person)
 
 
@@ -321,7 +324,7 @@ func _add_mini_habitat(order: Dictionary) -> void:
 
 	else:
 		source_region = Rect2(394, 72, 492, 578)
-		screen_position = Vector2(395, 320)
+		screen_position = Vector2(370, 335)
 		miniature_scale = 0.46
 
 	# Transparent artwork makes the old

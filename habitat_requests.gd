@@ -220,15 +220,23 @@ func load_or_create_requests() -> void:
 	active_request_accepted_day = -1
 	last_accepted_game_day = -1
 	
+	# Create Toni and the first four habitat orders.
 	generate_requests()
+
+	# Add the fifth post-tutorial order.
+	if not _append_bank_e_request():
+		push_error("Could not create habitat Bank E!")
+		return
+
+	# Randomize Banks A-E, keeping Toni first.
+	_shuffle_future_requests()
+
+	# Update bank letters and species names.
+	_ensure_request_details()
+
+	# Save the complete randomized schedule.
 	save_requests()
 
-	# Add Bank E: any available animal except
-	# a Ball Python, with a unique customer.
-	_append_bank_e_request()
-
-	# Give all orders their bank and species labels.
-	_ensure_request_details()
 
 # ==================================================
 # GENERATE UNIQUE CUSTOMERS
@@ -350,6 +358,39 @@ func _append_bank_e_request() -> bool:
 	})
 
 	return true
+	
+	
+# ==================================================
+# RANDOMIZE HABITAT ORDERS A-E
+# ==================================================
+
+func _shuffle_future_requests() -> void:
+
+	# Toni stays first, followed by five orders.
+	if requests.size() != 6:
+		return
+
+	var future_orders: Array[Dictionary] = []
+
+	# Copy only the five post-tutorial orders.
+	for i in range(1, requests.size()):
+		future_orders.append(
+			requests[i].duplicate(true)
+		)
+
+	# Randomize their order.
+	future_orders.shuffle()
+
+	# Give each order its new day and bank.
+	for i in range(future_orders.size()):
+
+		var order: Dictionary = future_orders[i]
+
+		order["day"] = i + 1
+		order["bank"] = REQUEST_BANKS[i]
+
+		requests[i + 1] = order
+
 
 
 # ==================================================
@@ -682,6 +723,20 @@ func get_all_order_clues(order: Dictionary) -> Array[String]:
 			]
 
 		"Lizard":
+
+			# Chameleons have different care requirements
+			# from Geckos.
+			var animal_name: String = str(
+				order.get("animal_name", "")
+			)
+
+			if animal_name in ["Rose", "Tito"]:
+				return [
+					"Plants for shelter",
+					"A misting system for drinking water",
+					"Branches for climbing"
+				]
+
 			return [
 				"Comfortable hiding spots",
 				"Safe plants or decorations",

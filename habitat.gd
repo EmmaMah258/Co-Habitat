@@ -30,6 +30,16 @@ const HABITAT_CHECK_POPUP = preload(
 	"res://habitat_check_popup.gd"
 )
 
+const HABITAT_GRADING = preload(
+	"res://habitat_grading.gd"
+)
+
+const HABITAT_GRADE_DISPLAY = preload(
+	"res://habitat_grade_display.gd"
+)
+
+var submission_in_progress: bool = false
+
 var build_ui: Control
 
 # ==================================================
@@ -324,32 +334,41 @@ func _on_long_tank_button_pressed() -> void:
 func _on_tall_tank_button_pressed() -> void:
 	ask_to_confirm_tank("tall")
 	
+
 func ask_to_confirm_tank(tank_type: String) -> void:
 
 	if HabitatRequests.get_active_request().is_empty():
 		return
-	
-	# Do not allow changes after confirmation.
+
+	# Tank choice is permanent for this order.
 	if selected_tank != "":
+		return
+
+	if tank_type not in ["long", "tall"]:
 		return
 
 	pending_tank = tank_type
 
-	var tank_name = (
+	var tank_name: String = (
 		"Long Enclosure"
 		if tank_type == "long"
 		else "Tall Enclosure"
 	)
 
-	tank_confirmation_dialog.dialog_text = (
-		"Are you sure you want the "
-		+ tank_name
-		+ "?\n\nThis choice cannot be changed "
-		+ "for this habitat."
+	var message: String = (
+		"Do you want to build a %s?\n\n"
+		+ "You cannot change enclosure types "
+		+ "after confirming your choice."
+	) % tank_name
+
+	TutorialGuide.show_confirmation(
+		self,
+		"Choose Your Enclosure",
+		message,
+		"Choose " + tank_type.capitalize(),
+		Callable(self, "_on_tank_selection_confirmed")
 	)
 
-	tank_confirmation_dialog.popup_centered()
-	
 
 func _on_tank_selection_confirmed() -> void:
 
@@ -471,8 +490,9 @@ func refresh_habitat_order_display() -> void:
 	long_tank_button.visible = has_order
 	tall_tank_button.visible = has_order
 	
+	# Only show View Order before choosing a tank.
 	if is_instance_valid(view_order_button):
-		view_order_button.visible = has_order
+		_position_view_order_button()
 
 # ==================================================
 # HABITAT BUTTON STYLE
@@ -575,26 +595,29 @@ func setup_order_notes_button() -> void:
 		_on_view_order_pressed
 	)
 	
+
 func _position_view_order_button() -> void:
 
 	if not is_instance_valid(view_order_button):
 		return
 
+	# View Order is ONLY available before
+	# the player chooses an enclosure.
+	var has_order: bool = (
+		not HabitatRequests.get_active_request().is_empty()
+	)
+
+	view_order_button.visible = (
+		has_order and selected_tank == ""
+	)
+
+	# No View Order button once a tank is chosen.
+	if not view_order_button.visible:
+		return
+
 	view_order_button.size = Vector2(124, 46)
+	view_order_button.position = Vector2(578, 160)
 
-	# Long tank: buttons on the far left.
-	if selected_tank == "long":
-		view_order_button.position = Vector2(10, 445)
-
-	# Tall tank: buttons beside the enclosure.
-	elif selected_tank == "tall":
-		view_order_button.position = Vector2(245, 445)
-
-	# Before choosing a tank, keep View Order
-	# centered above the selection area.
-	else:
-		view_order_button.position = Vector2(578, 160)
-		
 # ==================================================
 # VIEW CUSTOMER HABITAT ORDER
 # ==================================================
@@ -604,17 +627,167 @@ func _on_view_order_pressed() -> void:
 	if HabitatRequests.get_active_request().is_empty():
 		return
 
-	# Before tank selection, reopen the
-	# customer requirements popup.
-	if selected_tank == "":
-		_show_pre_tank_order_popup()
+	# View Order is only available before
+	# choosing a tank.
+	if selected_tank != "":
 		return
 
-	# After tank selection, retain the
-	# original customer order screen.
-	SceneManager.go_to(
-		"res://customer_screen.tscn"
+	_show_pre_tank_order_popup()
+
+
+# ==================================================
+# SUBMIT ORDER FROM THE FLIPPED BUILDER
+# ==================================================
+
+func _ask_to_submit_order() -> void:
+
+	if submission_in_progress:
+		return
+
+	var order: Dictionary = (
+		HabitatRequests.get_active_request()
 	)
+
+	if order.is_empty():
+		return
+
+	# Only submit from the flipped builder.
+	if not is_instance_valid(build_ui):
+		return
+
+	if not bool(build_ui.get("is_flipped")):
+		return
+
+	# Same requirements as the old Submit Habitat.
+	var blocker: String = (
+		HabitatRequests.get_submission_blocker()
+	)
+
+	if blocker != "":
+		TutorialGuide.show_message(
+			self,
+			"Habitat Not Ready!",
+			blocker
+		)
+		return
+
+	var evaluation: Dictionary = (
+		HABITAT_GRADING.evaluate(order)
+	)
+
+	if evaluation.is_empty():
+		return
+
+	var animal_name: String = str(
+		order.get("animal_name", "the animal")
+	)
+
+	var care_met: int = int(
+		evaluation.get("care_met", 0)
+	)
+
+	var habitat_value: String = (
+		MoneyManager.format_money(
+			int(evaluation.get("value_cents", 0))
+		)
+	)
+
+	var message: String = (
+		"Turn in %s's habitat?\n\n"
+		+ "Care requirements met: %d/3\n"
+		+ "Habitat value: %s\n\n"
+		+ "Your customer will grade the habitat "
+		+ "as it is now.\n\n"
+		+ "You cannot change the habitat or "
+		+ "retrieve placed items after submitting."
+	) % [
+		animal_name,
+		care_met,
+		habitat_value
+	]
+
+	# Reuse our cream-and-green confirmation.
+	TutorialGuide.show_confirmation(
+		self,
+		"Submit Order?",
+		message,
+		"Submit Order",
+		Callable(self, "_submit_order")
+	)
+
+
+# ==================================================
+# ACTUALLY SUBMIT THE HABITAT
+# ==================================================
+
+func _submit_order() -> void:
+
+	if submission_in_progress:
+		return
+
+	var result: Dictionary = (
+		HabitatRequests.submit_active_request()
+	)
+
+	if result.is_empty():
+		TutorialGuide.show_message(
+			self,
+			"Submission Failed",
+			"The habitat could not be submitted. "
+			+ "Your order is still active."
+		)
+		return
+
+	submission_in_progress = true
+
+	# Release a waiting habitat customer if needed.
+	# Normally Let's Build! already does this.
+	if (
+		CustomerLine.front_is_habitat()
+		and not CustomerLine.customers.is_empty()
+	):
+
+		var front: Dictionary = (
+			CustomerLine.customers[0]
+		)
+
+		if int(front.get("request_day", -1)) == int(
+			result.get("day", -2)
+		):
+			CustomerLine.serve_front()
+
+	# Prevent clicking Submit Order again.
+	if is_instance_valid(build_ui):
+		var button: Button = (
+			build_ui.get("submit_order_button") as Button
+		)
+
+		if is_instance_valid(button):
+			button.disabled = true
+
+	# Same grading screen as before.
+	var display: Control = (
+		HABITAT_GRADE_DISPLAY.new()
+	)
+
+	add_child(display)
+	display.name = "HabitatGradeDisplay"
+
+	display.show_report(
+		result,
+		false,
+		Callable(self, "_on_grade_result_closed")
+	)
+
+
+# ==================================================
+# CONTINUE -> STORE
+# ==================================================
+
+func _on_grade_result_closed() -> void:
+
+	SceneManager.go_to("res://store.tscn")
+
 
 func _on_pause_button_mouse_entered() -> void:
 	$PauseHover.show()

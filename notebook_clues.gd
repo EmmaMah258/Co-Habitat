@@ -686,86 +686,71 @@ func _show_next_completed_page_popup(
 		and toni_explanation_pending
 	)
 
+
+	# ==========================================
+	# NOTEBOOK PAGE COMPLETION MESSAGE
+	# ==========================================
+
 	var message: String = (
-		"Congratulations!\n\n"
-		+ "All clues have been discovered for %s!\n\n"
-		+ "Go to the Notebook to see "
-		+ "your new information!"
+		"You've earned all the clues for %s!\n\n"
+		+ "Open your Notebook and click the yellow "
+		+ "clues to read them.\n\n"
+		+ "Unread clues will still appear as ??? "
+		+ "in habitat requirements."
 	) % animal_name
 
 	# ==========================================
-	# SPECIAL DAY 0 EXPLANATION
+	# TONI'S SPECIAL DAY 0 EXPLANATION
 	# ==========================================
 
 	if is_toni:
 		message = (
-			"Congratulations!\n\n"
-			+ "All clues have been discovered "
-			+ "for Ball Python!\n\n"
-			+ "When you finish a customer's habitat, "
-			+ "you automatically discover any remaining "
-			+ "clues about that animal!\n\n"
-			+ "You can also discover clues by helping "
-			+ "customers in the shop.\n\n"
-			+ "Visit your Notebook to reveal "
-			+ "your newly discovered information!"
+			"You've earned all the Ball Python clues!\n\n"
+			+ "Finishing a habitat automatically earns "
+			+ "any remaining clues for that animal.\n\n"
+			+ "But earning isn't the same as learning!\n\n"
+			+ "Open your Notebook and click each yellow "
+			+ "clue to reveal the care information."
 		)
 
 	# ==========================================
-	# CREATE THE MODAL POPUP
+	# SHOW OUR CUSTOM ILLUSTRATED POPUP
 	# ==========================================
 
-	var dialog := AcceptDialog.new()
-
-	dialog.title = "Notebook Page Complete!"
-	dialog.dialog_text = message
-	dialog.ok_button_text = "Awesome!"
-
-	dialog.add_to_group("clock_pause")
-
-	screen.add_child(dialog)
-
-	completion_popup_open = true
-
-
-	# ==========================================
-	# FINISH ONLY WHEN WINDOW IS HIDDEN
-	# ==========================================
-
-	dialog.visibility_changed.connect(
-		_on_completed_page_dialog_hidden.bind(
-			dialog,
+	completion_popup_open = TutorialGuide.show_visual(
+		screen,
+		"Notebook Page Complete!",
+		[
+			{
+				"icon": "res://assets/ui/Notes/clueButtons/hide_clue_discovered.png",
+				"title": animal_name + " Clues Earned!",
+				"text": message
+			}
+		],
+		"Yellow clues must be read to unlock care requirements.",
+		_on_completed_page_card_closed.bind(
 			screen,
 			after,
 			is_toni
 		)
 	)
 
-	dialog.popup_centered(
-		Vector2i(650, 320)
-	)
 
 # ==================================================
 # FINISH A COMPLETED NOTEBOOK PAGE POPUP
 # ==================================================
 
-func _on_completed_page_dialog_hidden(
-	dialog: AcceptDialog,
+func _on_completed_page_card_closed(
 	screen: Control,
 	after: Callable,
 	is_toni: bool
 ) -> void:
 
-	# Ignore the signal when the popup opens.
-	if dialog.visible:
-		return
-
 	if not completion_popup_open:
 		return
 
-	# Mark this animal's celebration as shown.
-	# This is independent of whether its clues
-	# have been revealed in the Notebook.
+	# Mark the celebration as shown only after
+	# the player closes our custom popup.
 	if not pending_completed_pages.is_empty():
 
 		var finished_animal: String = (
@@ -775,7 +760,7 @@ func _on_completed_page_dialog_hidden(
 		if not celebrated_pages.has(finished_animal):
 			celebrated_pages.append(finished_animal)
 
-	# Toni's tutorial explanation only happens once.
+	# Toni's explanation happens only once.
 	if is_toni:
 		toni_explanation_pending = false
 
@@ -784,10 +769,7 @@ func _on_completed_page_dialog_hidden(
 			"Could not save Notebook celebration!"
 		)
 
-	dialog.queue_free()
-
-	# Wait for Godot to release the old window
-	# before allowing another celebration.
+	# Wait until the old card has been removed.
 	await get_tree().process_frame
 
 	completion_popup_open = false
@@ -798,8 +780,8 @@ func _on_completed_page_dialog_hidden(
 	if not screen.is_inside_tree():
 		return
 
-	# Display the next completed page, or
-	# execute the original return callback.
+	# Show another completed page, if one is queued.
+	# Otherwise, run the original continuation.
 	_show_next_completed_page_popup(
 		screen,
 		after

@@ -88,35 +88,23 @@ func show_once_any_day(
 	_remember_seen(explanation_key)
 	show_message(screen, heading, message)
 
-
 func show_message(
 	screen: Control,
 	heading: String,
 	message: String
 ) -> void:
 
-	if not is_instance_valid(screen):
-		return
-
-	if not screen.is_inside_tree():
-		return
-
-	var dialog := AcceptDialog.new()
-	dialog.add_to_group("clock_pause")
-	dialog.title = heading
-	dialog.dialog_text = message
-	dialog.ok_button_text = "Got it!"
-
-	screen.add_child(dialog)
-
-	dialog.confirmed.connect(dialog.queue_free)
-	dialog.canceled.connect(dialog.queue_free)
-
-	dialog.call_deferred(
-		"popup_centered",
-		Vector2i(600, 260)
+	show_visual(
+		screen,
+		heading,
+		[
+			{
+				"icon": "res://assets/ui/hint.png",
+				"title": "Quick Note",
+				"text": message
+			}
+		]
 	)
-
 
 # ==========================================
 # NEW VISUAL TUTORIAL FUNCTIONS
@@ -171,18 +159,22 @@ func show_visual(
 	screen: Control,
 	heading: String,
 	steps: Array[Dictionary],
-	footer: String = ""
-) -> void:
+	footer: String = "",
+	on_closed: Callable = Callable(),
+	confirm_label: String = "",
+	on_confirm: Callable = Callable()
+) -> bool:
+
 
 	if not is_instance_valid(screen):
-		return
+		return false
 
 	if not screen.is_inside_tree():
-		return
+		return false
 
 	# Prevent duplicate tutorial cards.
 	if screen.has_node("TutorialVisualCard"):
-		return
+		return false
 
 	# Canvas layer keeps popup above everything.
 	var popup_layer := CanvasLayer.new()
@@ -286,7 +278,7 @@ func show_visual(
 	header.add_child(close_button)
 
 	close_button.pressed.connect(
-		popup_layer.queue_free
+		_close_visual_card.bind(popup_layer, on_closed)
 	)
 
 	# ======================================
@@ -449,19 +441,49 @@ func show_visual(
 
 		column.add_child(foot_label)
 
+	
 	# ======================================
-	# GOT IT BUTTON
+	# POPUP ACTION BUTTONS
 	# ======================================
 
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override(
+		"separation", 16
+	)
+	column.add_child(actions)
+
+	# Confirmation popups get a Cancel button.
+	if on_confirm.is_valid():
+
+		var cancel := Button.new()
+		cancel.text = "Cancel"
+		cancel.custom_minimum_size = Vector2(150, 46)
+		cancel.focus_mode = Control.FOCUS_NONE
+
+		cancel.add_theme_font_size_override(
+			"font_size", 19
+		)
+
+		_style_button(cancel, SOFT_BROWN)
+		actions.add_child(cancel)
+
+		cancel.pressed.connect(
+			_close_visual_card.bind(
+				popup_layer, on_closed
+			)
+		)
+
+	# Main action button.
 	var done := Button.new()
-	done.text = "Got it!"
 
-	done.custom_minimum_size = Vector2(170, 46)
-
-	done.size_flags_horizontal = (
-		Control.SIZE_SHRINK_CENTER
+	done.text = (
+		confirm_label
+		if on_confirm.is_valid()
+		else "Got it!"
 	)
 
+	done.custom_minimum_size = Vector2(170, 46)
 	done.focus_mode = Control.FOCUS_NONE
 
 	done.add_theme_font_size_override(
@@ -469,13 +491,78 @@ func show_visual(
 	)
 
 	_style_button(done, GREEN)
+	actions.add_child(done)
 
-	column.add_child(done)
+	var action: Callable = on_closed
+
+	if on_confirm.is_valid():
+		action = on_confirm
 
 	done.pressed.connect(
-		popup_layer.queue_free
+		_close_visual_card.bind(
+			popup_layer, action
+		)
 	)
 
+	return true
+
+
+func _close_visual_card(
+	popup_layer: CanvasLayer,
+	on_closed: Callable
+) -> void:
+
+	if not is_instance_valid(popup_layer):
+		return
+
+	popup_layer.queue_free()
+
+	# Wait until the popup is actually removed
+	# before running the next action.
+	if on_closed.is_valid():
+		_run_visual_callback_after_close(on_closed)
+
+
+func _run_visual_callback_after_close(
+	callback: Callable
+) -> void:
+
+	await get_tree().process_frame
+
+	if callback.is_valid():
+		callback.call()
+
+
+# ==================================================
+# CO-HABITAT CONFIRMATION POPUP
+# ==================================================
+
+func show_confirmation(
+	screen: Control,
+	heading: String,
+	message: String,
+	confirm_text: String,
+	on_confirm: Callable,
+	icon_path: String = "res://assets/ui/bell_solo.png"
+) -> bool:
+
+	var steps: Array[Dictionary] = [
+		{
+			"icon": icon_path,
+			"title": "Please Confirm",
+			"text": message
+		}
+	]
+
+	return show_visual(
+		screen,
+		heading,
+		steps,
+		"",
+		Callable(),
+		confirm_text,
+		on_confirm
+	)
 
 # ==========================================
 # CROP ARTWORK

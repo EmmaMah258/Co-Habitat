@@ -43,7 +43,7 @@ var leaving_customers: Array[Dictionary] = []
 
 const QUEUE_SPEED: float = 4.0 / 1.8
 const EXIT_SECONDS: float = 1.8
-const COUNTER_WAIT_SECONDS: float = 2.2
+const COUNTER_WAIT_SECONDS: float = 1
 
 var shop_open: bool = false
 var tutorial_completed: bool = false

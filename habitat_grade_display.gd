@@ -43,6 +43,8 @@ const INK: Color = Color("#29201C")
 
 var report: Dictionary = {}
 var preview_mode: bool = false
+var gallery_mode: bool = false
+
 var continue_action: Callable = Callable()
 var detail_title: Label
 var detail_body: Label
@@ -55,10 +57,13 @@ var detail_body: Label
 func show_report(
 	result: Dictionary,
 	is_preview: bool,
-	on_continue: Callable
+	on_continue: Callable,
+	is_gallery: bool = false
 ) -> void:
+	
 	report = result.duplicate(true)
 	preview_mode = is_preview
+	gallery_mode = is_gallery
 	continue_action = on_continue
 
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -159,9 +164,20 @@ func _build_screen() -> void:
 			names += " & "
 		names += str(person)
 
+	var heading: String = (
+		"PAST HABITAT"
+		if gallery_mode
+		else (
+			"HABITAT PREVIEW"
+			if preview_mode
+			else "HABITAT DELIVERED!"
+		)
+	)
+
 	_add_label(
-		"HABITAT PREVIEW" if preview_mode else "HABITAT DELIVERED!",
-		Rect2(42, 84, 780, 45), 32
+		heading,
+		Rect2(42, 84, 780, 45),
+		32
 	)
 
 	var description: String = "%s - %s" % [animal_name, animal_type]
@@ -199,14 +215,36 @@ func _build_screen() -> void:
 		else "GRADE: %s" % str(report.get("grade", "F"))
 	)
 	_add_label(grade_text, Rect2(897, 106, 350, 66), 30, true)
-	_add_label(
-		"%d / 30" % int(report.get("want", 0)),
-		Rect2(1063, 284, 188, 42), 25, true
+
+	# Hide Want and Need scores during previews.
+	# Reveal actual scores only after submission.
+
+	var want_score_text: String = (
+		"???"
+		if preview_mode
+		else "%d / 30" % int(report.get("want", 0))
 	)
-	_add_label(
-		"%d / 50" % int(report.get("need", 0)),
-		Rect2(1063, 426, 188, 42), 25, true
+
+	var need_score_text: String = (
+		"???"
+		if preview_mode
+		else "%d / 50" % int(report.get("need", 0))
 	)
+
+	_add_label(
+		want_score_text,
+		Rect2(1063, 284, 188, 42),
+		25,
+		true
+	)
+
+	_add_label(
+		need_score_text,
+		Rect2(1063, 426, 188, 42),
+		25,
+		true
+	)
+
 	# Hide the style score during previews,
 	# but reveal it once the habitat is delivered.
 	var style_text: String = (
@@ -419,7 +457,15 @@ func _add_mini_habitat(order: Dictionary) -> void:
 
 func _add_continue_button() -> void:
 	var button := Button.new()
-	button.text = "Back to Order" if preview_mode else "Continue"
+	button.text = (
+		"Back to Gallery"
+		if gallery_mode
+		else (
+			"Back to Order"
+			if preview_mode
+			else "Continue"
+		)
+	)
 	button.position = Vector2(614, 649)
 	button.size = Vector2(204, 55)
 	button.focus_mode = Control.FOCUS_NONE

@@ -14,6 +14,9 @@ var clock_label: Label
 
 var view_order_button: Button
 
+var gallery_button: Button
+var gallery_overlay: ColorRect
+
 const EMPTY_HABITAT_TEXTURE: Texture2D = preload(
 	"res://assets/backgrounds/empty_habitat.png"
 )
@@ -172,6 +175,7 @@ func _ready() -> void:
 	# Show a small instruction instead of
 	# automatically opening a blocking popup.
 	_show_habitat_entry_hint()
+	_create_completed_gallery_button()
 
 
 # ==================================================
@@ -393,6 +397,7 @@ func _on_tank_selection_confirmed() -> void:
 	save_tank_selection()
 	update_tank_buttons()
 	_position_view_order_button()
+	_update_completed_gallery_button()
 	
 	if is_instance_valid(build_ui):
 		build_ui.call("refresh")
@@ -639,6 +644,7 @@ func _on_view_order_pressed() -> void:
 # SUBMIT ORDER FROM THE FLIPPED BUILDER
 # ==================================================
 
+
 func _ask_to_submit_order() -> void:
 
 	if submission_in_progress:
@@ -658,7 +664,7 @@ func _ask_to_submit_order() -> void:
 	if not bool(build_ui.get("is_flipped")):
 		return
 
-	# Same requirements as the old Submit Habitat.
+	# Keep existing submission requirements.
 	var blocker: String = (
 		HabitatRequests.get_submission_blocker()
 	)
@@ -671,42 +677,22 @@ func _ask_to_submit_order() -> void:
 		)
 		return
 
-	var evaluation: Dictionary = (
-		HABITAT_GRADING.evaluate(order)
-	)
-
-	if evaluation.is_empty():
-		return
-
 	var animal_name: String = str(
 		order.get("animal_name", "the animal")
 	)
 
-	var care_met: int = int(
-		evaluation.get("care_met", 0)
-	)
-
-	var habitat_value: String = (
-		MoneyManager.format_money(
-			int(evaluation.get("value_cents", 0))
-		)
-	)
-
+	# Do NOT reveal care scores or grades
+	# before the player submits the habitat.
 	var message: String = (
-		"Turn in %s's habitat?\n\n"
-		+ "Care requirements met: %d/3\n"
-		+ "Habitat value: %s\n\n"
-		+ "Your customer will grade the habitat "
-		+ "as it is now.\n\n"
-		+ "You cannot change the habitat or "
-		+ "retrieve placed items after submitting."
-	) % [
-		animal_name,
-		care_met,
-		habitat_value
-	]
+		"Ready to turn in %s's habitat?\n\n"
+		+ "Your customer will grade your habitat "
+		+ "based on their preferences, animal care, "
+		+ "and design style.\n\n"
+		+ "Once submitted, you cannot change "
+		+ "the habitat or retrieve placed items.\n\n"
+		+ "Are you sure you're finished?"
+	) % animal_name
 
-	# Reuse our cream-and-green confirmation.
 	TutorialGuide.show_confirmation(
 		self,
 		"Submit Order?",
@@ -714,7 +700,6 @@ func _ask_to_submit_order() -> void:
 		"Submit Order",
 		Callable(self, "_submit_order")
 	)
-
 
 # ==================================================
 # ACTUALLY SUBMIT THE HABITAT
@@ -788,6 +773,354 @@ func _on_grade_result_closed() -> void:
 
 	SceneManager.go_to("res://store.tscn")
 
+
+# ==================================================
+# COMPLETED HABITAT GALLERY BUTTON
+# ==================================================
+
+func _create_completed_gallery_button() -> void:
+
+	gallery_button = Button.new()
+
+	gallery_button.name = "CompletedHabitatGalleryButton"
+	gallery_button.text = "Past Habitats"
+	gallery_button.position = Vector2(1040, 160)
+	gallery_button.size = Vector2(190, 46)
+
+	gallery_button.tooltip_text = (
+		"Revisit habitats you've already completed."
+	)
+
+	style_habitat_action_button(gallery_button)
+
+	gallery_button.z_as_relative = false
+	gallery_button.z_index = 60
+
+	add_child(gallery_button)
+
+	gallery_button.pressed.connect(
+		_open_completed_gallery
+	)
+
+	_update_completed_gallery_button()
+
+
+func _update_completed_gallery_button() -> void:
+
+	if not is_instance_valid(gallery_button):
+		return
+
+	# Available on the initial Habitat page,
+	# but only after completing an order.
+	gallery_button.visible = (
+		selected_tank == ""
+		and not HabitatRequests.completed_results.is_empty()
+	)
+
+
+# ==================================================
+# OPEN COMPLETED HABITAT GALLERY
+# ==================================================
+
+func _open_completed_gallery() -> void:
+
+	if is_instance_valid(gallery_overlay):
+		return
+
+	# Darken the current page and block clicks behind it.
+	gallery_overlay = ColorRect.new()
+	gallery_overlay.name = "CompletedHabitatGallery"
+	gallery_overlay.color = Color(0.08, 0.06, 0.05, 0.76)
+	gallery_overlay.position = Vector2.ZERO
+	gallery_overlay.size = Vector2(1280, 720)
+
+	gallery_overlay.mouse_filter = (
+		Control.MOUSE_FILTER_STOP
+	)
+
+	gallery_overlay.z_as_relative = false
+	gallery_overlay.z_index = 120
+
+	# Pause the in-game clock while browsing.
+	gallery_overlay.add_to_group("clock_pause")
+
+	add_child(gallery_overlay)
+
+	# ==========================================
+	# MAIN CREAM PANEL
+	# ==========================================
+
+	var panel := Panel.new()
+
+	panel.position = Vector2(235, 100)
+	panel.size = Vector2(810, 520)
+
+	var panel_style := StyleBoxFlat.new()
+
+	panel_style.bg_color = Color("#FFF2D9")
+	panel_style.border_color = Color("#29201C")
+	panel_style.set_border_width_all(4)
+	panel_style.set_corner_radius_all(12)
+
+	panel.add_theme_stylebox_override(
+		"panel",
+		panel_style
+	)
+
+	gallery_overlay.add_child(panel)
+
+	# ==========================================
+	# TITLE
+	# ==========================================
+
+	var title := Label.new()
+
+	title.text = "My Completed Habitats"
+	title.position = Vector2(30, 20)
+	title.size = Vector2(680, 44)
+
+	title.add_theme_font_size_override(
+		"font_size", 30
+	)
+
+	title.add_theme_color_override(
+		"font_color",
+		Color("#29201C")
+	)
+
+	panel.add_child(title)
+
+	var subtitle := Label.new()
+
+	subtitle.text = (
+		"Choose a habitat to revisit your creation!"
+	)
+
+	subtitle.position = Vector2(33, 66)
+	subtitle.size = Vector2(700, 28)
+
+	subtitle.add_theme_font_size_override(
+		"font_size", 17
+	)
+
+	subtitle.add_theme_color_override(
+		"font_color",
+		Color("#605750")
+	)
+
+	panel.add_child(subtitle)
+
+	# ==========================================
+	# CLOSE BUTTON
+	# ==========================================
+
+	var close_button := Button.new()
+
+	close_button.text = "X"
+	close_button.position = Vector2(740, 20)
+	close_button.size = Vector2(44, 44)
+	
+	# Only show X when visiting the gallery normally.
+	close_button.visible = (
+		not SceneManager.gallery_from_results
+	)
+
+	style_habitat_action_button(
+		close_button,
+		false
+	)
+
+	panel.add_child(close_button)
+
+	close_button.pressed.connect(
+		_close_completed_gallery
+	)
+
+	# ==========================================
+	# SCROLLABLE HABITAT LIST
+	# ==========================================
+	
+	var scroll := ScrollContainer.new()
+
+	scroll.position = Vector2(30, 115)
+
+	# Shorter list when we need a Back button.
+	scroll.size = Vector2(
+		750,
+		330 if SceneManager.gallery_from_results else 380
+	)
+
+	panel.add_child(scroll)
+
+	var rows := VBoxContainer.new()
+
+	rows.custom_minimum_size = Vector2(715, 0)
+
+	rows.add_theme_constant_override(
+		"separation", 12
+	)
+
+	scroll.add_child(rows)
+
+	# Each saved result is one completed habitat.
+	for result in HabitatRequests.completed_results:
+
+		var day: int = int(
+			result.get("day", -1)
+		)
+
+		var animal_name: String = str(
+			result.get("animal_name", "Animal")
+		)
+
+		var animal_species: String = str(
+			result.get("animal_type", "Animal")
+		)
+
+		# Use the specific species name from
+		# the customer's original order.
+		for order in HabitatRequests.requests:
+
+			if int(order.get("day", -2)) == day:
+
+				animal_species = str(
+					order.get(
+						"animal_species",
+						animal_species
+					)
+				)
+
+				break
+
+		var grade: String = str(
+			result.get("grade", "F")
+		)
+
+		var row_button := Button.new()
+
+		row_button.text = (
+			"Day %d  |  %s (%s)  |  Grade %s"
+			% [
+				day,
+				animal_name,
+				animal_species,
+				grade
+			]
+		)
+
+		row_button.custom_minimum_size = (
+			Vector2(715, 55)
+		)
+
+		row_button.size_flags_horizontal = (
+			Control.SIZE_EXPAND_FILL
+		)
+
+		style_habitat_action_button(
+			row_button,
+			true
+		)
+
+		rows.add_child(row_button)
+
+		row_button.pressed.connect(
+			_show_past_habitat.bind(
+				result.duplicate(true)
+			)
+		)
+
+	# ==========================================
+	# BACK TO RESULTS BUTTON
+	# ==========================================
+
+	if SceneManager.gallery_from_results:
+
+		var back_button := Button.new()
+
+		back_button.name = "BackToResultsButton"
+		back_button.text = "Back to Results"
+
+		back_button.position = Vector2(300, 460)
+		back_button.size = Vector2(210, 46)
+
+		style_habitat_action_button(
+			back_button,
+			false
+		)
+
+		panel.add_child(back_button)
+
+		back_button.pressed.connect(
+			_close_completed_gallery
+		)
+
+
+# ==================================================
+# CLOSE THE GALLERY
+# ==================================================
+
+
+func _close_completed_gallery() -> void:
+
+	if is_instance_valid(gallery_overlay):
+		gallery_overlay.queue_free()
+
+	gallery_overlay = null
+
+	# Only go back to Results if we opened
+	# the gallery from the Win Screen.
+	if SceneManager.gallery_from_results:
+		SceneManager.return_to_win_results()
+
+
+
+# ==================================================
+# VIEW A COMPLETED HABITAT
+# ==================================================
+
+func _show_past_habitat(result: Dictionary) -> void:
+
+	if not is_instance_valid(gallery_overlay):
+		return
+
+	# Temporarily hide the gallery list.
+	gallery_overlay.hide()
+
+	# Reuse the existing grading screen.
+	# It already draws the saved enclosure,
+	# items, animal, and original grade.
+	var display: Control = (
+		HABITAT_GRADE_DISPLAY.new()
+	)
+
+	add_child(display)
+
+	display.name = "PastHabitatDisplay"
+
+	display.show_report(
+		result,
+		false,
+		Callable(
+			self,
+			"_return_to_completed_gallery"
+		).bind(display),
+		true
+	)
+
+
+# ==================================================
+# RETURN TO THE GALLERY LIST
+# ==================================================
+
+func _return_to_completed_gallery(
+	display: Control
+) -> void:
+
+	if is_instance_valid(display):
+		display.queue_free()
+
+	if is_instance_valid(gallery_overlay):
+		gallery_overlay.show()
 
 func _on_pause_button_mouse_entered() -> void:
 	$PauseHover.show()

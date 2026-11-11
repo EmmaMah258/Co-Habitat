@@ -114,28 +114,26 @@ func _build_popup() -> void:
 	card.add_child(close)
 	close.pressed.connect(queue_free)
 
-	var want_text: String = (
-		"INFO"
-		if before_tank_selection
-		else "%d / 30" % int(evaluation.get("want", 0))
-	)
+	# ==================================================
+	# HIDE SCORES UNTIL THE HABITAT IS SUBMITTED
+	# ==================================================
 
-	var need_text: String = (
-		"INFO"
-		if before_tank_selection
-		else "%d / 50" % int(evaluation.get("need", 0))
-	)
-
-	_add_score_button(
-		card, "want", "WANT", want_text, 0
+	# Before choosing a tank, these are information
+	# categories. While building, all scores are secret.
+	var score_text: String = (
+		"INFO" if before_tank_selection else "???"
 	)
 
 	_add_score_button(
-		card, "need", "NEED", need_text, 1
+		card, "want", "WANT", score_text, 0
 	)
 
 	_add_score_button(
-		card, "style", "STYLE", "???", 2
+		card, "need", "NEED", score_text, 1
+	)
+
+	_add_score_button(
+		card, "style", "STYLE", score_text, 2
 	)
 
 	var detail_panel := Panel.new()

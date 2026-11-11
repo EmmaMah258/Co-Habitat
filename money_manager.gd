@@ -1,6 +1,8 @@
 
 extends Node
 
+const GAME_STATS = preload("res://game_stats.gd")
+
 signal balance_changed
 
 const SAVE_PATH = "user://money_state.cfg"
@@ -31,6 +33,8 @@ func add_shopping_sale(amount_cents: int) -> void:
 	shopping_sales_cents += amount_cents
 
 	save_data()
+	GAME_STATS.add("money_earned_cents", amount_cents)
+	GAME_STATS.add("shopping_customers")
 	balance_changed.emit()
 
 
@@ -43,6 +47,7 @@ func add_habitat_income(amount_cents: int) -> void:
 	habitat_income_cents += amount_cents
 
 	save_data()
+	GAME_STATS.add("money_earned_cents", amount_cents)
 	balance_changed.emit()
 
 # ==================================================
@@ -77,6 +82,8 @@ func add_habitat_income_once(
 		paid_habitat_orders.erase(key)
 		return false
 
+	GAME_STATS.add("money_earned_cents", amount_cents)
+
 	balance_changed.emit()
 	return true
 	
@@ -92,6 +99,7 @@ func spend(amount_cents: int) -> bool:
 	expenses_cents += amount_cents
 
 	save_data()
+	GAME_STATS.add("money_spent_cents", amount_cents)
 	balance_changed.emit()
 	return true
 

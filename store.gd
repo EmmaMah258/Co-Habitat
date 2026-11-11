@@ -1,7 +1,9 @@
 extends Control
 
-const RESTOCK_COST_CENTS: int = 500
+const GAME_STATS = preload("res://game_stats.gd")
+const WIN_SCREEN = preload("res://win_screen.gd")
 
+const RESTOCK_COST_CENTS: int = 500
 
 const SHELF_CAPACITY: int = 8
 
@@ -162,13 +164,19 @@ func _ready() -> void:
 	call_deferred(
 		"_show_day0_habitat_customer_intro"
 	)
-	# Show completed Notebook celebrations here,
-	# instead of returning to the customer screen.
+
+	# Show Notebook celebrations before the Win Screen.
 	if not NotebookClues.pending_completed_pages.is_empty():
+
 		NotebookClues.call_deferred(
 			"show_pending_page_completions",
-			self
+			self,
+			Callable(self, "_maybe_show_win_screen")
 		)
+
+	else:
+		call_deferred("_maybe_show_win_screen")
+
 
 func _exit_tree() -> void:
 	if (
@@ -1366,7 +1374,8 @@ func try_restock_shelf(
 	# The shelf is now completely restocked.
 	shelf_stock[shelf_index] = SHELF_CAPACITY
 	refresh_shelf_visuals()
-
+	# Count each successful shelf restock.
+	GAME_STATS.add("shelves_restocked")
 
 	# Save shelf state and apply existing tutorial/time logic.
 	tutorial_shelf_restocked()
@@ -2854,6 +2863,29 @@ func setup_habitat_pair_sprites() -> void:
 		regular_exit_layer
 	)
 
+
+# ==================================================
+# SHOW WIN SCREEN AFTER ALL SIX HABITATS
+# ==================================================
+
+func _maybe_show_win_screen() -> void:
+
+	if not is_inside_tree():
+		return
+
+	# Toni and all five future orders must be finished.
+	if not GAME_STATS.game_is_complete():
+		return
+
+	# Do not interrupt every visit to the Store.
+	if GAME_STATS.win_was_shown():
+		return
+
+	GAME_STATS.mark_win_shown()
+
+	var win_screen := WIN_SCREEN.new()
+
+	add_child(win_screen)
 
 func _on_pause_button_mouse_entered() -> void:
 	$PauseHover.show()

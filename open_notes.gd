@@ -1,6 +1,8 @@
 
 extends Control
 
+const GAME_STATS = preload("res://game_stats.gd")
+
 var clock_label: Label
 
 @onready var balance_label: Label = $BalanceLabel
@@ -764,6 +766,7 @@ func show_current_page() -> void:
 func _on_right_page_pressed() -> void:
 	if current_page < NOTEBOOK_PAGES.size() - 1:
 		current_page += 1
+		GAME_STATS.add("pages_flipped")
 		show_current_page()
 	else:
 		SceneManager.go_to("res://notebook.tscn")
@@ -772,6 +775,7 @@ func _on_right_page_pressed() -> void:
 func _on_left_page_pressed() -> void:
 	if current_page > 0:
 		current_page -= 1
+		GAME_STATS.add("pages_flipped")
 		show_current_page()
 	else:
 		SceneManager.go_to("res://notebook.tscn")

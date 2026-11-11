@@ -786,3 +786,36 @@ func _on_completed_page_card_closed(
 		screen,
 		after
 	)
+
+
+# ==================================================
+# RESET NOTEBOOK FOR A NEW PLAYTHROUGH
+# ==================================================
+
+func reset_for_new_game() -> void:
+
+	saving_blocked = false
+
+	clue_progress.clear()
+
+	for animal_id in ANIMAL_IDS:
+
+		clue_progress[animal_id] = {
+			"earned": [false, false, false],
+			"revealed": [false, false, false]
+		}
+
+	pending_completed_pages.clear()
+	celebrated_pages.clear()
+
+	toni_explanation_pending = false
+	completion_popup_open = false
+
+	acknowledged_earned_count = 0
+	last_page = -1
+
+	if not save_progress():
+		push_error("Could not reset the Notebook!")
+
+	for animal_id in ANIMAL_IDS:
+		clues_changed.emit(animal_id)

@@ -1608,25 +1608,89 @@ func update_open_toggle_appearance() -> void:
 		open_toggle.texture_pressed = closed_sign_texture
 
 
+
 # ==================================================
-# NEXT DAY BUTTON
+# END DAY BUTTON VISIBILITY
 # ==================================================
 
 func update_next_day_button() -> void:
 
-	next_day_button.visible = (
-		GameClock.is_night()
-		and not open_toggle.button_pressed
+	# Day 0 requires completing the first
+	# shopping customer tutorial.
+	var tutorial_ready: bool = (
+		tutorial_customer_served
+		and not tutorial_customer_exit_pending
 	)
 
+	# The shop must be closed before ending the day.
+	var shop_is_closed: bool = (
+		not open_toggle.button_pressed
+	)
+
+	# Day 1+ can end whenever the shop is closed.
+	# Day 0 requires finishing the shopping tutorial.
+	next_day_button.visible = (
+		shop_is_closed
+		and not _counter_customer_is_waiting()
+		and (
+			GameClock.get_day() > 0
+			or tutorial_ready
+		)
+	)
+
+	next_day_button.tooltip_text = "End Day"
+
+
+# ==================================================
+# ASK TO END THE DAY
+# ==================================================
 
 func _on_next_day_button_pressed() -> void:
 
+	# Never end the day while the shop is open.
+	if not next_day_button.visible:
+		return
+
+	TutorialGuide.show_confirmation(
+		self,
+		"End the Day?",
+		"Ready to call it a day?\n\n"
+		+ "You won't earn any more shop income today.\n\n"
+		+ "Unfinished habitat orders will move "
+		+ "one day closer to their deadlines.\n\n"
+		+ "An order reaching its deadline "
+		+ "will be submitted automatically.",
+		"End Day",
+		Callable(self, "_confirm_end_day"),
+		"res://assets/ui/next_day.png"
+	)
+
+
+# ==================================================
+# CONFIRM END DAY
+# ==================================================
+
+func _confirm_end_day() -> void:
+
+	if not is_inside_tree():
+		return
+
+	# Safety check before leaving the Store.
+	if open_toggle.button_pressed:
+		return
+
+	# Save the current day's progress.
+	save_store_state()
+
+	# The existing End of Day screen needs to know
+	# which day we're finishing.
 	GameClock.summary_day = GameClock.get_day()
 
+	# Reuse the existing End of Day summary.
 	SceneManager.go_to(
 		"res://end_of_day.tscn"
 	)
+
 
 
 func _on_day_ended(day_number: int) -> void:

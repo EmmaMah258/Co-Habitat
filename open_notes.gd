@@ -107,12 +107,11 @@ var clue_page_nodes: Dictionary = {}
 # NOTEBOOK TABS
 # ==========================================
 
-# Pages each tab should open
-# Pages each tab opens when clicked
+# Pages each tab opens when clicked.
 const TAB_START_PAGES = [1, 3, 5, 7, 8]
 
-# Pages where each tab flips to the left
-const TAB_FLIP_PAGES = [2, 4, 6, 8, 9]
+# Move the selected tab to the left immediately.
+const TAB_FLIP_PAGES = [1, 3, 5, 7, 8]
 
 
 # Names for the tabs

@@ -165,11 +165,11 @@ const ITEM_CATALOG = [
 		"decor_blackRock1.png",
 		"decor_grayRock1.png",
 		"decor_leaf1.png",
+		"decor_bigCrystal.png",
+		"decor_smallCrystal.png",
 		"decor_blueBigMushroom.png",
 		"decor_blueLittleMushroom.png",
-		"decor_bigCrystal.png",
 		"decor_mushrooms.png",
-		"decor_smallCrystal.png",
 		"decor_fossil.png"
 	]
 ]

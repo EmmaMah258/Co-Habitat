@@ -154,9 +154,10 @@ const ITEM_CATALOG = [
 		"bowl_small.png"
 	],
 	[
+		"heat_mat.png",
 		"heat_light.png",
 		"heat_thermostat.png",
-		"heat_uvb.png"
+		"heat_uvb.png",
 	],
 	[
 		"decor_hangingPlantGreen.png",
@@ -190,6 +191,94 @@ const VARIANT_SWATCHS = {
 # ==================================================
 
 const ITEM_VARIANTS = {
+
+
+	# ==========================================
+	# HEAT MAT - TWO COLORS
+	# ==========================================
+
+	"heat_mat.png": [
+		{
+			"id": "sand",
+			"name": "Sand",
+			"swatch": "#CDA56F",
+			"crop": Rect2i(0, 0, 500, 360)
+		},
+		{
+			"id": "slate",
+			"name": "Slate",
+			"swatch": "#51483C",
+			"crop": Rect2i(0, 360, 500, 360)
+		}
+	],
+
+	# ==========================================
+	# LARGE CRYSTAL - FOUR COLORS
+	# ==========================================
+
+	"decor_bigCrystal.png": [
+		{
+			"id": "orange",
+			"name": "Orange",
+			"swatch": VARIANT_SWATCHS["orange"],
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "purple",
+			"name": "Purple",
+			"swatch": VARIANT_SWATCHS["purple"],
+			"source_filename": "decor_bigCrystal_Purple.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "blue",
+			"name": "Blue",
+			"swatch": VARIANT_SWATCHS["blue"],
+			"source_filename": "decor_bigCrystal_Blue.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "green",
+			"name": "Green",
+			"swatch": VARIANT_SWATCHS["green"],
+			"source_filename": "decor_bigCrystal_Green.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		}
+	],
+
+	# ==========================================
+	# SMALL CRYSTAL - FOUR COLORS
+	# ==========================================
+
+	"decor_smallCrystal.png": [
+		{
+			"id": "orange",
+			"name": "Orange",
+			"swatch": VARIANT_SWATCHS["orange"],
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "purple",
+			"name": "Purple",
+			"swatch": VARIANT_SWATCHS["purple"],
+			"source_filename": "decor_smallCrystal_Purple.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "blue",
+			"name": "Blue",
+			"swatch": VARIANT_SWATCHS["blue"],
+			"source_filename": "decor_smallCrystal_Blue.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "green",
+			"name": "Green",
+			"swatch": VARIANT_SWATCHS["green"],
+			"source_filename": "decor_smallCrystal_Green.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		}
+	],
 
 	# ==========================================
 	# BLACK ROCK - STYLES A AND B
@@ -661,6 +750,13 @@ const ITEM_DETAILS = {
 	# ==========================================
 	# HEATING
 	# ==========================================
+
+	"heat_mat.png": {
+		"name": "Heat Mat",
+		"description": "A warming mat for the habitat floor.",
+		"price_cents": 1400,
+		"size": Vector3i(2, 2, 1)
+	},
 
 	"heat_light.png": {
 		"name": "Heat Lamp",
@@ -1800,7 +1896,7 @@ func _is_recommended_item(filename: String) -> bool:
 			elif water_bowl:
 				requirement_index = 1
 
-			elif filename == "heat_light.png":
+			elif filename in ["heat_light.png", "heat_mat.png"]:
 				requirement_index = 2
 
 		# ======================================
@@ -1819,7 +1915,7 @@ func _is_recommended_item(filename: String) -> bool:
 			]:
 				requirement_index = 1
 
-			elif filename == "heat_light.png":
+			elif filename in ["heat_light.png", "heat_mat.png"]:
 				requirement_index = 2
 
 		# ======================================

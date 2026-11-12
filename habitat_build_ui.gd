@@ -2899,6 +2899,10 @@ func _draw() -> void:
 			elif filename == "plant_flower.png":
 				visual_scale = 0.65
 
+			# Heat Mats: smaller and more realistic.
+			elif filename == "heat_mat.png":
+				visual_scale = 0.40
+
 			# Apply smaller visual size.
 			if visual_scale != 1.0:
 

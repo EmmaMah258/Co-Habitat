@@ -370,7 +370,7 @@ static func evaluate(order: Dictionary) -> Dictionary:
 
 	var heating: bool = _has_filename(
 		entries,
-		["heat_light.png"]
+		["heat_light.png", "heat_mat.png"]
 	)
 
 	var sticks: bool = _has_prefix(entries, "stick_")

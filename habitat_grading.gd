@@ -71,40 +71,61 @@ static func _has_filename(
 	return false
 
 
-# Give every item a design color.
+# ==================================================
+# IDENTIFY ITEM COLORS
+# ==================================================
+
 static func _color_for(item: Dictionary) -> String:
 
-	var name: String = str(item.get("filename", ""))
-	var variant: String = str(item.get("variant", "default"))
+	var filename: String = str(
+		item.get("filename", "")
+	).to_lower()
 
+	var variant: String = str(
+		item.get("variant", "default")
+	).to_lower()
+
+	# Selected color variants take priority.
 	if variant in ["orange", "blue", "purple", "green"]:
 		return variant
 
-	if name.contains("black") or name.begins_with("heat_"):
-		return "black"
+	if variant == "plain":
+		return "brown"
 
-	if (
-		name.contains("gray")
-		or name.contains("Rock")
-		or name.begins_with("bowl_")
-	):
-		return "gray"
-
-	if name.contains("blue"):
+	# Otherwise, identify colors from filenames.
+	if filename.contains("blue"):
 		return "blue"
 
-	if name.contains("Crystal"):
+	if filename.contains("orange"):
+		return "orange"
+
+	if (
+		filename.contains("purple")
+		or filename.contains("crystal")
+	):
 		return "purple"
 
 	if (
-		name.begins_with("plant_")
-		or name.contains("hangingPlant")
+		filename.contains("black")
+		or filename.begins_with("heat_")
+	):
+		return "black"
+
+	if (
+		filename.contains("gray")
+		or filename.contains("rock")
+		or filename.begins_with("bowl_")
+	):
+		return "gray"
+
+	if (
+		filename.begins_with("plant_")
+		or filename.contains("plant")
 	):
 		return "green"
 
 	return "brown"
-
-
+	
 # ==================================================
 # CALCULATE THE COMPLETE HABITAT GRADE
 # ==================================================
@@ -143,7 +164,13 @@ static func evaluate(order: Dictionary) -> Dictionary:
 	var themes: Dictionary = {
 		"Natural": 0,
 		"Rocky": 0,
-		"Fantasy": 0
+		"Lush": 0,
+		"Colorful": 0,
+		"Woodland": 0,
+		"Fantasy": 0,
+		"Blue": 0,
+		"Purple": 0,
+		"Orange": 0
 	}
 
 	var left: bool = false
@@ -238,6 +265,25 @@ static func evaluate(order: Dictionary) -> Dictionary:
 			"Lush":
 				if is_plant:
 					preferred_count += 1
+			
+			"Woodland":
+				if (
+					is_wood
+					or filename.begins_with("decor_leaf")
+					or filename in [
+						"plant_bush.png",
+						"plant_grass.png"
+					]
+				):
+					preferred_count += 1
+
+			"Fantasy":
+				if is_fantasy:
+					preferred_count += 1
+
+			"Blue", "Purple", "Orange":
+				if color == preference.to_lower():
+					preferred_count += 1
 
 		var origin: Vector3i = entry.get(
 			"position", Vector3i.ZERO
@@ -292,9 +338,20 @@ static func evaluate(order: Dictionary) -> Dictionary:
 		15 - ceili(float(over_budget) / 500.0) * 2
 	)
 
+	# Single-color themes reward more matching items.
+	# Five matching items earn the full 10 points.
+	var points_per_match: int = (
+		2 if preference in [
+			"Blue",
+			"Purple",
+			"Orange"
+		]
+		else 5
+	)
+
 	var preference_score: int = mini(
 		10,
-		preferred_count * 5
+		preferred_count * points_per_match
 	)
 
 	var elapsed: int = maxi(
@@ -577,6 +634,40 @@ static func evaluate(order: Dictionary) -> Dictionary:
 			if colors.size() >= 3 and accents >= 1:
 				color_score += 2
 
+		"Woodland":
+			if green_count >= 1 and brown_count >= 1:
+				color_score += 2
+
+			if brown_count >= 2:
+				color_score += 2
+
+			if accents <= 1 and green_count + brown_count >= 3:
+				color_score += 2
+
+		"Fantasy":
+			if blue_count >= 1 and purple_count >= 1:
+				color_score += 2
+
+			if int(themes["Fantasy"]) >= 2:
+				color_score += 2
+
+			if blue_count + purple_count >= 3:
+				color_score += 2
+
+		"Blue", "Purple", "Orange":
+			var matching_color_count: int = int(
+				colors.get(preference.to_lower(), 0)
+			)
+
+			if matching_color_count >= 2:
+				color_score += 2
+
+			if matching_color_count >= 3:
+				color_score += 2
+
+			if matching_color_count >= 5:
+				color_score += 2
+				
 	# Maximum color score is seven points.
 	color_score = mini(7, color_score)
 
@@ -589,9 +680,15 @@ static func evaluate(order: Dictionary) -> Dictionary:
 	if too_many_colors:
 		color_score = mini(3, color_score)
 
-	# Natural, Rocky, and Lush customers prefer
-	# fewer competing bright accents.
-	elif preference != "Colorful" and accents >= 2:
+	elif (
+		preference in [
+			"Natural",
+			"Rocky",
+			"Lush",
+			"Woodland"
+		]
+		and accents >= 2
+	):
 		color_score = mini(5, color_score)
 
 
@@ -608,22 +705,9 @@ static func evaluate(order: Dictionary) -> Dictionary:
 	# CUSTOMER STYLE PREFERENCE - 6 POINTS
 	# ==========================================
 
-	var preferred_theme_items: int = 0
-
-	match preference:
-
-		"Natural":
-			preferred_theme_items = int(
-				themes["Natural"]
-			)
-
-		"Rocky":
-			preferred_theme_items = int(
-				themes["Rocky"]
-			)
-
-		"Lush", "Colorful":
-			preferred_theme_items = preferred_count
+	# Every preference uses the same matching-item
+	# count collected during habitat evaluation.
+	var preferred_theme_items: int = preferred_count
 
 	var theme_score: int = 0
 
@@ -685,73 +769,67 @@ static func evaluate(order: Dictionary) -> Dictionary:
 	elif total >= 60:
 		grade = "D"
 
-	
-	
+	# ==========================================
+	# SHORT CUSTOMER STYLE HINTS
+	# ==========================================
+
 	var style_hint: String = (
-		"Try balancing your decorations and "
-		+ "matching the customer's preferences."
+		"Keep your decorations balanced and coordinated."
 	)
 
-	if too_many_colors:
-		style_hint = (
-			"Too many colors! Choose either "
-			+ "Orange + Blue or Purple + Green, "
-			+ "not both."
-		)
-
-	elif (
-		preference != "Colorful"
-		and accents >= 2
-	):
-		style_hint = (
-			"This customer prefers a calmer palette. "
-			+ "Try fewer bright accent colors!"
-		)
-
-	elif balance_score < 7:
-		style_hint = (
-			"Spread decorations across both sides "
-			+ "and toward the front and back!"
-		)
-
-	elif theme_score < 6:
-		style_hint = (
-			"This customer prefers %s habitats. "
-			+ "Try matching their favorite style!"
-		) % preference
-
-	elif color_score < 7:
+	if color_score < 7:
 
 		match preference:
 
 			"Natural":
 				style_hint = (
-					"Try coordinating green plants "
-					+ "with brown wooden decorations!"
+					"Mix greenery and wooden decorations."
 				)
 
 			"Rocky":
 				style_hint = (
-					"Try combining gray rocks "
-					+ "and black stone-colored items!"
+					"Combine rocks and fossils."
 				)
 
 			"Lush":
 				style_hint = (
-					"Add more coordinated greenery "
-					+ "for a lush appearance!"
+					"Layer plants and hanging vines."
 				)
 
 			"Colorful":
 				style_hint = (
-					"Try one complementary color pair "
-					+ "with matching accents!"
+					"Coordinate colorful accents."
+				)
+
+			"Woodland":
+				style_hint = (
+					"Add branches, stumps, and leaves."
+				)
+
+			"Fantasy":
+				style_hint = (
+					"Pair mushrooms with crystals!"
+				)
+
+			"Blue":
+				style_hint = (
+					"Add more matching blue items!"
+				)
+
+			"Purple":
+				style_hint = (
+					"Repeat purple accents throughout."
+				)
+
+			"Orange":
+				style_hint = (
+					"Try more orange decorations!"
 				)
 
 	else:
+
 		style_hint = (
-			"Beautiful! Your habitat perfectly "
-			+ "matches the customer's style!"
+			"Lovely color coordination!"
 		)
 
 

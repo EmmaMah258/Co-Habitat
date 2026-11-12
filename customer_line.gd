@@ -393,6 +393,43 @@ func _remove_duplicate_habitat_shoppers() -> void:
 # ARRIVALS
 # ==================================================
 
+# ==================================================
+# HABITAT CUSTOMER ARRIVAL TIME
+# ==================================================
+
+func _habitat_arrival_time_reached(
+	request: Dictionary
+) -> bool:
+
+	if request.is_empty():
+		return false
+
+	var request_day: int = int(
+		request.get("day", -1)
+	)
+
+	# Day 0 keeps its special tutorial arrival.
+	if request_day == 0:
+		return true
+
+	# If the scheduled day has passed,
+	# the customer can still arrive later.
+	if GameClock.get_day() > request_day:
+		return true
+
+	# Do not arrive before the scheduled day.
+	if GameClock.get_day() < request_day:
+		return false
+
+	# Check today's scheduled arrival time.
+	var arrival_minute: int = int(
+		request.get("arrival_minute", 8 * 60)
+	)
+
+	return (
+		GameClock.get_minutes_today() >= arrival_minute
+	)
+	
 func schedule_next_customer() -> void:
 	arrival_seconds_left = randf_range(
 		MIN_ARRIVAL_SECONDS,
@@ -475,6 +512,7 @@ func add_random_customer() -> void:
 	if (
 		not pending.is_empty()
 		and not habitat_already_waiting
+		and _habitat_arrival_time_reached(pending)
 	):
 		var people: Array = pending.get("characters", [])
 

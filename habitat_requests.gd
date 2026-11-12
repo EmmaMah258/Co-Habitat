@@ -65,6 +65,27 @@ const ANIMAL_SPECIES = {
 	"Jewel": "Tree Frog"
 }
 
+# ==================================================
+# RANDOM HABITAT STYLE PREFERENCES
+# ==================================================
+
+# Day 0 is always Natural.
+# Banks A-E each get a DIFFERENT random preference.
+const FUTURE_STYLE_POOL: Array[String] = [
+	"Rocky",
+	"Lush",
+	"Colorful",
+	"Woodland",
+	"Fantasy",
+	"Blue",
+	"Purple",
+	"Orange"
+]
+
+# Habitat customers arrive between 8 AM and 6 PM.
+const EARLIEST_ARRIVAL_MINUTE: int = 8 * 60
+const LATEST_ARRIVAL_MINUTE: int = 18 * 60
+
 var requests: Array[Dictionary] = []
 var completed_days: Array[int] = []
 var completed_results: Array[Dictionary] = []
@@ -171,43 +192,12 @@ func load_or_create_requests() -> void:
 		)
 
 		# ==========================================
-		# ACCEPT OLD AND NEW SAVED SCHEDULES
+		# LOAD ONLY COMPLETE SIX-ORDER SCHEDULES
 		# ==========================================
 
-		if requests.size() == 5 or requests.size() == 6:
-
-			var changed: bool = (
-				_ensure_request_details()
-			)
-
-			# Old saves have Toni plus Banks A-D.
-			# Add Bank E without deleting their progress.
-			if requests.size() == 5:
-
-				if _append_bank_e_request():
-					changed = true
-				else:
-					push_error(
-						"Could not add habitat Bank E!"
-					)
-					return
-
-			if (
-				active_request_day != -1
-				and get_request_for_day(
-					active_request_day
-				).is_empty()
-			):
-				active_request_day = -1
-				active_request_accepted_day = -1
-				changed = true
-
-			if changed:
-				save_requests()
-
+		if requests.size() == 6:
 			return
-
-
+	
 	# ==========================================
 	# NEW GAME OR INVALID SCHEDULE
 	# ==========================================
@@ -231,6 +221,10 @@ func load_or_create_requests() -> void:
 	# Randomize Banks A-E, keeping Toni first.
 	_shuffle_future_requests()
 
+	# Give each future order a unique theme
+	# and a random customer arrival time.
+	_assign_future_preferences()
+
 	# Update bank letters and species names.
 	_ensure_request_details()
 
@@ -250,6 +244,8 @@ func generate_requests() -> void:
 		"characters": ["Emma", "Grant"],
 		"animal_type": "Ball Python",
 		"animal_name": "Toni",
+		"style_preference": "Natural",
+		"arrival_minute": 0,
 		"animal_texture":
 			"res://assets/animals/Snake/BallPython/Toni.png"
 	})
@@ -391,7 +387,44 @@ func _shuffle_future_requests() -> void:
 
 		requests[i + 1] = order
 
+# ==================================================
+# ASSIGN RANDOM THEMES AND ARRIVAL TIMES
+# ==================================================
 
+func _assign_future_preferences() -> void:
+
+	# We should have Toni plus Banks A-E.
+	if requests.size() != 6:
+		push_error(
+			"Expected six habitat requests!"
+		)
+		return
+
+	# Randomize the nine available themes.
+	var available_themes: Array[String] = (
+		FUTURE_STYLE_POOL.duplicate()
+	)
+
+	available_themes.shuffle()
+
+	# Skip Toni at index 0.
+	# Each future order receives a unique theme.
+	for i in range(1, requests.size()):
+
+		var order: Dictionary = requests[i]
+
+		order["style_preference"] = (
+			available_themes[i - 1]
+		)
+
+		# Give every customer a random
+		# arrival time between 8 AM and 6 PM.
+		order["arrival_minute"] = randi_range(
+			EARLIEST_ARRIVAL_MINUTE,
+			LATEST_ARRIVAL_MINUTE
+		)
+
+		requests[i] = order
 
 # ==================================================
 # ADD BANK AND SPECIES LABELS TO EXISTING ORDERS

@@ -401,6 +401,51 @@ func _show_order_requirements(category: String) -> void:
 
 				"Natural":
 					style_advice = (
+						"Use greenery and warm wood tones."
+					)
+
+				"Rocky":
+					style_advice = (
+						"Try rocks, fossils, and stone colors."
+					)
+
+				"Lush":
+					style_advice = (
+						"Layer plants and hanging vines."
+					)
+
+				"Colorful":
+					style_advice = (
+						"Mix coordinated bright colors!"
+					)
+
+				"Woodland":
+					style_advice = (
+						"Use branches, stumps, and leaves."
+					)
+
+				"Fantasy":
+					style_advice = (
+						"Create magic with mushrooms and crystals!"
+					)
+
+				"Blue":
+					style_advice = (
+						"Use five blue items for full preference points."
+					)
+
+				"Purple":
+					style_advice = (
+						"Use five purple items for full preference points."
+					)
+
+				"Orange":
+					style_advice = (
+						"Use five orange items for full preference points."
+					)
+
+				"Natural":
+					style_advice = (
 						"Use greenery, wood, "
 						+ "and coordinated earthy colors."
 					)

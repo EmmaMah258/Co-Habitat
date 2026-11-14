@@ -52,6 +52,10 @@ var arrival_seconds_left: float = -1.0
 var front_step_left: float = 0.0
 
 var saved_day: int = -1
+
+var customers_arrived_today: int = 0
+var habitat_arrival_slot: int = 1
+
 var last_front_ready: bool = false
 var save_elapsed: float = 0.0
 
@@ -73,7 +77,8 @@ var closing_gap_left: float = 0.0
 
 func _ready() -> void:
 	randomize()
-
+	habitat_arrival_slot = randi_range(1, 5)
+	
 	var store_config := ConfigFile.new()
 
 	if store_config.load(STORE_SAVE_PATH) == OK:
@@ -404,32 +409,21 @@ func _habitat_arrival_time_reached(
 	if request.is_empty():
 		return false
 
-	var request_day: int = int(
-		request.get("day", -1)
-	)
+	var request_day: int = int(request.get("day", -1))
+	var today: int = GameClock.get_day()
 
-	# Day 0 keeps its special tutorial arrival.
+	if request_day > today:
+		return false
+
+	# Toni's Day 0 tutorial is unchanged.
 	if request_day == 0:
 		return true
 
-	# If the scheduled day has passed,
-	# the customer can still arrive later.
-	if GameClock.get_day() > request_day:
-		return true
+	# Each day's order arrives among the first five customers.
+	return customers_arrived_today >= habitat_arrival_slot - 1
 
-	# Do not arrive before the scheduled day.
-	if GameClock.get_day() < request_day:
-		return false
 
-	# Check today's scheduled arrival time.
-	var arrival_minute: int = int(
-		request.get("arrival_minute", 8 * 60)
-	)
 
-	return (
-		GameClock.get_minutes_today() >= arrival_minute
-	)
-	
 func schedule_next_customer() -> void:
 	arrival_seconds_left = randf_range(
 		MIN_ARRIVAL_SECONDS,
@@ -568,6 +562,8 @@ func add_random_customer() -> void:
 		"direct_to_counter": direct_to_counter
 	})
 
+	customers_arrived_today += 1
+	
 	# ==========================================
 	# UPDATE RECENT CUSTOMER HISTORY
 	# ==========================================
@@ -803,6 +799,8 @@ func clear_line() -> void:
 	front_step_left = 0.0
 	last_front_ready = false
 	save_elapsed = 0.0
+	customers_arrived_today = 0
+	habitat_arrival_slot = randi_range(1, 5)
 
 	save_line()
 	line_changed.emit()
@@ -832,6 +830,8 @@ func save_line() -> void:
 	config.set_value(
 		"line", "front_step", front_step_left
 	)
+	config.set_value("line", "arrivals_today", customers_arrived_today)
+	config.set_value("line", "habitat_arrival_slot", habitat_arrival_slot)
 
 	if config.save(SAVE_PATH) != OK:
 		push_error("Could not save customer line!")
@@ -872,6 +872,16 @@ func load_line() -> void:
 
 	if file_day != GameClock.get_day():
 		return
+
+	customers_arrived_today = int(
+		config.get_value("line", "arrivals_today", 0)
+	)
+
+	habitat_arrival_slot = clampi(
+		int(config.get_value("line", "habitat_arrival_slot", 1)),
+		1,
+		5
+	)
 
 	var saved_customers: Array = config.get_value(
 		"line", "customers", []

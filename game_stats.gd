@@ -60,15 +60,15 @@ static func mark_win_shown() -> void:
 		push_warning("Could not save Win Screen state!")
 
 
-# Toni + Banks A-E must all be finished.
+# The original six habitats unlock the celebration.
+# Later orders can continue after the milestone.
 static func game_is_complete() -> bool:
 
-	return (
-		HabitatRequests.requests.size() == 6
-		and HabitatRequests.completed_days.size() == 6
-		and HabitatRequests.active_request_day == -1
-	)
+	for day in range(6):
+		if not HabitatRequests.completed_days.has(day):
+			return false
 
+	return true
 
 # Average the numeric habitat scores,
 # then convert the result into a letter grade.

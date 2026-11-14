@@ -2148,6 +2148,10 @@ func _try_place_pending_item() -> void:
 
 	SceneManager.pending_habitat_item.clear()
 
+	# Clear the selected square after placement.
+	selected_placed_item_index = -1
+	selected_cell = Vector3i(-1, -1, -1)
+
 	if (
 		not batch_place_template.is_empty()
 		and batch_place_remaining > 0
@@ -2284,12 +2288,18 @@ func _try_move_selected_item(destination: Vector3i) -> void:
 		hint_label.text = "Could not save the move!"
 		return
 
+
+	# Move completed! Deselect the item automatically.
+	selected_placed_item_index = -1
+	selected_cell = Vector3i(-1, -1, -1)
+
 	_update_grid_ui()
 
 	hint_label.text = (
-		"%s moved! Click another square to move it again."
+		"%s moved successfully!"
 		% str(moved.get("name", "Item"))
 	)
+
 
 
 # ==================================================

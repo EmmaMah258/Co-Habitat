@@ -972,6 +972,10 @@ func _open_completed_gallery() -> void:
 		var day: int = int(
 			result.get("day", -1)
 		)
+		
+		var _completed_day: int = int(
+			result.get("submitted_day", day)
+		)
 
 		var animal_name: String = str(
 			result.get("animal_name", "Animal")
@@ -1003,9 +1007,9 @@ func _open_completed_gallery() -> void:
 		var row_button := Button.new()
 
 		row_button.text = (
-			"Day %d  |  %s (%s)  |  Grade %s"
+			"Completed Day %d  |  %s (%s)  |  Grade %s"
 			% [
-				day,
+				_completed_day,
 				animal_name,
 				animal_species,
 				grade

@@ -195,7 +195,7 @@ func load_or_create_requests() -> void:
 		# LOAD ONLY COMPLETE SIX-ORDER SCHEDULES
 		# ==========================================
 
-		if requests.size() == 6:
+		if requests.size() >= 6:
 			return
 	
 	# ==========================================
@@ -528,11 +528,105 @@ func complete_current_request() -> void:
 
 
 # ==================================================
+# CREATE ADDITIONAL HABITAT ORDERS AS DAYS ADVANCE
+# ==================================================
+
+func _ensure_future_requests() -> void:
+
+	var today: int = GameClock.get_day()
+	if today <= 5:
+		return
+
+	var last_day: int = 5
+	for request in requests:
+		last_day = maxi(last_day, int(request.get("day", -1)))
+
+	if today <= last_day:
+		return
+
+	for new_day in range(last_day + 1, today + 1):
+
+		# Repeat the five animal-bank categories.
+		var bank_index: int = (new_day - 1) % REQUEST_BANKS.size()
+		var bank_name: String = str(REQUEST_BANKS[bank_index])
+		var animal_type: String = ""
+
+		if bank_index == 4:
+			animal_type = str(BANK_E_TYPES.pick_random())
+		else:
+			animal_type = str(FUTURE_ANIMAL_TYPES[bank_index])
+
+		# Avoid recently used animals when possible.
+		var recent_animals: Array[String] = []
+		for previous in requests:
+			if int(previous.get("day", -1)) >= new_day - 5:
+				recent_animals.append(str(previous.get("animal_name", "")))
+
+		var animal_choices: Array[String] = []
+		for animal in ANIMAL_POOLS[animal_type]:
+			if not recent_animals.has(str(animal)):
+				animal_choices.append(str(animal))
+
+		if animal_choices.is_empty():
+			for animal in ANIMAL_POOLS[animal_type]:
+				animal_choices.append(str(animal))
+
+		var animal_name: String = animal_choices.pick_random()
+
+		# Give the least-used named customers the next orders.
+		var appearance_counts: Dictionary = {}
+		for person in HUMAN_POOL:
+			appearance_counts[str(person)] = 0
+
+		for previous in requests:
+			for person in previous.get("characters", []):
+				var _charcter_name: String = str(person)
+				if appearance_counts.has(_charcter_name):
+					appearance_counts[_charcter_name] = int(appearance_counts[_charcter_name]) + 1
+
+		var fewest: int = 999999
+		for person in HUMAN_POOL:
+			fewest = mini(fewest, int(appearance_counts[str(person)]))
+
+		var people_choices: Array[String] = []
+		for person in HUMAN_POOL:
+			if int(appearance_counts[str(person)]) == fewest:
+				people_choices.append(str(person))
+
+		var previous_people: Array = requests.back().get("characters", [])
+		if people_choices.size() > 1 and not previous_people.is_empty():
+			people_choices.erase(str(previous_people[0]))
+
+		var customer_name: String = people_choices.pick_random()
+
+		# No Desert, and no repeated theme two orders in a row.
+		var themes: Array[String] = FUTURE_STYLE_POOL.duplicate()
+		themes.erase(str(requests.back().get("style_preference", "")))
+		var theme: String = themes.pick_random()
+
+		requests.append({
+			"day": new_day,
+			"bank": bank_name,
+			"characters": [customer_name],
+			"animal_type": animal_type,
+			"animal_species": str(ANIMAL_SPECIES.get(animal_name, animal_type)),
+			"animal_name": animal_name,
+			"style_preference": theme,
+			"animal_texture": "res://assets/animals/%s/%s.png" % [
+				ANIMAL_FOLDERS[animal_type], animal_name
+			]
+		})
+
+	save_requests()
+
+# ==================================================
 # GET NEXT AVAILABLE HABITAT ORDER
 # ==================================================
 
 func get_pending_request() -> Dictionary:
-
+	
+	_ensure_future_requests()
+	
 	# Only one active habitat at a time.
 	if active_request_day != -1:
 		return {}
@@ -911,7 +1005,8 @@ func get_submission_blocker() -> String:
 # ==================================================
 
 func submit_active_request(
-	automatic: bool = false
+	automatic: bool = false,
+	completion_day: int = -1
 ) -> Dictionary:
 
 	var order: Dictionary = get_active_request()
@@ -996,7 +1091,9 @@ func submit_active_request(
 		order.get("animal_type", "")
 	)
 	result["payment_cents"] = actual_payment
-	result["submitted_day"] = GameClock.get_day()
+	result["submitted_day"] = (
+		completion_day if completion_day >= 0 else GameClock.get_day()
+	)
 	result["automatic"] = automatic
 
 	# Preserve the original state if saving fails.
@@ -1118,8 +1215,7 @@ func auto_submit_for_finished_day(
 	if finished_day < deadline_day:
 		return {}
 
-	# Reuse manual grading and payment logic.
-	return submit_active_request(true)
+	return submit_active_request(true, finished_day)
 
 
 # ==================================================

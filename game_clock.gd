@@ -16,8 +16,7 @@ const MORNING_START = 420    # 7:00 AM
 const EVENING_START = 1140  # 7:00 PM
 
 # Change this to adjust the clock's speed.
-# 2 real seconds = 1 in-game minute.
-const SECONDS_PER_GAME_MINUTE = 2.0
+const SECONDS_PER_GAME_MINUTE = 1
 
 # Time runs only on gameplay screens.
 const GAMEPLAY_SCENES = [
@@ -68,12 +67,38 @@ func _process(delta: float) -> void:
 	):
 		return
 
-	# Pause while reading marked tutorial dialogs.
-	for popup in get_tree().get_nodes_in_group("clock_pause"):
-		if popup is Window and popup.visible:
-			return
 
+	# Pause during the actual Pause screen.
+	if get_tree().paused:
+		return
+
+	# Pause the in-game clock while any popup is open.
+	for popup in get_tree().get_nodes_in_group("clock_pause"):
+
+		if not is_instance_valid(popup):
+			continue
+
+		if popup.is_queued_for_deletion():
+			continue
+
+		# Regular Godot popup windows.
+		if popup is Window:
+			if popup.visible:
+				return
+
+		# Custom illustrated popup layers.
+		elif popup is CanvasLayer:
+			if popup.visible:
+				return
+
+		# Custom popup controls and overlays.
+		elif popup is CanvasItem:
+			if popup.is_visible_in_tree():
+				return
+
+	# No popup is open. Keep time moving!
 	seconds_accumulator += delta
+
 
 	if seconds_accumulator < SECONDS_PER_GAME_MINUTE:
 		return
@@ -122,11 +147,53 @@ func advance_time(minutes: int) -> void:
 	if current_scene != null:
 		current_scene_path = current_scene.scene_file_path
 
-	# Advance time normally, with no evening cutoff.
+	# ==================================================
+	# CHECK HABITAT DEADLINE BEFORE MIDNIGHT
+	# ==================================================
+
+	var upcoming_day: int = floori(
+		float(total_minutes + minutes) / float(MINUTES_PER_DAY)
+	)
+
+	if upcoming_day > previous_day:
+
+		var deadline_day: int = (
+			HabitatRequests.get_active_deadline_day()
+		)
+
+		if (
+			deadline_day >= 0
+			and previous_day >= deadline_day
+		):
+
+			var result: Dictionary = (
+				HabitatRequests.auto_submit_for_finished_day(
+					previous_day
+				)
+			)
+
+			# Don't advance past the deadline if the
+			# submission could not be saved.
+			if result.is_empty():
+				push_error(
+					"Habitat auto-submission failed. "
+					+ "The day was not advanced."
+				)
+				return
+
+	# Continue normal clock progression.
 	total_minutes += minutes
+
+	# Crossing midnight automatically closes the shop,
+	# even if the player is on another screen.
+	if get_day() > previous_day:
+		close_shop_for_new_day()
 
 	save_clock()
 	time_changed.emit()
+
+	# Explain nighttime once during Day 0.
+	show_day_zero_night_tutorial()
 
 	# Did we cross midnight?
 	if get_day() > previous_day:
@@ -193,6 +260,55 @@ func get_time_string() -> String:
 		period
 	]
 
+
+# ==================================================
+# SHARED CLOCK DISPLAY
+# ==================================================
+# Gives gameplay screens the same clock as Store.
+
+func create_clock_label(screen: Control) -> Label:
+
+	var label := Label.new()
+
+	label.name = "ClockLabel"
+	label.position = Vector2(982, 72)
+	label.size = Vector2(270, 36)
+
+	label.horizontal_alignment = (
+		HORIZONTAL_ALIGNMENT_RIGHT
+	)
+
+	label.mouse_filter = (
+		Control.MOUSE_FILTER_IGNORE
+	)
+
+	# Keep the clock above artwork without
+	# covering the navigation buttons.
+	label.z_as_relative = false
+	label.z_index = 60
+
+	label.add_theme_font_size_override(
+		"font_size", 24
+	)
+
+	label.add_theme_color_override(
+		"font_color", Color.WHITE
+	)
+
+	label.add_theme_color_override(
+		"font_outline_color", Color.BLACK
+	)
+
+	label.add_theme_constant_override(
+		"outline_size", 4
+	)
+
+	screen.add_child(label)
+
+	# Show the correct time immediately.
+	label.text = get_time_string()
+
+	return label
 
 # ==================================================
 # SAVE CLOCK
@@ -279,5 +395,79 @@ func go_to_next_morning() -> void:
 	seconds_accumulator = 0.0
 	clock_started = true
 
+	# The next morning always begins with the Shop closed.
+	close_shop_for_new_day()
+
 	save_clock()
 	time_changed.emit()
+	
+# ==================================================
+# CLOSE SHOP FOR A NEW DAY
+# ==================================================
+
+func close_shop_for_new_day() -> void:
+
+	# Preserve shelves, tutorial progress, and other
+	# saved store information.
+	var config := ConfigFile.new()
+	config.load("user://store_state.cfg")
+
+	config.set_value(
+		"store",
+		"open",
+		false
+	)
+
+	if config.save("user://store_state.cfg") != OK:
+		push_error("Could not save closed shop state!")
+
+	# Stop customer arrivals as well.
+	CustomerLine.set_shop_open(false)
+
+# ==================================================
+# DAY 0 NIGHTTIME TUTORIAL
+# ==================================================
+
+func show_day_zero_night_tutorial() -> void:
+
+	# Only during Day 0, starting at 7 PM.
+	if get_day() != 0:
+		return
+
+	if get_minutes_today() < EVENING_START:
+		return
+
+	# Show the explanation on whichever
+	# gameplay screen the player is using.
+	var current_scene: Node = (
+		get_tree().current_scene
+	)
+
+	if current_scene == null:
+		return
+
+	if not GAMEPLAY_SCENES.has(
+		current_scene.scene_file_path
+	):
+		return
+
+	var screen: Control = current_scene as Control
+
+	if screen == null:
+		return
+
+	TutorialGuide.show_once(
+		screen,
+		"day_zero_night",
+		"Nighttime!",
+		"It's nighttime! The shop is getting dark.\n\n"
+		+ "When you're ready, return to the Shop "
+		+ "and click the door sign to CLOSE your store.\n\n"
+		+ "Once the store is closed, click the sun down button on the top left "
+		+ "to view your daily summary and start tomorrow.\n\n"
+		+ "You can still work on habitats and read "
+		+ "your notebook while the store is closed!\n\n"
+		+ "Remember: Each new morning starts with "
+		+ "your store CLOSED. You'll need to open "
+		+ "it again when you're ready!"
+	)

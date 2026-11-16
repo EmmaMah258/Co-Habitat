@@ -1,6 +1,8 @@
 
 extends Node
 
+const GAME_STATS = preload("res://game_stats.gd")
+
 signal balance_changed
 
 const SAVE_PATH = "user://money_state.cfg"
@@ -14,6 +16,9 @@ var shopping_sales_cents: int = 0
 var habitat_income_cents: int = 0
 var expenses_cents: int = 0
 
+# Each habitat order can pay the player only once.
+# Key = scheduled order day, value = payment in cents.
+var paid_habitat_orders: Dictionary = {}
 
 func _ready() -> void:
 	load_data()
@@ -28,6 +33,8 @@ func add_shopping_sale(amount_cents: int) -> void:
 	shopping_sales_cents += amount_cents
 
 	save_data()
+	GAME_STATS.add("money_earned_cents", amount_cents)
+	GAME_STATS.add("shopping_customers")
 	balance_changed.emit()
 
 
@@ -40,9 +47,46 @@ func add_habitat_income(amount_cents: int) -> void:
 	habitat_income_cents += amount_cents
 
 	save_data()
+	GAME_STATS.add("money_earned_cents", amount_cents)
 	balance_changed.emit()
 
+# ==================================================
+# PAY FOR A HABITAT ONLY ONCE
+# ==================================================
 
+func add_habitat_income_once(
+	order_day: int,
+	amount_cents: int
+) -> bool:
+
+	if order_day < 0 or amount_cents < 0:
+		return false
+
+	var key: String = str(order_day)
+
+	# Already paid, including after reloading the game.
+	if paid_habitat_orders.has(key):
+		return true
+
+	var previous_balance: int = balance_cents
+	var previous_income: int = habitat_income_cents
+
+	balance_cents += amount_cents
+	habitat_income_cents += amount_cents
+	paid_habitat_orders[key] = amount_cents
+
+	if not save_data():
+
+		balance_cents = previous_balance
+		habitat_income_cents = previous_income
+		paid_habitat_orders.erase(key)
+		return false
+
+	GAME_STATS.add("money_earned_cents", amount_cents)
+
+	balance_changed.emit()
+	return true
+	
 # Spend store money
 func spend(amount_cents: int) -> bool:
 	if amount_cents <= 0:
@@ -55,6 +99,7 @@ func spend(amount_cents: int) -> bool:
 	expenses_cents += amount_cents
 
 	save_data()
+	GAME_STATS.add("money_spent_cents", amount_cents)
 	balance_changed.emit()
 	return true
 
@@ -91,18 +136,26 @@ func start_new_day() -> void:
 
 
 # Save the financial information
-func save_data() -> void:
-	var config = ConfigFile.new()
+func save_data() -> bool:
+
+	var config := ConfigFile.new()
 
 	config.set_value("money", "balance", balance_cents)
 	config.set_value("money", "shopping", shopping_sales_cents)
 	config.set_value("money", "habitat", habitat_income_cents)
 	config.set_value("money", "expenses", expenses_cents)
 
-	var error = config.save(SAVE_PATH)
+	config.set_value(
+		"money",
+		"paid_habitat_orders",
+		paid_habitat_orders
+	)
 
-	if error != OK:
+	if config.save(SAVE_PATH) != OK:
 		push_error("Could not save money data!")
+		return false
+
+	return true
 
 
 # Load saved financial information
@@ -127,6 +180,15 @@ func load_data() -> void:
 	expenses_cents = int(config.get_value(
 		"money", "expenses", 0
 	))
+	
+	var saved_payments: Variant = config.get_value(
+		"money",
+		"paid_habitat_orders",
+		{}
+	)
+
+	if saved_payments is Dictionary:
+		paid_habitat_orders = saved_payments.duplicate(true)
 
 
 # Used when starting an entirely new playthrough
@@ -135,6 +197,7 @@ func reset_for_new_game() -> void:
 	shopping_sales_cents = 0
 	habitat_income_cents = 0
 	expenses_cents = 0
-
+	
+	paid_habitat_orders.clear()
 	save_data()
 	balance_changed.emit()

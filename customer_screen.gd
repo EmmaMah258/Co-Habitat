@@ -1,36 +1,34 @@
 
 extends Control
 
+var clock_label: Label
+
 var order_clue_labels: Array[Label] = []
 
-const FIRST_ORDER_TUTORIAL: String = """Emma: Hi! This is Toni, our ball python! We'd love a cozy little home for him.
+const FIRST_ORDER_TUTORIAL: String = """Meet Rigatoni, our ball python!
 
-Grant: He needs a good hiding place, fresh water, and somewhere safe to stay warm.
+??? means a care requirement you haven't learned yet.
 
-Here's how custom habitats work:
+Help customers to earn yellow clues.
+Tap yellow clues in Notes to reveal what Toni needs.
 
-1. Read the customer's three requirements.
-2. Choose a long or tall tank. Your choice is permanent!
-3. Open the tank and use Restock to add substrate.
-4. Click Flip to place hides, bowls, heating, and other supplies.
-5. Check your Notebook if you need animal-care clues!
-
-You can come back and review this order anytime.
-
-Ready? Let's build Toni's home!"""
+Then build Toni's home!"""
 
 
 const ORDER_HELP_TEXT: String = """CUSTOM HABITAT ORDERS
 
-Every customer has three habitat requirements.
+Read the 3 requests.
+??? = Unknown care requirement.
 
-Read their order carefully before building!
+Pick a tank.
+Add substrate.
+Use Flip and Items to build.
 
-Choose a tank, add substrate, then use Flip and Items to arrange their supplies.
+Need help? Check the Notebook.
 
-Your Notebook has animal-care clues if you need help.
+Use Check Build in Flip to review your habitat.
 
-You can return to this order screen anytime."""
+When you're ready, tap Submit Order!"""
 
 # ==================================================
 # CUSTOMER ORDER SCREEN
@@ -49,11 +47,15 @@ const COUNTER_FOREGROUND: Texture2D = preload(
 @onready var counter_foreground: TextureRect = $Counter
 @onready var balance_label: Label = $BalanceLabel
 
+
 # ==================================================
 # INITIALIZATION
 # ==================================================
 
 func _ready() -> void:
+
+	clock_label = GameClock.create_clock_label(self)
+	GameClock.time_changed.connect(_update_clock_label)
 
 	# Use the existing scene artwork instead of
 	# adding duplicate full-screen images.
@@ -62,6 +64,26 @@ func _ready() -> void:
 	# Keep navigation buttons and hovers above
 	# all customer artwork.
 	setup_navigation_hovers()
+
+	# Keep Habitat highlighted on the customer order screen.
+	$HabitatHover.texture = preload(
+		"res://assets/ui/Habitat/here_habitat.png"
+	)
+
+	# The navigation setup normally hides hover images
+	# when the mouse leaves. Disable that for Habitat.
+	var hide_habitat_hover := Callable(
+		$HabitatHover, "hide"
+	)
+
+	if $HabitatButton.mouse_exited.is_connected(
+		hide_habitat_hover
+	):
+		$HabitatButton.mouse_exited.disconnect(
+			hide_habitat_hover
+		)
+
+	$HabitatHover.show()
 
 	var order: Dictionary = (
 		HabitatRequests.get_active_request()
@@ -96,7 +118,8 @@ func _ready() -> void:
 	balance_label.z_as_relative = false
 	balance_label.z_index = 50
 
-	# Add our interactive notebook buttons.
+	# Add Help and Let's Build! buttons.
+	# Submission now happens in the flipped habitat.
 	setup_order_action_buttons()
 
 	# Explain habitat orders automatically once on Day 0.
@@ -106,6 +129,7 @@ func _ready() -> void:
 		"Your First Habitat Order!",
 		FIRST_ORDER_TUTORIAL
 	)
+
 
 # ==================================================
 # BACKGROUND AND COUNTER LAYERS
@@ -269,9 +293,10 @@ func show_order_customers(order: Dictionary) -> void:
 
 		else:
 
-			# Later orders: one special customer.
-			character.position = Vector2(425, 350)
-			character.scale = Vector2(1.0, 1.0)
+			# Later orders: one customer.
+			# Keep tall hairstyles below the top bar.
+			character.position = Vector2(435, 390)
+			character.scale = Vector2(0.76, 0.76)
 
 		add_child(character)
 
@@ -294,8 +319,25 @@ func show_animal_order(order: Dictionary) -> void:
 			load(animal_path) as Texture2D
 		)
 
-		animal.position = Vector2(1070, 245)
-		animal.scale = Vector2(0.46, 0.46)
+		# Adjust animal artwork to fit the order notebook.
+		var preview_animal_name: String = str(
+			order.get("animal_name", "")
+		)
+
+		if preview_animal_name in ["Rose", "Tito", "Chomp"]:
+			# Chameleons and Pacman Frogs.
+			animal.position = Vector2(1070, 260)
+			animal.scale = Vector2(0.32, 0.32)
+
+		elif preview_animal_name in ["Sampson", "Chianti"]:
+			# Geckos: a little smaller.
+			animal.position = Vector2(1070, 245)
+			animal.scale = Vector2(0.40, 0.40)
+
+		else:
+			# Other animals.
+			animal.position = Vector2(1070, 245)
+			animal.scale = Vector2(0.46, 0.46)
 
 		animal.z_as_relative = false
 		animal.z_index = 20
@@ -320,17 +362,8 @@ func show_animal_order(order: Dictionary) -> void:
 		order.get("animal_type", "")
 	)
 
-	var animal_type_names: Dictionary = {
-		"Ball Python": "Ball Python",
-		"Corn Snake": "Corn Snake",
-		"Lizard": "Lizard",
-		"Frog": "Frog"
-	}
-
 	var animal_species: String = str(
-		animal_type_names.get(
-			animal_type, "Animal"
-		)
+		order.get("animal_species", animal_type)
 	)
 
 	add_order_label(
@@ -349,49 +382,32 @@ func show_animal_order(order: Dictionary) -> void:
 
 	show_order_clues(order)
 
+	# ==================================================
+	# SHOW HABITAT DEADLINE ON THE ORDER
+	# ==================================================
 
-# ==================================================
-# CUSTOMER ORDER DESCRIPTIONS
-# ==================================================
+	var deadline_day: int = (
+		HabitatRequests.get_active_deadline_day()
+	)
 
-func get_order_description(order: Dictionary) -> String:
+	var days_left: int = (
+		HabitatRequests.get_active_days_remaining()
+	)
 
-	if int(order.get("day", -1)) == 0:
-		return (
-			"We need a cozy home for Toni!\n\n"
-			+ "He needs a safe hiding place, "
-			+ "a water bowl, and a warm area."
-		)
+	var day_word: String = (
+		"day" if days_left == 1 else "days"
+	)
 
-	match str(order.get("animal_type", "")):
-
-		"Ball Python":
-			return (
-				"I need a comfortable home "
-				+ "with a hide, water, and warmth."
-			)
-
-		"Corn Snake":
-			return (
-				"Please make a safe enclosure "
-				+ "with places to hide and explore."
-			)
-
-		"Lizard":
-			return (
-				"I'd love a habitat with the "
-				+ "right space and enrichment "
-				+ "for my new lizard!"
-			)
-
-		"Frog":
-			return (
-				"Please make a comfortable "
-				+ "habitat for my frog! Check "
-				+ "your Notebook for care ideas."
-			)
-
-	return "I'd love a custom habitat!"
+	add_order_label(
+		"DUE: End of Day %d (%d %s left)" % [
+			deadline_day,
+			days_left,
+			day_word
+		],
+		Vector2(955, 565),
+		Vector2(330, 24),
+		16
+	)
 
 
 # ==================================================
@@ -432,6 +448,7 @@ func add_order_label(
 	label.z_index = 30
 
 	add_child(label)
+
 
 # ==================================================
 # CUSTOMER ORDER CLUES
@@ -549,6 +566,7 @@ func animate_order_clues() -> void:
 			0.28
 		)
 
+
 # ==================================================
 # NAVIGATION
 # ==================================================
@@ -571,6 +589,7 @@ func _go_to_pause() -> void:
 
 func _go_to_settings() -> void:
 	SceneManager.go_to("res://settings.tscn")
+
 
 # ==================================================
 # ORDER BUTTON STYLING
@@ -611,9 +630,11 @@ func _style_order_button(
 	button.add_theme_color_override(
 		"font_color", Color("#29201C")
 	)
+
 	button.add_theme_color_override(
 		"font_hover_color", Color("#29201C")
 	)
+
 	button.add_theme_color_override(
 		"font_pressed_color", Color("#29201C")
 	)
@@ -646,7 +667,10 @@ func _style_order_button(
 
 func setup_order_action_buttons() -> void:
 
-	# Small help button on the notebook page.
+	# ==================================================
+	# HELP BUTTON
+	# ==================================================
+
 	var help_button := Button.new()
 
 	help_button.name = "OrderHelpButton"
@@ -663,7 +687,10 @@ func setup_order_action_buttons() -> void:
 		_show_order_help
 	)
 
-	# Main button to begin building.
+	# ==================================================
+	# LET'S BUILD BUTTON
+	# ==================================================
+
 	var build_button := Button.new()
 
 	build_button.name = "StartBuildingButton"
@@ -682,6 +709,10 @@ func setup_order_action_buttons() -> void:
 	build_button.pressed.connect(
 		_on_start_building_pressed
 	)
+
+	# No Submit Habitat button here anymore!
+	# Players submit directly from the flipped
+	# Habitat Builder using Submit Order.
 
 
 # ==================================================
@@ -709,16 +740,53 @@ func _show_order_help() -> void:
 
 
 # ==================================================
+# RELEASE HABITAT CUSTOMER AFTER STARTING
+# ==================================================
+
+func _release_waiting_habitat_customer(
+	order_day: int
+) -> void:
+
+	if not CustomerLine.front_is_habitat():
+		return
+
+	if CustomerLine.customers.is_empty():
+		return
+
+	var front: Dictionary = (
+		CustomerLine.customers[0]
+	)
+
+	if int(front.get("request_day", -1)) != order_day:
+		return
+
+	# Uses the existing departure animation.
+	# Day 0 automatically draws Emma and Grant
+	# walking out together.
+	CustomerLine.serve_front()
+
+
+# ==================================================
 # START BUILDING
 # ==================================================
 
 func _on_start_building_pressed() -> void:
 
-	if HabitatRequests.get_active_request().is_empty():
+	var order: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	if order.is_empty():
 		return
 
+	# Now the customer can leave the Shop.
+	_release_waiting_habitat_customer(
+		int(order.get("day", -1))
+	)
+
 	SceneManager.go_to("res://habitat.tscn")
-	
+
+
 # ==================================================
 # EXISTING SCENE BUTTON CONNECTIONS
 # ==================================================
@@ -750,3 +818,9 @@ func _on_next_day_button_pressed() -> void:
 	SceneManager.go_to(
 		"res://end_of_day.tscn"
 	)
+
+
+func _update_clock_label() -> void:
+
+	if is_instance_valid(clock_label):
+		clock_label.text = GameClock.get_time_string()

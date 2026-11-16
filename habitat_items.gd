@@ -1,6 +1,8 @@
 
 extends Control
 
+var clock_label: Label
+
 # ==================================================
 # HABITAT ITEM STORE
 # ==================================================
@@ -21,6 +23,9 @@ const CATEGORY_TEXTURES = [
 @onready var owned_label: Label = $OwnedLabel
 
 var current_category: int = 0
+
+# Only redraw the category headers when hovering.
+var category_hover_overlay: TextureRect
 
 @onready var item_info_label: Label = $ItemInfoLabel
 
@@ -58,21 +63,57 @@ var selected_variants: Dictionary = {}
 
 var selected_item_index: int = 0
 
+# First item currently displayed in the carousel.
+# This is independent of the selected item.
+var carousel_start_index: int = 0
+
+# Mouse and touchscreen swipe tracking.
+var carousel_drag_start: Vector2 = Vector2.ZERO
+var carousel_dragging: bool = false
+var carousel_swipe_consumed: bool = false
+
 # Cache previews so we don't process the same
 # artwork repeatedly while switching categories.
 var preview_cache: Dictionary = {}
-
+# Cache card backgrounds with movable green selection.
+var selection_background_cache: Dictionary = {}
 # ==================================================
-# MULTIPLE COLOR STAR INDICATORS
+# MULTIPLE COLOR AND STAR INDICATORS
 # ==================================================
 
-var variant_stars: Array[Label] = []
+# Recommended item stars
+var recommended_stars: Array[Label] = []
+
+# Color variation palette icons
+var palette_icons: Array[TextureRect] = []
+
+
+const ITEM_SHOP_HELP_TEXT: String = """HABITAT ITEM SHOP
+
+Sizes use L × W × H.
+L = left to right
+W = front to back
+H = bottom to top
+
+★ = recommended, not required
+Palette icon = more color choices
+
+All sizes are measured in grid squares."""
 
 # ==================================================
 # AVAILABLE HABITAT ITEMS
 # ==================================================
 
 const ITEMS_PER_PAGE: int = 5
+
+# Items that only work in tall habitats.
+const TALL_ONLY_ITEMS: Array[String] = [
+	"stick_rope.png",
+	"stick_tallBrown.png",
+	"stick_tallGray.png",
+	"stick_vines.png",
+	"bowl_mister.png"
+]
 
 # Same order as CATEGORY_TEXTURES:
 # Hides, Sticks, Plants, Bowls, Heating, Decor.
@@ -100,6 +141,7 @@ const ITEM_CATALOG = [
 		"plant_stalk.png",
 		"plant_heart.png",
 		"plant_vines.png",
+		"plant_snakeBlue.png",
 		"plant_pothos.png",
 		"plant_aloe.png",
 		"plant_bush.png",
@@ -112,25 +154,24 @@ const ITEM_CATALOG = [
 		"bowl_small.png"
 	],
 	[
+		"heat_mat.png",
 		"heat_light.png",
 		"heat_thermostat.png",
-		"heat_uvb.png"
+		"heat_uvb.png",
 	],
 	[
-		"decor_bigCrystal.png",
+		"decor_hangingPlantGreen.png",
+		"decor_orchid.png",
+		"decor_stickyPlant_OB.png",
 		"decor_blackRock1.png",
-		"decor_blackRock2.png",
+		"decor_grayRock1.png",
+		"decor_leaf1.png",
+		"decor_bigCrystal.png",
+		"decor_smallCrystal.png",
 		"decor_blueBigMushroom.png",
 		"decor_blueLittleMushroom.png",
-		"decor_grayRock1.png",
-		"decor_grayRock2.png",
-		"decor_leaf1.png",
-		"decor_leaf2.png",
-		"decor_leaf3.png",
-		"decor_leaf4.png",
-		"decor_leaf5.png",
 		"decor_mushrooms.png",
-		"decor_smallCrystal.png"
+		"decor_fossil.png"
 	]
 ]
 
@@ -140,10 +181,8 @@ const ITEM_CATALOG = [
 
 const VARIANT_SWATCHS = {
 	"plain": "#B88D67",
-	"pink": "#E79BD5",
 	"orange": "#F7A36A",
 	"blue": "#9DBBF2",
-	"red": "#F18D91",
 	"purple": "#CFA0E8",
 	"green": "#A6D9A5"
 }
@@ -153,6 +192,176 @@ const VARIANT_SWATCHS = {
 
 const ITEM_VARIANTS = {
 
+
+	# ==========================================
+	# HEAT MAT - TWO COLORS
+	# ==========================================
+
+	"heat_mat.png": [
+		{
+			"id": "sand",
+			"name": "Sand",
+			"swatch": "#CDA56F",
+			"crop": Rect2i(0, 0, 500, 360)
+		},
+		{
+			"id": "slate",
+			"name": "Slate",
+			"swatch": "#51483C",
+			"crop": Rect2i(0, 360, 500, 360)
+		}
+	],
+
+	# ==========================================
+	# LARGE CRYSTAL - FOUR COLORS
+	# ==========================================
+
+	"decor_bigCrystal.png": [
+		{
+			"id": "orange",
+			"name": "Orange",
+			"swatch": VARIANT_SWATCHS["orange"],
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "purple",
+			"name": "Purple",
+			"swatch": VARIANT_SWATCHS["purple"],
+			"source_filename": "decor_bigCrystal_Purple.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "blue",
+			"name": "Blue",
+			"swatch": VARIANT_SWATCHS["blue"],
+			"source_filename": "decor_bigCrystal_Blue.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "green",
+			"name": "Green",
+			"swatch": VARIANT_SWATCHS["green"],
+			"source_filename": "decor_bigCrystal_Green.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		}
+	],
+
+	# ==========================================
+	# SMALL CRYSTAL - FOUR COLORS
+	# ==========================================
+
+	"decor_smallCrystal.png": [
+		{
+			"id": "orange",
+			"name": "Orange",
+			"swatch": VARIANT_SWATCHS["orange"],
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "purple",
+			"name": "Purple",
+			"swatch": VARIANT_SWATCHS["purple"],
+			"source_filename": "decor_smallCrystal_Purple.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "blue",
+			"name": "Blue",
+			"swatch": VARIANT_SWATCHS["blue"],
+			"source_filename": "decor_smallCrystal_Blue.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "green",
+			"name": "Green",
+			"swatch": VARIANT_SWATCHS["green"],
+			"source_filename": "decor_smallCrystal_Green.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		}
+	],
+
+	# ==========================================
+	# BLACK ROCK - STYLES A AND B
+	# ==========================================
+
+	"decor_blackRock1.png": [
+		{
+			"id": "a",
+			"name": "A",
+			"swatch": "#454545",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 400
+		},
+		{
+			"id": "b",
+			"name": "B",
+			"swatch": "#696969",
+			"source_filename": "decor_blackRock2.png",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 450
+		}
+	],
+
+	# ==========================================
+	# GRAY ROCK - STYLES A AND B
+	# ==========================================
+
+	"decor_grayRock1.png": [
+		{
+			"id": "a",
+			"name": "A",
+			"swatch": "#A7A7A7",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 350
+		},
+		{
+			"id": "b",
+			"name": "B",
+			"swatch": "#C2C2C2",
+			"source_filename": "decor_grayRock2.png",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 450
+		}
+	],
+
+	# ==========================================
+	# DECORATIVE LEAVES - STYLES A THROUGH E
+	# ==========================================
+
+	"decor_leaf1.png": [
+		{
+			"id": "a",
+			"name": "A",
+			"swatch": "#AF945E",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 200
+		},
+		{
+			"id": "b",
+			"name": "B",
+			"swatch": "#A98A59",
+			"source_filename": "decor_leaf2.png",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 250
+		},
+		{
+			"id": "c",
+			"name": "C",
+			"swatch": "#987F4D",
+			"source_filename": "decor_leaf3.png",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 250
+		},
+		{
+			"id": "d",
+			"name": "D",
+			"swatch": "#B49A66",
+			"source_filename": "decor_leaf4.png",
+			"crop": Rect2i(0, 0, 500, 720),
+			"price_cents": 300
+		}
+	],
+	
 	"stick_bound.png": [
 		{
 			"id": "plain",
@@ -161,9 +370,9 @@ const ITEM_VARIANTS = {
 			"crop": Rect2i(0, 0, 500, 175)
 		},
 		{
-			"id": "pink",
-			"name": "Pink",
-			"swatch": VARIANT_SWATCHS["pink"],
+			"id": "purple",
+			"name": "Purple",
+			"swatch": VARIANT_SWATCHS["purple"],
 			"crop": Rect2i(0, 175, 500, 175)
 		},
 		{
@@ -182,9 +391,9 @@ const ITEM_VARIANTS = {
 
 	"plant_flower.png": [
 		{
-			"id": "red",
-			"name": "Red",
-			"swatch": VARIANT_SWATCHS["red"],
+			"id": "orange",
+			"name": "Orange",
+			"swatch": VARIANT_SWATCHS["orange"],
 			"crop": Rect2i(0, 0, 500, 360)
 		},
 		{
@@ -237,6 +446,98 @@ const ITEM_VARIANTS = {
 			"name": "Purple",
 			"swatch": VARIANT_SWATCHS["purple"],
 			"crop": Rect2i(0, 360, 500, 360)
+		}
+	],
+	
+		# ==========================================
+	# SNAKE PLANT - TWO POT COLORS
+	# ==========================================
+
+	"plant_snakeBlue.png": [
+		{
+			"id": "blue",
+			"name": "Blue Pot",
+			"swatch": VARIANT_SWATCHS["blue"],
+			"crop": Rect2i(0, 0, 640, 720)
+		},
+		{
+			"id": "orange",
+			"name": "Orange Pot",
+			"swatch": VARIANT_SWATCHS["orange"],
+			"source_filename": "plant_snakeOrange.png",
+			"crop": Rect2i(0, 0, 640, 720)
+		}
+	],
+
+	# ==========================================
+	# HANGING PLANT
+	# ==========================================
+
+	"decor_hangingPlantGreen.png": [
+		{
+			"id": "green",
+			"name": "Green",
+			"swatch": VARIANT_SWATCHS["green"],
+			"crop": Rect2i(0, 0, 500, 720)
+		},
+		{
+			"id": "purple",
+			"name": "Purple",
+			"swatch": VARIANT_SWATCHS["purple"],
+			"source_filename": "decor_hangingPlantPurple.png",
+			"crop": Rect2i(0, 0, 500, 720)
+		}
+	],
+
+	# ==========================================
+	# HANGING ORCHID
+	# ==========================================
+
+	"decor_orchid.png": [
+		{
+			"id": "orange",
+			"name": "Orange",
+			"swatch": VARIANT_SWATCHS["orange"],
+			"crop": Rect2i(0, 0, 640, 360)
+		},
+		{
+			"id": "purple",
+			"name": "Purple",
+			"swatch": VARIANT_SWATCHS["purple"],
+			"crop": Rect2i(0, 360, 640, 360)
+		}
+	],
+
+	# ==========================================
+	# STICKY WALL PLANT - FOUR COLORS
+	# ==========================================
+
+	"decor_stickyPlant_OB.png": [
+		{
+			"id": "orange",
+			"name": "Orange",
+			"swatch": VARIANT_SWATCHS["orange"],
+			"crop": Rect2i(0, 0, 640, 360)
+		},
+		{
+			"id": "blue",
+			"name": "Blue",
+			"swatch": VARIANT_SWATCHS["blue"],
+			"crop": Rect2i(0, 360, 640, 360)
+		},
+		{
+			"id": "purple",
+			"name": "Purple",
+			"swatch": VARIANT_SWATCHS["purple"],
+			"source_filename": "decor_stickyPlant_PG.png",
+			"crop": Rect2i(0, 0, 640, 360)
+		},
+		{
+			"id": "green",
+			"name": "Green",
+			"swatch": VARIANT_SWATCHS["green"],
+			"source_filename": "decor_stickyPlant_PG.png",
+			"crop": Rect2i(0, 360, 640, 360)
 		}
 	]
 }
@@ -325,30 +626,30 @@ const ITEM_DETAILS = {
 
 	"stick_rope.png": {
 		"name": "Rope Branch",
-		"description": "A taught piece of rope that sticks to the walls.",
+		"description": "A taut rope that attaches to the walls. Tall tanks only.",
 		"price_cents": 650,
-		"size": Vector3i(4, 1, 2)
+		"size": Vector3i(4, 1, 1)
 	},
 
 	"stick_tallBrown.png": {
 		"name": "Tall Brown Branch",
-		"description": "A climbing branch for vertical habitats.",
+		"description": "A climbing branch for vertical habitats. Tall tanks only.",
 		"price_cents": 650,
-		"size": Vector3i(4, 2, 2)
+		"size": Vector3i(4, 1, 1)
 	},
 
 	"stick_tallGray.png": {
 		"name": "Tall Gray Branch",
-		"description": "A weathered climbing branch for tall tanks.",
+		"description": "A weathered climbing branch. Tall tanks only.",
 		"price_cents": 650,
-		"size": Vector3i(4, 2, 2)
+		"size": Vector3i(4, 1, 1)
 	},
 
 	"stick_vines.png": {
 		"name": "Vine Branch",
-		"description": "A winding branch covered with leafy vines.",
+		"description": "A winding branch covered with leafy vines. Tall tanks only.",
 		"price_cents": 800,
-		"size": Vector3i(4, 2, 2)
+		"size": Vector3i(4, 1, 1)
 	},
 
 
@@ -433,7 +734,7 @@ const ITEM_DETAILS = {
 
 	"bowl_mister.png": {
 		"name": "Misting System",
-		"description": "A convenient system for misting a habitat.",
+		"description": "Mists a tall habitat from a fixed mounting spot.",
 		"price_cents": 1400,
 		"size": Vector3i(1, 1, 2)
 	},
@@ -449,6 +750,13 @@ const ITEM_DETAILS = {
 	# ==========================================
 	# HEATING
 	# ==========================================
+
+	"heat_mat.png": {
+		"name": "Heat Mat",
+		"description": "A warming mat for the habitat floor.",
+		"price_cents": 1400,
+		"size": Vector3i(2, 2, 1)
+	},
 
 	"heat_light.png": {
 		"name": "Heat Lamp",
@@ -483,20 +791,6 @@ const ITEM_DETAILS = {
 		"size": Vector3i(2, 2, 2)
 	},
 
-	"decor_blackRock1.png": {
-		"name": "Black Rock A",
-		"description": "A dark decorative stone with a rugged shape.",
-		"price_cents": 400,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_blackRock2.png": {
-		"name": "Black Rock B",
-		"description": "A second style of dark, natural-looking rock.",
-		"price_cents": 450,
-		"size": Vector3i(1, 1, 1)
-	},
-
 	"decor_blueBigMushroom.png": {
 		"name": "Large Blue Mushroom",
 		"description": "A whimsical blue mushroom for fantasy habitats.",
@@ -511,55 +805,6 @@ const ITEM_DETAILS = {
 		"size": Vector3i(1, 1, 1)
 	},
 
-	"decor_grayRock1.png": {
-		"name": "Gray Rock A",
-		"description": "A simple gray stone for natural decoration.",
-		"price_cents": 350,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_grayRock2.png": {
-		"name": "Gray Rock B",
-		"description": "Another gray stone for creating rocky scenery.",
-		"price_cents": 450,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_leaf1.png": {
-		"name": "Decorative Leaf A",
-		"description": "A fallen leaf for the habitat floor.",
-		"price_cents": 200,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_leaf2.png": {
-		"name": "Decorative Leaf B",
-		"description": "A different leaf shape for natural ground cover.",
-		"price_cents": 250,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_leaf3.png": {
-		"name": "Decorative Leaf C",
-		"description": "An extra leaf to add variety to the floor.",
-		"price_cents": 250,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_leaf4.png": {
-		"name": "Decorative Leaf D",
-		"description": "A decorative leaf with a unique shape.",
-		"price_cents": 300,
-		"size": Vector3i(1, 1, 1)
-	},
-
-	"decor_leaf5.png": {
-		"name": "Decorative Leaf E",
-		"description": "A final leafy accent for a natural look.",
-		"price_cents": 300,
-		"size": Vector3i(1, 1, 1)
-	},
-
 	"decor_mushrooms.png": {
 		"name": "Mushroom Cluster",
 		"description": "A charming group of woodland mushrooms.",
@@ -571,6 +816,62 @@ const ITEM_DETAILS = {
 		"name": "Small Crystal",
 		"description": "A little crystal cluster for a magical touch.",
 		"price_cents": 700,
+		"size": Vector3i(1, 1, 1)
+	},
+	
+	"plant_snakeBlue.png": {
+		"name": "Snake Plant",
+		"description": "Tall upright leaves in a colorful flowerpot.",
+		"price_cents": 850,
+		"size": Vector3i(1, 1, 3)
+	},
+
+	"decor_fossil.png": {
+		"name": "Fossil",
+		"description": "A prehistoric fossil to decorate the floor.",
+		"price_cents": 450,
+		"size": Vector3i(1, 1, 1)
+	},
+
+	"decor_hangingPlantGreen.png": {
+		"name": "Hanging Plant",
+		"description": "Long leafy vines mounted on the back wall.",
+		"price_cents": 1100,
+		"size": Vector3i(1, 1, 4)
+	},
+
+	"decor_orchid.png": {
+		"name": "Hanging Orchid",
+		"description": "Colorful flowers mounted against the back wall.",
+		"price_cents": 900,
+		"size": Vector3i(1, 1, 2)
+	},
+
+	"decor_stickyPlant_OB.png": {
+		"name": "Sticky Wall Plant",
+		"description": "Colorful artificial vines that attach to the back wall.",
+		"price_cents": 950,
+		"size": Vector3i(1, 1, 4)
+	},
+	
+	"decor_blackRock1.png": {
+		"name": "Black Rock",
+		"description": "A dark decorative stone with a rugged shape.",
+		"price_cents": 400,
+		"size": Vector3i(1, 1, 1)
+	},
+	
+	"decor_grayRock1.png": {
+		"name": "Gray Rock",
+		"description": "A simple gray stone for natural decoration.",
+		"price_cents": 350,
+		"size": Vector3i(1, 1, 1)
+	},
+
+	"decor_leaf1.png": {
+		"name": "Decorative Leaf",
+		"description": "A fallen leaf for the habitat floor.",
+		"price_cents": 100,
 		"size": Vector3i(1, 1, 1)
 	}
 }
@@ -587,8 +888,31 @@ var inventory_rows: VBoxContainer
 # ==================================================
 
 func _ready() -> void:
-	_create_variant_stars()
+	_create_category_hover_overlay()
+	clock_label = GameClock.create_clock_label(self)
+	GameClock.time_changed.connect(_update_clock_label)
+	_create_item_badges()
 	_restore_item_browser()
+
+	# Keep the Habitat tab highlighted in the item shop.
+	$HabitatHover.texture = preload(
+		"res://assets/ui/Habitat/here_habitat.png"
+	)
+	$HabitatHover.show()
+	
+	TutorialGuide.add_help_button(
+		self,
+		"Item Shop Guide",
+		ITEM_SHOP_HELP_TEXT
+	)
+
+	TutorialGuide.show_once_any_day(
+		self,
+		"habitat_items_legend",
+		"Welcome to the Item Shop!",
+		ITEM_SHOP_HELP_TEXT
+	)
+
 	update_balance_label()
 
 	# Clicking any visible item makes it the
@@ -620,21 +944,62 @@ func _ready() -> void:
 # ==================================================
 
 func _show_category(index: int) -> void:
+
 	current_category = index
 	selected_item_index = 0
+	carousel_start_index = 0
+
+	# Remove the temporary header hover image.
+	if is_instance_valid(category_hover_overlay):
+		category_hover_overlay.hide()
 
 	background.texture = CATEGORY_TEXTURES[index]
 
 	_refresh_item_slots()
+
 	
-# Show yellow highlight while hovering.
+
+# ==================================================
+# CATEGORY HOVER
+# ==================================================
+
 func _preview_category(index: int) -> void:
-	background.texture = CATEGORY_TEXTURES[index]
+
+	if not is_instance_valid(category_hover_overlay):
+		return
+
+	# The background already highlights
+	# whichever category is currently selected.
+	if index == current_category:
+		category_hover_overlay.hide()
+		return
+
+	# Crop ONLY the category header row from
+	# the hovered category's background artwork.
+	var cropped := AtlasTexture.new()
+
+	cropped.atlas = CATEGORY_TEXTURES[index]
+
+	cropped.region = Rect2(
+		120, 140,
+		1040, 86
+	)
+
+	category_hover_overlay.texture = cropped
+	category_hover_overlay.show()
 
 
-# Restore the actual selected category.
+# ==================================================
+# RESTORE SELECTED CATEGORY
+# ==================================================
+
 func _restore_category() -> void:
-	background.texture = CATEGORY_TEXTURES[current_category]
+
+	# Hide the temporary header artwork.
+	# The selected category and green card
+	# remain exactly as they were.
+	if is_instance_valid(category_hover_overlay):
+		category_hover_overlay.hide()
 
 
 # ==================================================
@@ -799,8 +1164,22 @@ func _get_item_preview(
 	if preview_cache.has(cache_key):
 		return preview_cache[cache_key]
 
+	# Some colors use a different PNG file.
+	var artwork_filename: String = filename
+
+	var color_options: Array = ITEM_VARIANTS.get(
+		filename, []
+	)
+
+	for option in color_options:
+		if str(option.get("id", "")) == variant_id:
+			artwork_filename = str(
+				option.get("source_filename", filename)
+			)
+			break
+
 	var path: String = (
-		"res://assets/habitat/items/" + filename
+		"res://assets/habitat/items/" + artwork_filename
 	)
 
 	var source: Texture2D = load(path) as Texture2D
@@ -853,6 +1232,128 @@ func _get_item_preview(
 
 
 # ==================================================
+# MOVE GREEN SELECTION WITHOUT MOVING ITEMS
+# ==================================================
+
+func _update_selected_card_background() -> void:
+
+	var items: Array = ITEM_CATALOG[current_category]
+
+	if items.is_empty():
+		return
+
+	# Find which of the five visible cards is selected.
+	var selected_slot: int = posmod(
+		selected_item_index - carousel_start_index,
+		items.size()
+	)
+
+	if selected_slot >= ITEMS_PER_PAGE:
+		return
+
+	# Original artwork already has the first card green.
+	if selected_slot == 0:
+		background.texture = CATEGORY_TEXTURES[current_category]
+		return
+
+	var cache_key: String = "%d_%d" % [
+		current_category,
+		selected_slot
+	]
+
+	# Reuse previously generated backgrounds.
+	if selection_background_cache.has(cache_key):
+		background.texture = selection_background_cache[cache_key]
+		return
+
+	var image: Image = (
+		CATEGORY_TEXTURES[current_category].get_image()
+	)
+
+	# Coordinates of the five existing card frames.
+	# These match the 1280 x 720 background artwork.
+	var card_areas: Array[Rect2i] = [
+		Rect2i(170, 238, 177, 211),
+		Rect2i(367, 238, 178, 211),
+		Rect2i(555, 238, 178, 211),
+		Rect2i(737, 238, 180, 211),
+		Rect2i(938, 238, 175, 211)
+	]
+
+	# First card becomes cream.
+	_recolor_item_card(
+		image,
+		card_areas[0],
+		false
+	)
+
+	# Selected card becomes green.
+	_recolor_item_card(
+		image,
+		card_areas[selected_slot],
+		true
+	)
+
+	var result := ImageTexture.create_from_image(image)
+
+	selection_background_cache[cache_key] = result
+	background.texture = result
+
+
+# ==================================================
+# RECOLOR AN EXISTING CARD
+# ==================================================
+
+func _recolor_item_card(
+	image: Image,
+	area: Rect2i,
+	make_green: bool
+) -> void:
+
+	var cream := Color8(245, 222, 193)
+	var cream_edge := Color8(226, 199, 163)
+
+	var green := Color8(35, 138, 77)
+	var green_edge := Color8(17, 112, 56)
+
+	var old_fill: Color = (
+		cream if make_green else green
+	)
+
+	var old_edge: Color = (
+		cream_edge if make_green else green_edge
+	)
+
+	var new_fill: Color = (
+		green if make_green else cream
+	)
+
+	var new_edge: Color = (
+		green_edge if make_green else cream_edge
+	)
+
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+
+			var pixel: Color = image.get_pixel(x, y)
+
+			# Match the artwork colors, including
+			# tiny differences along pixel edges.
+			if (
+				absf(pixel.r - old_fill.r) < 0.02
+				and absf(pixel.g - old_fill.g) < 0.02
+				and absf(pixel.b - old_fill.b) < 0.02
+			):
+				image.set_pixel(x, y, new_fill)
+
+			elif (
+				absf(pixel.r - old_edge.r) < 0.02
+				and absf(pixel.g - old_edge.g) < 0.02
+				and absf(pixel.b - old_edge.b) < 0.02
+			):
+				image.set_pixel(x, y, new_edge)
+
+# ==================================================
 # INFINITE ITEM CAROUSEL
 # ==================================================
 
@@ -867,13 +1368,25 @@ func _refresh_item_slots() -> void:
 		next_button.disabled = true
 		return
 
+	# Categories with 5 or fewer items don't
+	# need to scroll or repeat their products.
+	if items.size() <= ITEMS_PER_PAGE:
+		carousel_start_index = 0
+
 	for slot_index in range(ITEMS_PER_PAGE):
 
 		var slot: TextureButton = item_slots[slot_index]
 
-		# Wrap around endlessly!
+		# Leave unused slots empty instead of
+		# repeating products in short categories.
+		if slot_index >= items.size():
+			slot.hide()
+			recommended_stars[slot_index].hide()
+			palette_icons[slot_index].hide()
+			continue
+
 		var item_index: int = (
-			selected_item_index + slot_index
+			carousel_start_index + slot_index
 		) % items.size()
 
 		var filename: String = str(items[item_index])
@@ -886,15 +1399,34 @@ func _refresh_item_slots() -> void:
 		slot.texture_normal = preview
 		slot.texture_hover = preview
 		slot.texture_pressed = preview
-
-		slot.tooltip_text = (
-			filename.get_basename().capitalize()
+		
+		var details: Dictionary = ITEM_DETAILS.get(
+			filename, {}
 		)
 
-		# Show a star if this item has multiple colors.
-		variant_stars[slot_index].visible = (
-			ITEM_VARIANTS.has(filename)
+		var is_recommended: bool = _is_recommended_item(
+			filename
 		)
+
+		var has_colors: bool = (
+			ITEM_VARIANTS.get(filename, []).size() > 1
+		)
+
+		slot.tooltip_text = str(
+			details.get("name", filename)
+		)
+
+		if filename in TALL_ONLY_ITEMS:
+			slot.tooltip_text += "\nTALL TANK ONLY"
+
+		if is_recommended:
+			slot.tooltip_text += "\n★ Recommended for this habitat"
+
+		if has_colors:
+			slot.tooltip_text += "\nMultiple color options"
+
+		recommended_stars[slot_index].visible = is_recommended
+		palette_icons[slot_index].visible = has_colors
 
 		slot.show()
 
@@ -902,6 +1434,7 @@ func _refresh_item_slots() -> void:
 	previous_button.disabled = items.size() <= 1
 	next_button.disabled = items.size() <= 1
 
+	_update_selected_card_background()
 	_update_selected_item_info()
 
 
@@ -910,17 +1443,7 @@ func _refresh_item_slots() -> void:
 # ==================================================
 
 func _on_previous_button_pressed() -> void:
-
-	var items: Array = ITEM_CATALOG[current_category]
-
-	if items.is_empty():
-		return
-
-	selected_item_index = (
-		selected_item_index - 1 + items.size()
-	) % items.size()
-
-	_refresh_item_slots()
+	_move_carousel_selection(-1)
 
 
 # ==================================================
@@ -928,20 +1451,83 @@ func _on_previous_button_pressed() -> void:
 # ==================================================
 
 func _on_next_button_pressed() -> void:
+	_move_carousel_selection(1)
+
+
+# ==================================================
+# MOVE SELECTED ITEM LEFT OR RIGHT
+# ==================================================
+
+func _move_carousel_selection(direction: int) -> void:
 
 	var items: Array = ITEM_CATALOG[current_category]
 
 	if items.is_empty():
 		return
 
-	selected_item_index = (
-		selected_item_index + 1
-	) % items.size()
+	# Move the selection one item in the catalog.
+	# This wraps naturally in either direction.
+	selected_item_index = posmod(
+		selected_item_index + direction,
+		items.size()
+	)
 
+	# How many different items fit on screen?
+	var visible_count: int = mini(
+		ITEMS_PER_PAGE,
+		items.size()
+	)
+
+	# Find where the selected item sits
+	# in the currently visible row.
+	var selected_slot: int = posmod(
+		selected_item_index - carousel_start_index,
+		items.size()
+	)
+
+	# Only scroll if the newly selected item
+	# is not currently visible.
+	if selected_slot >= visible_count:
+
+		if direction > 0:
+			# Going right:
+			# bring the next item into the last slot.
+			carousel_start_index = posmod(
+				selected_item_index - visible_count + 1,
+				items.size()
+			)
+
+		else:
+			# Going left:
+			# bring the previous item into the first slot.
+			carousel_start_index = selected_item_index
+
+	# Refresh pictures, green selection,
+	# prices, descriptions, and buttons.
 	_refresh_item_slots()
 
 
+# ==================================================
+# KEEP SELECTION VISIBLE WHEN SWIPING
+# ==================================================
 
+func _keep_carousel_selection_visible() -> void:
+
+	var items: Array = ITEM_CATALOG[current_category]
+
+	if items.is_empty():
+		return
+
+	var selected_slot: int = posmod(
+		selected_item_index - carousel_start_index,
+		items.size()
+	)
+
+	# Swiping moves the row, so choose the first
+	# visible item only if the old selection
+	# has scrolled completely out of sight.
+	if selected_slot >= ITEMS_PER_PAGE:
+		selected_item_index = carousel_start_index
 
 # ==================================================
 # GET CURRENTLY SELECTED ITEM
@@ -1005,7 +1591,14 @@ func _update_selected_item_info() -> void:
 	var item_name: String = str(
 		item.get("name", "Unknown Item")
 	)
+	
+	# Warn players before they purchase.
+	if str(item.get("filename", "")) in TALL_ONLY_ITEMS:
+		item_name += "  [TALL ONLY]"
 
+	if _is_recommended_item(str(item.get("filename", ""))):
+		item_name += "  ★"
+		
 	var description: String = str(
 		item.get("description", "")
 	)
@@ -1021,8 +1614,17 @@ func _update_selected_item_info() -> void:
 	var color_text: String = ""
 
 	if item.has("variant_name"):
+
+		var is_decor_style: bool = (
+			str(item.get("filename", "")) in [
+				"decor_blackRock1.png",
+				"decor_grayRock1.png",
+				"decor_leaf1.png"
+			]
+		)
+
 		color_text = (
-			"   Color: "
+			("   Style: " if is_decor_style else "   Color: ")
 			+ str(item["variant_name"])
 		)
 
@@ -1046,7 +1648,7 @@ func _update_selected_item_info() -> void:
 	)
 
 	item_info_label.text += (
-		"\nSize: %d x %d x %d cells"
+		"\nSize %d x %d x %d cells"
 		% [
 			item_size.x,
 			item_size.y,
@@ -1239,20 +1841,271 @@ func _on_variant_button_3_pressed() -> void:
 func _on_variant_button_4_pressed() -> void:
 	_choose_variant(3)
 
+
+
 # ==================================================
-# CREATE COLOR VARIATION STARS
+# RECOMMENDED ITEMS - ONLY AFTER READING CLUES
 # ==================================================
 
-func _create_variant_stars() -> void:
+func _is_recommended_item(filename: String) -> bool:
+
+	var request: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	# No current habitat means no recommendations.
+	if request.is_empty():
+		return false
+
+	var animal_type: String = str(
+		request.get("animal_type", "")
+	)
+
+	var animal_name: String = str(
+		request.get("animal_name", "")
+	)
+
+	# Match the item to one of the three
+	# animal-care requirements.
+	var requirement_index: int = -1
+
+	var ground_hide: bool = (
+		filename.begins_with("hide_")
+		and filename != "hide_sky.png"
+	)
+
+	var water_bowl: bool = filename in [
+		"bowl_big.png",
+		"bowl_small.png"
+	]
+
+	var plant: bool = filename.begins_with("plant_")
+	var decoration: bool = filename.begins_with("decor_")
+
+	match animal_type:
+
+		# ======================================
+		# BALL PYTHON
+		# ======================================
+
+		"Ball Python":
+
+			if ground_hide:
+				requirement_index = 0
+
+			elif water_bowl:
+				requirement_index = 1
+
+			elif filename in ["heat_light.png", "heat_mat.png"]:
+				requirement_index = 2
+
+		# ======================================
+		# CORN SNAKE
+		# ======================================
+
+		"Corn Snake":
+
+			if ground_hide:
+				requirement_index = 0
+
+			elif filename in [
+				"stick_bound.png",
+				"stick_brown.png",
+				"stick_gray.png"
+			]:
+				requirement_index = 1
+
+			elif filename in ["heat_light.png", "heat_mat.png"]:
+				requirement_index = 2
+
+		# ======================================
+		# LIZARDS
+		# ======================================
+
+		"Lizard":
+
+			# Chameleons have different needs.
+			if animal_name in ["Rose", "Tito"]:
+
+				if plant:
+					requirement_index = 0
+
+				elif filename == "bowl_mister.png":
+					requirement_index = 1
+
+				elif filename.begins_with("stick_"):
+					requirement_index = 2
+
+			# Crested Geckos
+			else:
+
+				if ground_hide:
+					requirement_index = 0
+
+				elif plant or decoration:
+					requirement_index = 1
+
+				elif water_bowl:
+					requirement_index = 2
+
+		# ======================================
+		# FROGS
+		# ======================================
+
+		"Frog":
+
+			if plant or ground_hide:
+				requirement_index = 0
+
+			elif water_bowl:
+				requirement_index = 1
+
+			elif decoration:
+				requirement_index = 2
+
+	# This item is not a recommended item.
+	if requirement_index == -1:
+		return false
+
+	# Only display the star after the player
+	# has CLICKED and REVEALED the matching
+	# Notebook clue.
+	return HabitatRequests.is_order_requirement_known(
+		request,
+		requirement_index
+	)
+
+
+# ==================================================
+# COLOR PALETTE ICON
+# ==================================================
+
+
+func _create_palette_texture() -> Texture2D:
+
+	var palette_image := Image.create(
+		40, 40, false, Image.FORMAT_RGBA8
+	)
+
+	palette_image.fill(Color.TRANSPARENT)
+
+	# ==========================================
+	# PALETTE COLORS AND POSITIONS
+	# ==========================================
+
+	var paint_spots: Array[Dictionary] = [
+		{
+			"center": Vector2(12, 14),
+			"color": Color("#5B9DE7")
+		},
+		{
+			"center": Vector2(21, 10),
+			"color": Color("#F19A46")
+		},
+		{
+			"center": Vector2(29, 17),
+			"color": Color("#B16DE3")
+		},
+		{
+			"center": Vector2(12, 24),
+			"color": Color("#65B780")
+		}
+	]
+
+	# ==========================================
+	# DRAW PALETTE
+	# ==========================================
+
+	var palette_center := Vector2(20, 20)
+
+	var outline_color := Color("#29201C")
+	var palette_color := Color("#F6DFB0")
+
+	var outline_radius: float = 18.0
+	var inner_radius: float = 16.0
+
+	# Black thumb hole position and size.
+	var hole_center := Vector2(24, 27)
+	var hole_radius: float = 5
+
+	for y in range(40):
+		for x in range(40):
+
+			var point := Vector2(
+				float(x) + 0.5,
+				float(y) + 0.5
+			)
+
+			var distance: float = point.distance_to(
+				palette_center
+			)
+
+			# Outside the palette.
+			if distance > outline_radius:
+				continue
+
+			# Dark outer outline.
+			palette_image.set_pixel(
+				x, y, outline_color
+			)
+
+			# Only draw details inside the palette.
+			if distance > inner_radius:
+				continue
+
+			# Cream-colored interior.
+			palette_image.set_pixel(
+				x, y, palette_color
+			)
+
+			# ==================================
+			# COLORED PAINT SPOTS
+			# ==================================
+
+			for spot in paint_spots:
+
+				var spot_center: Vector2 = spot["center"]
+				var spot_color: Color = spot["color"]
+
+				if point.distance_to(spot_center) < 4.0:
+					palette_image.set_pixel(
+						x, y, spot_color
+					)
+
+			# ==================================
+			# BLACK THUMB HOLE
+			# ==================================
+
+			if point.distance_to(hole_center) < hole_radius:
+				palette_image.set_pixel(
+					x, y, Color.BLACK
+				)
+
+	return ImageTexture.create_from_image(
+		palette_image
+	)
+
+# ==================================================
+# CREATE ITEM BADGES
+# ==================================================
+
+func _create_item_badges() -> void:
+
+	var palette_texture: Texture2D = (
+		_create_palette_texture()
+	)
 
 	for slot in item_slots:
 
+		# ==================================
+		# RECOMMENDED STAR
+		# ==================================
+
 		var star := Label.new()
 
-		star.name = "VariantStar"
+		star.name = "RecommendedStar"
 		star.text = "★"
 
-		# Position in top-right corner.
 		star.anchor_left = 1.0
 		star.anchor_right = 1.0
 
@@ -1269,7 +2122,6 @@ func _create_variant_stars() -> void:
 			VERTICAL_ALIGNMENT_CENTER
 		)
 
-		# Yellow star.
 		star.add_theme_color_override(
 			"font_color",
 			Color("#FFDC4F")
@@ -1280,7 +2132,6 @@ func _create_variant_stars() -> void:
 			30
 		)
 
-		# Thick black outline.
 		star.add_theme_color_override(
 			"font_outline_color",
 			Color.BLACK
@@ -1291,7 +2142,6 @@ func _create_variant_stars() -> void:
 			5
 		)
 
-		# The star should never block clicks.
 		star.mouse_filter = (
 			Control.MOUSE_FILTER_IGNORE
 		)
@@ -1299,8 +2149,38 @@ func _create_variant_stars() -> void:
 		star.visible = false
 
 		slot.add_child(star)
-		variant_stars.append(star)
+		recommended_stars.append(star)
 
+		# ==================================
+		# COLOR PALETTE
+		# ==================================
+
+		var palette := TextureRect.new()
+
+		palette.name = "ColorPaletteBadge"
+		palette.texture = palette_texture
+
+		# Top-left corner
+		palette.position = Vector2(3, 3)
+		palette.size = Vector2(36, 36)
+
+		palette.expand_mode = (
+			TextureRect.EXPAND_IGNORE_SIZE
+		)
+
+		palette.stretch_mode = (
+			TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		)
+
+		palette.mouse_filter = (
+			Control.MOUSE_FILTER_IGNORE
+		)
+
+		palette.visible = false
+
+		slot.add_child(palette)
+		palette_icons.append(palette)
+		
 # ==================================================
 # UPDATE OWNED ITEM QUANTITY
 # ==================================================
@@ -1505,6 +2385,11 @@ func _restore_item_browser() -> void:
 
 	background.texture = CATEGORY_TEXTURES[current_category]
 
+	carousel_start_index = posmod(
+		SceneManager.habitat_items_scroll_index,
+		maxi(1, items.size())
+	)
+
 	_refresh_item_slots()
 
 
@@ -1521,6 +2406,9 @@ func _exit_tree() -> void:
 		selected_variants.duplicate(true)
 	)
 
+	SceneManager.habitat_items_scroll_index = (
+		carousel_start_index
+	)
 
 # ==================================================
 # SELECT ONE OF THE FIVE VISIBLE ITEMS
@@ -1528,312 +2416,152 @@ func _exit_tree() -> void:
 
 func _on_item_slot_selected(slot_index: int) -> void:
 
+	# A swipe should scroll, not select an item.
+	if carousel_swipe_consumed:
+		return
+
 	var items: Array = ITEM_CATALOG[current_category]
 
 	if items.is_empty():
 		return
 
+	# Select the clicked item without scrolling.
 	selected_item_index = (
-		selected_item_index + slot_index
+		carousel_start_index + slot_index
 	) % items.size()
 
 	_refresh_item_slots()
-	
-	
-# ==================================================
-# INVENTORY WINDOW
-# ==================================================
 
-func _setup_inventory_popup() -> void:
 
-	# Button on the Items screen.
-	var inventory_button := Button.new()
+# ==========================================
+# SWIPE / DRAG ITEM CAROUSEL
+# ==========================================
 
-	inventory_button.text = "My Inventory"
-	inventory_button.position = Vector2(1025, 615)
-	inventory_button.size = Vector2(180, 42)
-	inventory_button.focus_mode = Control.FOCUS_NONE
+func _input(event: InputEvent) -> void:
 
-	inventory_button.mouse_default_cursor_shape = (
-		Control.CURSOR_POINTING_HAND
+	# Desktop mouse dragging.
+	if event is InputEventMouseButton:
+
+		if event.button_index != MOUSE_BUTTON_LEFT:
+			return
+
+		if event.pressed:
+			_begin_carousel_drag(event.position)
+		else:
+			_end_carousel_drag(event.position)
+
+	# Touchscreen swiping.
+	elif event is InputEventScreenTouch:
+
+		if event.pressed:
+			_begin_carousel_drag(event.position)
+		else:
+			_end_carousel_drag(event.position)
+
+
+func _begin_carousel_drag(point: Vector2) -> void:
+
+	carousel_dragging = false
+
+	# Only start dragging when touching an item.
+	for slot in item_slots:
+
+		if (
+			slot.visible
+			and slot.get_global_rect().has_point(point)
+		):
+			carousel_drag_start = point
+			carousel_dragging = true
+			return
+
+
+func _end_carousel_drag(point: Vector2) -> void:
+
+	if not carousel_dragging:
+		return
+
+	carousel_dragging = false
+
+	var distance: float = (
+		point.x - carousel_drag_start.x
 	)
 
-	# Cream-colored button.
-	var button_style := StyleBoxFlat.new()
-	button_style.bg_color = Color("#F5CE86")
-	button_style.border_color = Color("#29201C")
-	button_style.set_border_width_all(3)
-	button_style.set_corner_radius_all(8)
+	# Small movements count as clicks.
+	if absf(distance) < 70.0:
+		return
 
-	inventory_button.add_theme_stylebox_override(
-		"normal", button_style
+	var items: Array = ITEM_CATALOG[current_category]
+
+	# No swiping needed when all products fit.
+	if items.size() <= ITEMS_PER_PAGE:
+		return
+
+	# Don't select an item when scrolling.
+	carousel_swipe_consumed = true
+
+	# Longer drags scroll more items.
+	var steps: int = clampi(
+		roundi(absf(distance) / 180.0),
+		1,
+		5
 	)
 
-	var hover_style: StyleBoxFlat = (
-		button_style.duplicate() as StyleBoxFlat
-	)
+	if distance < 0.0:
+		# Swipe left: see later items.
+		carousel_start_index = posmod(
+			carousel_start_index + steps,
+			items.size()
+		)
+	else:
+		# Swipe right: see earlier items.
+		carousel_start_index = posmod(
+			carousel_start_index - steps,
+			items.size()
+		)
 
-	hover_style.bg_color = Color("#FFF0B8")
+	_keep_carousel_selection_visible()
+	_refresh_item_slots()
 
-	inventory_button.add_theme_stylebox_override(
-		"hover", hover_style
-	)
-
-	inventory_button.add_theme_color_override(
-		"font_color", Color("#29201C")
-	)
-
-	inventory_button.add_theme_color_override(
-		"font_hover_color", Color("#29201C")
-	)
-
-	add_child(inventory_button)
-
-	inventory_button.pressed.connect(
-		_open_inventory_popup
-	)
-
-	# Create the popup.
-	inventory_popup = PopupPanel.new()
-	inventory_popup.name = "InventoryPopup"
-
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color("#F1E6D1")
-	panel_style.border_color = Color("#29201C")
-	panel_style.set_border_width_all(4)
-	panel_style.set_corner_radius_all(12)
-
-	inventory_popup.add_theme_stylebox_override(
-		"panel", panel_style
-	)
-
-	add_child(inventory_popup)
-
-	var margin := MarginContainer.new()
-
-	margin.set_anchors_and_offsets_preset(
-		Control.PRESET_FULL_RECT
-	)
-
-	margin.add_theme_constant_override(
-		"margin_left", 18
-	)
-	margin.add_theme_constant_override(
-		"margin_right", 18
-	)
-	margin.add_theme_constant_override(
-		"margin_top", 16
-	)
-	margin.add_theme_constant_override(
-		"margin_bottom", 16
-	)
-
-	inventory_popup.add_child(margin)
-
-	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override(
-		"separation", 12
-	)
-	margin.add_child(layout)
-
-	# Title and close button.
-	var header := HBoxContainer.new()
-	layout.add_child(header)
-
-	var title := Label.new()
-	title.text = "MY INVENTORY"
-	title.add_theme_font_size_override(
-		"font_size", 25
-	)
-	title.add_theme_color_override(
-		"font_color", Color("#29201C")
-	)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	header.add_child(title)
-
-	var close_button := Button.new()
-	close_button.text = "Close"
-	header.add_child(close_button)
-
-	close_button.pressed.connect(
-		_close_inventory_popup
-	)
-
-	# Scrollable owned-item list.
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(760, 355)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-
-	layout.add_child(scroll)
-
-	inventory_rows = VBoxContainer.new()
-	inventory_rows.custom_minimum_size.x = 735
-
-	inventory_rows.add_theme_constant_override(
-		"separation", 8
-	)
-
-	scroll.add_child(inventory_rows)
+	# Reset after the release event finishes.
+	call_deferred("_reset_carousel_swipe")
 
 
-func _open_inventory_popup() -> void:
-
-	_refresh_inventory_rows()
-
-	inventory_popup.popup_centered(
-		Vector2i(820, 500)
-	)
-
-
-func _close_inventory_popup() -> void:
-	inventory_popup.hide()
+func _reset_carousel_swipe() -> void:
+	carousel_swipe_consumed = false
 
 
 # ==================================================
-# DISPLAY ALL OWNED ITEMS
+# CATEGORY HEADER HOVER OVERLAY
 # ==================================================
 
-func _refresh_inventory_rows() -> void:
+func _create_category_hover_overlay() -> void:
 
-	for child in inventory_rows.get_children():
-		inventory_rows.remove_child(child)
-		child.queue_free()
+	category_hover_overlay = TextureRect.new()
 
-	var item_keys: Array = (
-		HabitatInventory.quantities.keys()
+	category_hover_overlay.name = "CategoryHoverOverlay"
+
+	# Only cover the row of category buttons.
+	# Never cover the item cards underneath.
+	category_hover_overlay.position = Vector2(120, 140)
+	category_hover_overlay.size = Vector2(1040, 86)
+
+	category_hover_overlay.expand_mode = (
+		TextureRect.EXPAND_IGNORE_SIZE
 	)
 
-	item_keys.sort()
+	category_hover_overlay.stretch_mode = (
+		TextureRect.STRETCH_SCALE
+	)
 
-	var found_any: bool = false
+	category_hover_overlay.mouse_filter = (
+		Control.MOUSE_FILTER_IGNORE
+	)
 
-	for item_key in item_keys:
+	category_hover_overlay.visible = false
 
-		var parts: PackedStringArray = (
-			str(item_key).split("|")
-		)
+	background.add_child(category_hover_overlay)
 
-		if parts.size() != 2:
-			continue
 
-		var filename: String = parts[0]
-		var variant: String = parts[1]
-
-		var quantity: int = (
-			HabitatInventory.get_quantity(
-				filename,
-				variant
-			)
-		)
-
-		if quantity <= 0:
-			continue
-
-		var details: Dictionary = (
-			ITEM_DETAILS.get(filename, {})
-		)
-
-		if details.is_empty():
-			continue
-
-		found_any = true
-
-		# Item background.
-		var card := PanelContainer.new()
-
-		var card_style := StyleBoxFlat.new()
-		card_style.bg_color = Color("#FFF9EC")
-		card_style.set_corner_radius_all(7)
-		card_style.content_margin_left = 8.0
-		card_style.content_margin_right = 8.0
-		card_style.content_margin_top = 5.0
-		card_style.content_margin_bottom = 5.0
-
-		card.add_theme_stylebox_override(
-			"panel", card_style
-		)
-
-		inventory_rows.add_child(card)
-
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override(
-			"separation", 12
-		)
-		card.add_child(row)
-
-		# Actual item artwork.
-		var picture := TextureRect.new()
-
-		picture.texture = _get_item_preview(
-			filename,
-			variant
-		)
-
-		picture.custom_minimum_size = Vector2(85, 68)
-		picture.expand_mode = (
-			TextureRect.EXPAND_IGNORE_SIZE
-		)
-		picture.stretch_mode = (
-			TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		)
-
-		row.add_child(picture)
-
-		# Item name, color and quantity.
-		var info := Label.new()
-
-		info.text = "%s (%s)\nOwned: %d" % [
-			str(details.get("name", filename)),
-			variant.capitalize(),
-			quantity
-		]
-
-		info.add_theme_color_override(
-			"font_color", Color("#29201C")
-		)
-
-		info.add_theme_font_size_override(
-			"font_size", 18
-		)
-
-		info.size_flags_horizontal = (
-			Control.SIZE_EXPAND_FILL
-		)
-
-		row.add_child(info)
-
-		# Place directly from inventory.
-		var place_button := Button.new()
-
-		place_button.text = "Place"
-		place_button.custom_minimum_size = (
-			Vector2(95, 42)
-		)
-
-		row.add_child(place_button)
-
-		place_button.pressed.connect(
-			_begin_habitat_placement.bind(
-				filename,
-				variant
-			)
-		)
-
-	if not found_any:
-
-		var empty_label := Label.new()
-
-		empty_label.text = (
-			"You don't own any unplaced items yet!"
-		)
-
-		empty_label.add_theme_color_override(
-			"font_color", Color("#29201C")
-		)
-
-		inventory_rows.add_child(empty_label)
-		
 # ==================================================
 # NAVIGATION HOVERS
 # ==================================================
@@ -1863,7 +2591,7 @@ func _on_habitat_button_mouse_entered() -> void:
 	$HabitatHover.show()
 
 func _on_habitat_button_mouse_exited() -> void:
-	$HabitatHover.hide()
+	$HabitatHover.show()
 
 
 func _on_notes_button_mouse_entered() -> void:
@@ -1878,3 +2606,7 @@ func _on_back_button_mouse_entered() -> void:
 
 func _on_back_button_mouse_exited() -> void:
 	$BackHover.hide()
+
+func _update_clock_label() -> void:
+	if is_instance_valid(clock_label):
+		clock_label.text = GameClock.get_time_string()

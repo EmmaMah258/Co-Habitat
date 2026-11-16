@@ -38,7 +38,11 @@ func _ready() -> void:
 
 	# Listen for new discoveries
 	NotebookClues.clues_changed.connect(_on_clues_changed)
-
+	
+	NotebookClues.notes_acknowledged.connect(
+		update_notification
+	)
+	
 	# Check saved discoveries
 	update_notification()
 
@@ -61,11 +65,22 @@ func _on_clues_changed(_animal_id: String) -> void:
 	update_notification()
 
 
+
 # ==========================================
 # UPDATE BELL VISIBILITY
 # ==========================================
 
 func update_notification() -> void:
 
-	# Show bell while there are unread clues
-	visible = NotebookClues.has_unread_clues()
+	# Never show the discovery bell while
+	# the player is already viewing Notes.
+	if get_parent().name in ["Notebook", "OpenNotes"]:
+		hide()
+		return
+
+	# Notifications OFF hides the bell icon.
+	# The player still earns and keeps clues!
+	visible = (
+		CustomerAlerts.notifications_enabled()
+		and NotebookClues.has_new_clue_alert()
+	)

@@ -1,7 +1,9 @@
 extends Control
 
-const RESTOCK_COST_CENTS: int = 500
+const GAME_STATS = preload("res://game_stats.gd")
+const WIN_SCREEN = preload("res://win_screen.gd")
 
+const RESTOCK_COST_CENTS: int = 500
 
 const SHELF_CAPACITY: int = 8
 
@@ -13,13 +15,173 @@ var shelf_stock_labels: Array[Label] = []
 var register_sale_label: Label
 var last_sale_amount_cents: int = -1
 
-
-const REGULAR_CUSTOMER_CLUE_CHANCE: float = 0.20
+const REGULAR_CUSTOMER_CLUE_CHANCE: float = 0.25
 
 const EXIT_BEHIND_LINE_PROGRESS: float = 0.42
 
 var clock_label: Label
 
+const RESTOCK_TUTORIAL_IMAGE: String = (
+	"res://assets/ui/restock.png"
+)
+
+const BELL_TUTORIAL_IMAGE: String = (
+	"res://assets/ui/bell.png"
+)
+
+# ==================================================
+# INITIALIZATION
+# ==================================================
+
+func _ready() -> void:
+
+	# Connect game clock signals.
+	if not GameClock.time_changed.is_connected(
+		update_store_visuals
+	):
+		GameClock.time_changed.connect(
+			update_store_visuals
+		)
+
+	if not GameClock.day_ended.is_connected(
+		_on_day_ended
+	):
+		GameClock.day_ended.connect(
+			_on_day_ended
+		)
+
+	# Load saved store information.
+	load_store_state()
+	
+	setup_shelf_stock_labels()
+	
+	# Synchronize regular customers with the saved shop.
+	CustomerLine.set_tutorial_completed(
+		tutorial_customer_served
+		and not tutorial_customer_exit_pending
+	)
+	CustomerLine.set_shop_open(open_toggle.button_pressed)
+	
+	setup_clock_label()
+
+	# Resume automatic time for an already-open store.
+	if open_toggle.button_pressed:
+		GameClock.start_clock()
+
+	# Update store appearance.
+	update_store_visuals()
+	update_next_day_button()
+
+	# Connect the money system.
+	if not MoneyManager.balance_changed.is_connected(
+		update_balance_label
+	):
+		MoneyManager.balance_changed.connect(
+			update_balance_label
+		)
+
+	update_balance_label()
+	
+	bell_notification.hide()
+
+	CustomerAlerts.waiting_changed.connect(
+		_on_customer_waiting_changed
+	)
+
+	# Restore the yellow tutorial instructions.
+	setup_yellow_tutorial_label()
+
+	# Restore tutorial progress.
+	update_tutorial_hint()
+
+	# Recover the first customer if the game was
+	# closed while they were arriving or waiting.
+	restore_first_customer_after_restart()
+
+	update_tutorial_customer()
+
+	# Create the regular checkout line.
+	setup_regular_customer_line()
+	setup_habitat_pair_sprites()
+	
+	habitat_build_button.hide()
+
+	habitat_build_button.pressed.connect(
+		_on_habitat_build_button_pressed
+	)
+
+	CustomerLine.line_changed.connect(
+		_on_regular_customer_line_changed
+	)
+
+	
+	# Picture-led Store help.
+	TutorialGuide.add_visual_help_button(
+		self,
+		"Store Guide",
+		[
+			{
+				"icon": "res://assets/ui/restock.png",
+				"title": "Restock",
+				"text": "Tap the red ! above an empty shelf."
+			},
+			{
+				"icon": "res://assets/store/open_sign.png",
+				"title": "Open / close",
+				"text": "Tap the sign on the doors."
+			},
+			{
+				"icon": "res://assets/ui/bell.png",
+				"title": "Customers",
+				"text": "Tap a customer when the bell appears."
+			}
+		]
+	)
+
+	if tutorial_step == TutorialStep.RESTOCK:
+		TutorialGuide.show_once_visual(
+			self,
+			"welcome_store_visual_v2",
+			"Welcome to Co-Habitat!",
+			STORE_WELCOME_CARDS
+		)
+	
+
+	# Apply the store drawing order after
+	# all customer layers have been created.
+	setup_store_draw_order()
+
+	habitat_build_button.z_as_relative = false
+	habitat_build_button.z_index = 50
+
+	setup_register_sale_label()
+		
+	# Also show the introduction if Emma and Grant
+	# reached the counter while we were away.
+	call_deferred(
+		"_show_day0_habitat_customer_intro"
+	)
+
+	# Show Notebook celebrations before the Win Screen.
+	if not NotebookClues.pending_completed_pages.is_empty():
+
+		NotebookClues.call_deferred(
+			"show_pending_page_completions",
+			self,
+			Callable(self, "_maybe_show_win_screen")
+		)
+
+	else:
+		call_deferred("_maybe_show_win_screen")
+
+
+func _exit_tree() -> void:
+	if (
+		customer_motion_state == CustomerMotion.ENTERING
+		or customer_motion_state == CustomerMotion.EXITING
+		or tutorial_customer_exit_pending
+	):
+		save_store_state()
 
 func setup_clock_label() -> void:
 
@@ -333,8 +495,54 @@ func get_exit_transform(progress: float) -> Dictionary:
 # QUEUE NOTIFICATIONS
 # ==================================================
 
+
 func _on_regular_customer_line_changed() -> void:
 	update_regular_customer_visuals()
+
+	# Check whether the Day 0 habitat customers
+	# have reached the counter.
+	call_deferred(
+		"_show_day0_habitat_customer_intro"
+	)
+
+
+# ==========================================
+# FIRST HABITAT CUSTOMER POPUP
+# ==========================================
+
+func _show_day0_habitat_customer_intro() -> void:
+
+	if not is_inside_tree():
+		return
+
+	# Only show for Toni's Day 0 order.
+	if GameClock.get_day() != 0:
+		return
+
+	# Wait until the customers reach the counter.
+	if not CustomerLine.front_is_habitat():
+		return
+
+	if CustomerLine.customers.is_empty():
+		return
+
+	var front: Dictionary = CustomerLine.customers[0]
+
+	if int(front.get("request_day", -1)) != 0:
+		return
+
+	# Don't overlap another illustrated tutorial.
+	if has_node("TutorialVisualCard"):
+		return
+
+	# Show the same style as the first customer popup.
+	TutorialGuide.show_once_visual(
+		self,
+		"day0_habitat_counter_intro_v1",
+		"Your First Habitat Order!",
+		DAY0_HABITAT_CUSTOMER_CARDS
+	)
+
 
 
 # ==================================================
@@ -671,11 +879,7 @@ func update_regular_customer_visuals() -> void:
 		# Habitat customers use CREATE.
 		habitat_build_button.visible = habitat_ready
 
-		# Keep the existing counter bell behavior.
-		bell_notification.visible = (
-			customer_ready
-			and CustomerAlerts.notifications_enabled()
-		)
+		bell_notification.hide()
 
 	else:
 		habitat_build_button.hide()
@@ -693,33 +897,40 @@ enum TutorialStep {
 var tutorial_step: int = TutorialStep.RESTOCK
 
 
-const STORE_WELCOME_TEXT = """Welcome to Co-Habitat! You're in charge of a little pet supply store.
-
-First, tap a red ! above an empty shelf to restock it. Then click the sign on the doors to open your shop.
-
-Restocking costs $5 per shelf and takes 5 in-game minutes, so spend wisely!
-
-Customers walk to the counter, even while you're looking at another screen. A bell will appear once someone reaches the counter.
-
-Help customers to earn money and discover animal-care clues. Your Critter Notebook keeps track of what you've learned!"""
-
-
-const STORE_HELP_TEXT = """STORE BASICS
-
-1. Tap a red ! to restock an empty shelf. Each shelf costs $5 and takes 5 in-game minutes.
-2. Click the door sign to open or close your shop.
-3. A customer may arrive while you're visiting another screen.
-4. When a customer reaches the counter, a bell appears. Click the customer to complete the sale.
-5. Sales earn money and may teach you something new for your Critter Notebook.
-
-The balance in the top right shows the money available to your store."""
+const STORE_WELCOME_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/restock.png",
+		"title": "Restock a shelf",
+		"text": "Tap the red ! • costs $5."
+	},
+	{
+		"icon": "res://assets/store/open_sign.png",
+		"title": "Open your shop",
+		"text": "Tap the door sign."
+	}
+]
 
 
-const CUSTOMER_HELP_TEXT = """Your first customer has reached the counter!
+const STORE_CUSTOMER_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/buy.png",
+		"title": "A customer is ready!",
+		"text": "Tap the customer to help them."
+	}
+]
 
-The bell appears only after someone finishes walking up. Tap the customer to complete their purchase.
 
-You can explore your Notebook or Habitat while a customer is still walking. They'll keep approaching the counter in the background."""
+# ==========================================
+# DAY 0 HABITAT ORDER TUTORIAL
+# ==========================================
+
+const DAY0_HABITAT_CUSTOMER_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/create.png",
+		"title": "Accept the order",
+		"text": "Tap the blue paw above them to get started!"
+	}
+]
 
 
 @onready var tutorial_label: Label = get_node_or_null("TutorialLabel") as Label
@@ -820,24 +1031,8 @@ const DISCOVERY_ANIMAL_NAMES = {
 	"treefrog": "Red-Eyed Tree Frogs"
 }
 
-var discovery_popup: AcceptDialog
+# Tracks the one-time all-clues celebration.
 var all_clues_message_seen: bool = false
-
-
-# ==========================================
-# CREATE DISCOVERY POPUP
-# ==========================================
-
-func setup_discovery_popup() -> void:
-
-	discovery_popup = AcceptDialog.new()
-	discovery_popup.add_to_group("clock_pause")
-	
-	discovery_popup.title = "New Discovery!"
-	discovery_popup.ok_button_text = "Awesome!"
-
-	add_child(discovery_popup)
-
 
 # ==========================================
 # SHOW DISCOVERY POPUP
@@ -845,28 +1040,14 @@ func setup_discovery_popup() -> void:
 
 
 func show_discovery_popup(
-	animal_id: String,
-	amount_cents: int = 1500
+	_animal_id: String,
+	_amount_cents: int = 1500
 ) -> void:
 
-	var animal_name: String = str(
-		DISCOVERY_ANIMAL_NAMES.get(animal_id, "an animal")
-	)
-
-	discovery_popup.title = "New Discovery!"
-
-	discovery_popup.dialog_text = (
-		"Your customer bought "
-		+ MoneyManager.format_money(amount_cents)
-		+ " in supplies!\n\n"
-		+ "You earned a clue about " + animal_name + "!\n\n"
-		+ "Open the Critter Notebook. Yellow clue buttons mean "
-		+ "a note is ready to reveal. Gray buttons mean "
-		+ "you haven't discovered that note yet."
-	)
-
-	discovery_popup.popup_centered(Vector2i(580, 270))
-
+	# Clue notifications now appear automatically
+	# through TutorialGuide's toast system.
+	# Keep this function so older calls still work.
+	return
 
 func all_animal_clues_collected() -> bool:
 
@@ -877,6 +1058,44 @@ func all_animal_clues_collected() -> bool:
 				return false
 
 	return true
+	
+
+# ==================================================
+# ALL NOTEBOOK CLUES EARNED CELEBRATION
+# ==================================================
+
+func _show_all_clues_card(message: String) -> void:
+
+	TutorialGuide.show_visual(
+		self,
+		"All Clues Collected!",
+		[
+			{
+				"icon": "res://assets/ui/Notes/clueButtons/hide_clue_discovered.png",
+				"title": "All 18 Clues Earned!",
+				"text": message
+			}
+		],
+		"Remember: Click yellow clues in Notes to learn them.",
+		Callable(
+			self,
+			"_after_all_clues_card_closed"
+		)
+	)
+
+
+func _after_all_clues_card_closed() -> void:
+
+	if not is_inside_tree():
+		return
+
+	# Show completed Notebook page celebrations
+	# after the previous card has closed.
+	if not NotebookClues.pending_completed_pages.is_empty():
+		NotebookClues.show_pending_page_completions(
+			self
+		)
+
 
 
 # ==================================================
@@ -955,121 +1174,6 @@ var tutorial_closing_departure: bool = false
 var tutorial_exit_origin_position: Vector2 = CUSTOMER_COUNTER_POSITION
 var tutorial_exit_origin_size: Vector2 = CUSTOMER_COUNTER_SIZE
 
-# ==================================================
-# INITIALIZATION
-# ==================================================
-
-func _ready() -> void:
-
-	# Connect game clock signals.
-	if not GameClock.time_changed.is_connected(
-		update_store_visuals
-	):
-		GameClock.time_changed.connect(
-			update_store_visuals
-		)
-
-	if not GameClock.day_ended.is_connected(
-		_on_day_ended
-	):
-		GameClock.day_ended.connect(
-			_on_day_ended
-		)
-
-	# Load saved store information.
-	load_store_state()
-	
-	setup_shelf_stock_labels()
-	
-	# Synchronize regular customers with the saved shop.
-	CustomerLine.set_tutorial_completed(
-		tutorial_customer_served
-		and not tutorial_customer_exit_pending
-	)
-	CustomerLine.set_shop_open(open_toggle.button_pressed)
-	
-	setup_clock_label()
-
-	# Resume automatic time for an already-open store.
-	if open_toggle.button_pressed:
-		GameClock.start_clock()
-
-	# Update store appearance.
-	update_store_visuals()
-	update_next_day_button()
-
-	# Connect the money system.
-	if not MoneyManager.balance_changed.is_connected(
-		update_balance_label
-	):
-		MoneyManager.balance_changed.connect(
-			update_balance_label
-		)
-
-	update_balance_label()
-	
-	bell_notification.hide()
-
-	CustomerAlerts.waiting_changed.connect(
-		_on_customer_waiting_changed
-	)
-
-	# Restore the yellow tutorial instructions.
-	setup_yellow_tutorial_label()
-
-	# Restore tutorial progress.
-	update_tutorial_hint()
-	update_tutorial_customer()
-	
-	
-	# Create the regular checkout line.
-	setup_regular_customer_line()
-	setup_habitat_pair_sprites()
-	
-	habitat_build_button.hide()
-
-	habitat_build_button.pressed.connect(
-		_on_habitat_build_button_pressed
-	)
-
-	CustomerLine.line_changed.connect(
-		_on_regular_customer_line_changed
-	)
-
-	
-	# Add help button and first-time welcome.
-	TutorialGuide.add_help_button(
-		self, "Store Guide", STORE_HELP_TEXT
-	)
-
-	if tutorial_step == TutorialStep.RESTOCK:
-		TutorialGuide.show_once(
-			self,
-			"welcome_store",
-			"Welcome to Co-Habitat!",
-			STORE_WELCOME_TEXT
-		)
-	
-	# Prepare the discovery popup
-	setup_discovery_popup()
-
-	# Apply the store drawing order after
-	# all customer layers have been created.
-	setup_store_draw_order()
-
-	habitat_build_button.z_as_relative = false
-	habitat_build_button.z_index = 50
-
-	setup_register_sale_label()
-	
-func _exit_tree() -> void:
-	if (
-		customer_motion_state == CustomerMotion.ENTERING
-		or customer_motion_state == CustomerMotion.EXITING
-		or tutorial_customer_exit_pending
-	):
-		save_store_state()
-		
 # ==================================================
 # NAVIGATION BUTTONS
 # ==================================================
@@ -1231,42 +1335,89 @@ func try_restock_shelf(
 		return
 
 
+	
 	# Try to purchase the supplies.
 	if not MoneyManager.spend(RESTOCK_COST_CENTS):
 
-		var dialog := AcceptDialog.new()
-		dialog.title = "Not Enough Money!"
-		dialog.dialog_text = (
-			"Restocking this shelf costs "
-			+ MoneyManager.format_money(RESTOCK_COST_CENTS)
-			+ ".\n\nYour current balance is "
-			+ MoneyManager.format_money(
-				MoneyManager.balance_cents
-			)
-			+ "."
+		TutorialGuide.show_visual(
+			self,
+			"Not Enough Money!",
+			[
+				{
+					"icon": "res://assets/ui/restock.png",
+					"title": "Can't Restock Yet!",
+					"text": (
+						"Restocking costs %s.\n\n"
+						+ "Your current balance is %s."
+					) % [
+						MoneyManager.format_money(
+							RESTOCK_COST_CENTS
+						),
+						MoneyManager.format_money(
+							MoneyManager.balance_cents
+						)
+					]
+				}
+			]
 		)
 
-		add_child(dialog)
-		dialog.add_to_group("clock_pause")
-		dialog.popup_hide.connect(dialog.queue_free)
-		dialog.popup_centered(Vector2i(500, 200))
 		return
-
 
 	# The shelf is now completely restocked.
 	shelf_stock[shelf_index] = SHELF_CAPACITY
 	refresh_shelf_visuals()
-
+	# Count each successful shelf restock.
+	GAME_STATS.add("shelves_restocked")
 
 	# Save shelf state and apply existing tutorial/time logic.
 	tutorial_shelf_restocked()
 
+
+# ==========================================
+# PREVENT CLOSING THROUGH CUSTOMERS
+# ==========================================
+
+func _counter_customer_is_waiting() -> bool:
+
+	# Day 0 tutorial customer.
+	var tutorial_customer_ready: bool = (
+		GameClock.get_day() == 0
+		and not tutorial_customer_served
+		and customer_motion_state == CustomerMotion.WAITING
+		and customer_image.visible
+	)
+
+	# Regular customers and habitat-order customers.
+	return (
+		tutorial_customer_ready
+		or CustomerLine.front_ready()
+	)
+
+
+func _update_open_toggle_clickability() -> void:
+
+	# Don't let clicks pass through a waiting
+	# customer and activate the store sign.
+	open_toggle.mouse_filter = (
+		Control.MOUSE_FILTER_IGNORE
+		if _counter_customer_is_waiting()
+		else Control.MOUSE_FILTER_STOP
+	)
 
 # ==================================================
 # OPEN / CLOSED STORE TOGGLE
 # ==================================================
 
 func _on_open_toggle_toggled(toggled_on: bool) -> void:
+
+	# Do not close the store while someone
+	# is waiting at the counter.
+	if not toggled_on and _counter_customer_is_waiting():
+
+		open_toggle.set_pressed_no_signal(true)
+		update_open_toggle_appearance()
+
+		return
 
 	update_open_toggle_appearance()
 	# DAY 0: Prevent opening before restocking.
@@ -1284,7 +1435,7 @@ func _on_open_toggle_toggled(toggled_on: bool) -> void:
 		tutorial_label.show()
 		
 		tutorial_label.text = (
-		    "Stock a shelf first! Tap any red ! before opening."
+			"Restock a shelf before opening."
 		)
 
 		update_next_day_button()
@@ -1383,7 +1534,7 @@ func setup_store_draw_order() -> void:
 
 	# Night darkness covers customers AND counter.
 	night_overlay.z_as_relative = false
-	night_overlay.z_index = 30
+	night_overlay.z_index = 35
 	night_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	# Lights appear ABOVE the darkness.
@@ -1457,29 +1608,105 @@ func update_open_toggle_appearance() -> void:
 		open_toggle.texture_pressed = closed_sign_texture
 
 
+
 # ==================================================
-# NEXT DAY BUTTON
+# END DAY BUTTON VISIBILITY
 # ==================================================
 
 func update_next_day_button() -> void:
 
-	next_day_button.visible = (
-		GameClock.is_night()
-		and not open_toggle.button_pressed
+	# Day 0 requires completing the first
+	# shopping customer tutorial.
+	var tutorial_ready: bool = (
+		tutorial_customer_served
+		and not tutorial_customer_exit_pending
 	)
 
+	# The shop must be closed before ending the day.
+	var shop_is_closed: bool = (
+		not open_toggle.button_pressed
+	)
+
+	# Day 1+ can end whenever the shop is closed.
+	# Day 0 requires finishing the shopping tutorial.
+	next_day_button.visible = (
+		shop_is_closed
+		and not _counter_customer_is_waiting()
+		and (
+			GameClock.get_day() > 0
+			or tutorial_ready
+		)
+	)
+
+	next_day_button.tooltip_text = "End Day"
+
+
+# ==================================================
+# ASK TO END THE DAY
+# ==================================================
 
 func _on_next_day_button_pressed() -> void:
 
+	# Never end the day while the shop is open.
+	if not next_day_button.visible:
+		return
+
+	TutorialGuide.show_confirmation(
+		self,
+		"End the Day?",
+		"Ready to call it a day?\n\n"
+		+ "You won't earn any more shop income today.\n\n"
+		+ "Unfinished habitat orders will move "
+		+ "one day closer to their deadlines.\n\n"
+		+ "An order reaching its deadline "
+		+ "will be submitted automatically.",
+		"End Day",
+		Callable(self, "_confirm_end_day"),
+		"res://assets/ui/next_day.png"
+	)
+
+
+# ==================================================
+# CONFIRM END DAY
+# ==================================================
+
+func _confirm_end_day() -> void:
+
+	if not is_inside_tree():
+		return
+
+	# Safety check before leaving the Store.
+	if open_toggle.button_pressed:
+		return
+
+	# Save the current day's progress.
+	save_store_state()
+
+	# The existing End of Day screen needs to know
+	# which day we're finishing.
 	GameClock.summary_day = GameClock.get_day()
 
+	# Reuse the existing End of Day summary.
 	SceneManager.go_to(
 		"res://end_of_day.tscn"
 	)
 
 
+
 func _on_day_ended(day_number: int) -> void:
 
+	# Close the visible Shop sign without triggering
+	# the normal open/close callback again.
+	open_toggle.set_pressed_no_signal(false)
+	update_open_toggle_appearance()
+
+	# Keep customer arrivals closed.
+	CustomerLine.set_shop_open(false)
+
+	# Save the closed sign before leaving this scene.
+	save_store_state()
+
+	# Display the correct completed day.
 	GameClock.summary_day = day_number
 
 	SceneManager.go_to(
@@ -1555,7 +1782,7 @@ func update_tutorial_hint() -> void:
 
 		TutorialStep.RESTOCK:
 			tutorial_label.text = (
-				"DAY 0: Tap a red ! to restock an empty shelf."
+				"DAY 0: Tap a red ! to restock a shelf."
 			)
 
 		TutorialStep.OPEN_STORE:
@@ -1638,8 +1865,6 @@ func update_tutorial_customer() -> void:
 		show_waiting_customer()
 	else:
 
-		# Choose the customer before they begin arriving
-		# so their identity is saved across scene changes
 		if tutorial_customer_index == -1:
 
 			tutorial_customer_index = randi_range(
@@ -1647,9 +1872,53 @@ func update_tutorial_customer() -> void:
 				TUTORIAL_CUSTOMER_NAMES.size() - 1
 			)
 
+			# Save who the first customer is immediately.
+			# Restarting the game won't select someone new.
+			save_store_state()
+
 		CustomerAlerts.request_arrival()
 
+# ==================================================
+# RESTORE FIRST CUSTOMER AFTER RESTART
+# ==================================================
 
+func restore_first_customer_after_restart() -> void:
+
+	# Only restore Day 0's shopping customer.
+	if not tutorial_customer_is_eligible():
+		return
+
+	# A customer must already have been chosen.
+	if tutorial_customer_index < 0:
+		return
+
+	# Never bring back someone who already purchased.
+	if tutorial_customer_served:
+		return
+
+	# Did the customer previously reach the counter?
+	var reached_counter: bool = (
+		tutorial_customer_announced
+		or tutorial_customer_walk_progress >= 0.999
+	)
+
+	# If the customer was walking or waiting,
+	# but the alert state was lost, restore it.
+	if not CustomerAlerts.customer_waiting:
+
+		if (
+			tutorial_customer_walk_progress > 0.0
+			or reached_counter
+		):
+			CustomerAlerts.set_waiting(true)
+
+	# Restore their counter position and notification.
+	if (
+		CustomerAlerts.customer_waiting
+		and reached_counter
+		and not CustomerAlerts.customer_at_counter
+	):
+		CustomerAlerts.mark_counter_reached()
 
 func cancel_tutorial_customer() -> void:
 	customer_motion_state = CustomerMotion.NONE
@@ -1719,11 +1988,11 @@ func restore_customer_at_counter() -> void:
 	
 	update_tutorial_hint()
 
-	TutorialGuide.show_once(
+	TutorialGuide.show_once_visual(
 		self,
-		"counter_customer",
+		"counter_customer_visual_v2",
 		"Your First Customer!",
-		CUSTOMER_HELP_TEXT
+		STORE_CUSTOMER_CARDS
 	)
 
 
@@ -1891,6 +2160,7 @@ func set_customer_exit_progress(progress: float) -> void:
 
 func _process(delta: float) -> void:
 	update_regular_customer_visuals()
+	_update_open_toggle_clickability()
 	
 	if (
 		customer_motion_state != CustomerMotion.ENTERING
@@ -1936,11 +2206,11 @@ func on_customer_walk_finished() -> void:
 		
 		update_tutorial_hint()
 
-		TutorialGuide.show_once(
+		TutorialGuide.show_once_visual(
 			self,
-			"counter_customer",
+			"counter_customer_visual_v2",
 			"Your First Customer!",
-			CUSTOMER_HELP_TEXT
+			STORE_CUSTOMER_CARDS
 		)
 
 
@@ -1986,7 +2256,7 @@ func on_customer_walk_finished() -> void:
 			return
 
 		# Only a completed purchase costs 15 minutes.
-		GameClock.advance_time(15)
+		GameClock.advance_time(60)
 		return
 
 	walk_frames.clear()
@@ -2020,7 +2290,7 @@ func _on_customer_interact_button_pressed() -> void:
 	):
 		return
 
-	var customer_name: String = TUTORIAL_CUSTOMER_NAMES[
+	var _customer_name: String = TUTORIAL_CUSTOMER_NAMES[
 		tutorial_customer_index
 	]
 
@@ -2028,15 +2298,26 @@ func _on_customer_interact_button_pressed() -> void:
 	# PROCESS THE TUTORIAL PURCHASE
 	# ==========================================
 	
-	# The tutorial customer also buys one item.
-	if not take_one_item_from_stock():
-		discovery_popup.title = "Out of Stock!"
-		discovery_popup.dialog_text = (
-			"Restock a shelf before serving this customer."
-		)
-		discovery_popup.popup_centered(Vector2i(500, 200))
-		return
 
+	if not take_one_item_from_stock():
+
+		TutorialGuide.show_visual(
+			self,
+			"Out of Stock!",
+			[
+				{
+					"icon": "res://assets/ui/restock.png",
+					"title": "Empty Shelves!",
+					"text": (
+						"Your customer needs supplies!\n\n"
+						+ "Restock an empty shelf before "
+						+ "serving them."
+					)
+				}
+			]
+		)
+
+		return
 
 	# Mark the customer as leaving immediately.
 	customer_motion_state = CustomerMotion.EXITING
@@ -2056,17 +2337,23 @@ func _on_customer_interact_button_pressed() -> void:
 	# AWARD AN ANIMAL CLUE
 	# ==========================================
 
-	var new_clue: Dictionary = NotebookClues.grant_random_clue()
+	# The first tutorial clue should be for the Ball Python.
+	# Start with the cozy hiding place clue.
 
-	if not new_clue.is_empty():
-		show_discovery_popup(str(new_clue["animal"]))
-	else:
-		discovery_popup.title = "Purchase Complete!"
-		discovery_popup.dialog_text = (
-			customer_name
-			+ " purchased $15.00 in supplies!"
-		)
-		discovery_popup.popup_centered(Vector2i(500, 200))
+	var new_clue: Dictionary = {}
+
+	for clue_index in range(NotebookClues.CLUES_PER_ANIMAL):
+		if NotebookClues.grant_clue("python", clue_index):
+			new_clue = {
+				"animal": "python",
+				"index": clue_index
+			}
+			break
+
+	# If all Ball Python clues are already collected,
+	# give another random clue instead.
+	if new_clue.is_empty():
+		new_clue = NotebookClues.grant_random_clue()
 
 	# ==========================================
 	# FINISH THE TUTORIAL CHECKOUT
@@ -2098,9 +2385,41 @@ func _on_customer_interact_button_pressed() -> void:
 
 func _on_habitat_build_button_pressed() -> void:
 
-	# Only accept orders at the counter.
+	# Only open orders for a customer at the counter.
 	if not CustomerLine.front_is_habitat():
 		return
+
+	var front: Dictionary = (
+		CustomerLine.customers[0]
+	)
+
+	var request_day: int = int(
+		front.get("request_day", -1)
+	)
+
+	# ==========================================
+	# ORDER ALREADY ACCEPTED
+	# ==========================================
+
+	# The player may have returned to the Shop
+	# without clicking Let's Build yet.
+	var active: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	if not active.is_empty():
+
+		if int(active.get("day", -2)) == request_day:
+
+			SceneManager.go_to(
+				"res://customer_screen.tscn"
+			)
+
+		return
+
+	# ==========================================
+	# ACCEPT NEW ORDER
+	# ==========================================
 
 	var pending: Dictionary = (
 		HabitatRequests.get_pending_request()
@@ -2109,22 +2428,9 @@ func _on_habitat_build_button_pressed() -> void:
 	if pending.is_empty():
 		return
 
-	var front: Dictionary = CustomerLine.customers[0]
-
-	# Ensure this is the correct scheduled order.
-	if int(front.get("request_day", -1)) != int(
-		pending.get("day", -2)
-	):
+	if int(pending.get("day", -2)) != request_day:
 		return
 
-	# Remove the customer from the queue.
-	# They leave without a normal shopping purchase.
-	var served: Dictionary = CustomerLine.serve_front()
-
-	if served.is_empty():
-		return
-
-	# Accept and permanently save this order.
 	var accepted: Dictionary = (
 		HabitatRequests.accept_pending_request()
 	)
@@ -2133,11 +2439,17 @@ func _on_habitat_build_button_pressed() -> void:
 		push_error("Could not accept habitat order!")
 		return
 
+	# IMPORTANT:
+	# Do not serve the customer yet!
+	# Emma and Grant stay at the counter until
+	# the player actually starts building.
+
 	habitat_build_button.hide()
 
-	# Open the customer's order information screen.
-	SceneManager.go_to("res://customer_screen.tscn")
-
+	SceneManager.go_to(
+		"res://customer_screen.tscn"
+	)
+	
 # ==================================================
 # REGULAR CUSTOMER CHECKOUT
 # ==================================================
@@ -2162,21 +2474,28 @@ func checkout_regular_customer() -> void:
 	# RANDOMIZED PURCHASE
 	# ==========================================
 
-	# Every completed shopping purchase needs inventory.
-	if not take_one_item_from_stock():
-		discovery_popup.title = "Out of Stock!"
-		discovery_popup.dialog_text = (
-			"There are no supplies left on the shelves!\n\n"
-			+ customer_name
-			+ " left without making a purchase."
-		)
 
-		discovery_popup.popup_centered(Vector2i(540, 210))
+	if not take_one_item_from_stock():
+
+		TutorialGuide.show_visual(
+			self,
+			"Out of Stock!",
+			[
+				{
+					"icon": "res://assets/ui/restock.png",
+					"title": "No Supplies Left!",
+					"text": (
+						"All your shelves are empty!\n\n"
+						+ "%s left without making "
+						+ "a purchase."
+					) % customer_name
+				}
+			]
+		)
 
 		update_regular_customer_visuals()
 		GameClock.advance_time(15)
 		return
-
 
 	MoneyManager.add_shopping_sale(purchase_amount)
 	show_purchase_amount(purchase_amount)
@@ -2187,7 +2506,6 @@ func checkout_regular_customer() -> void:
 
 	var new_clue: Dictionary = {}
 
-	# Only 20% of regular customers share a clue.
 	if (
 		not all_animal_clues_collected()
 		and randf() < REGULAR_CUSTOMER_CLUE_CHANCE
@@ -2203,15 +2521,12 @@ func checkout_regular_customer() -> void:
 			all_clues_message_seen = true
 			save_store_state()
 
-			discovery_popup.title = "All Clues Collected!"
-			discovery_popup.dialog_text = (
+			_show_all_clues_card(
 				"Congratulations!\n\n"
 				+ "You've earned all 18 animal-care clues!\n\n"
-				+ "Visit your Critter Notebook to reveal "
-				+ "any notes you haven't read yet."
+				+ "Visit Notes and click any yellow clues "
+				+ "you haven't read yet."
 			)
-
-			discovery_popup.popup_centered(Vector2i(580, 260))
 
 		else:
 			show_discovery_popup(
@@ -2229,14 +2544,13 @@ func checkout_regular_customer() -> void:
 		all_clues_message_seen = true
 		save_store_state()
 
-		discovery_popup.title = "All Clues Collected!"
-		discovery_popup.dialog_text = (
+		_show_all_clues_card(
 			"You've earned all 18 animal-care clues!\n\n"
 			+ "Customers will continue purchasing supplies, "
-			+ "but there are no more clues to discover."
+			+ "but there are no more clues to earn.\n\n"
+			+ "Visit Notes to read any yellow clues "
+			+ "you haven't revealed yet."
 		)
-
-		discovery_popup.popup_centered(Vector2i(580, 240))
 
 	# Otherwise, there is no clue popup.
 	# The customer still pays their random amount.
@@ -2560,13 +2874,8 @@ func load_store_state() -> void:
 	print("Store state loaded!")
 
 func update_bell_visibility() -> void:
+	bell_notification.hide()
 
-	bell_notification.visible = (
-		CustomerAlerts.customer_waiting
-		and CustomerAlerts.customer_at_counter
-		and customer_motion_state == CustomerMotion.WAITING
-		and CustomerAlerts.notifications_enabled()
-	)
 
 func _on_bell_notification_pressed() -> void:
 	if customer_image.visible:
@@ -2624,6 +2933,29 @@ func setup_habitat_pair_sprites() -> void:
 		regular_exit_layer
 	)
 
+
+# ==================================================
+# SHOW WIN SCREEN AFTER ALL SIX HABITATS
+# ==================================================
+
+func _maybe_show_win_screen() -> void:
+
+	if not is_inside_tree():
+		return
+
+	# Toni and all five future orders must be finished.
+	if not GAME_STATS.game_is_complete():
+		return
+
+	# Do not interrupt every visit to the Store.
+	if GAME_STATS.win_was_shown():
+		return
+
+	GAME_STATS.mark_win_shown()
+
+	var win_screen := WIN_SCREEN.new()
+
+	add_child(win_screen)
 
 func _on_pause_button_mouse_entered() -> void:
 	$PauseHover.show()

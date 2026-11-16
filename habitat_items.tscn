@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cxn2e4danga40"]
 
 [ext_resource type="Script" uid="uid://b2hrm2tsfaobm" path="res://habitat_items.gd" id="1_df3t2"]
-[ext_resource type="Texture2D" uid="uid://belds7wilrae" path="res://assets/habitat/items_hides.png" id="2_ajghe"]
+[ext_resource type="Texture2D" uid="uid://csej8l42rmi7x" path="res://assets/habitat/items_hides.png" id="2_ajghe"]
 [ext_resource type="Texture2D" uid="uid://srjyyfdpf2wr" path="res://assets/ui/next_day.png" id="3_g6v8a"]
 [ext_resource type="Texture2D" uid="uid://coq4jclcsjsgs" path="res://assets/ui/next_day_selected.png" id="4_u2nvp"]
 [ext_resource type="Texture2D" uid="uid://b22shvefh76vn" path="res://assets/ui/Other/Pause_Selected.png" id="5_1fg1f"]

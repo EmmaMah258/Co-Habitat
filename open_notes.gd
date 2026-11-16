@@ -1,6 +1,10 @@
 
 extends Control
 
+const GAME_STATS = preload("res://game_stats.gd")
+
+var clock_label: Label
+
 @onready var balance_label: Label = $BalanceLabel
 @onready var bell_notification: TextureButton = $BellNotification
 @onready var notebook_background: TextureRect = $Background
@@ -8,16 +12,18 @@ extends Control
 var bell_texture: Texture2D = preload("res://assets/ui/bell.png")
 
 
-const NOTEBOOK_PAGES_HELP_TEXT = """READING YOUR CRITTER NOTEBOOK
-
-Use the page edges to flip forward or back. The tabs jump between animal groups, Tips, and Other.
-
-On animal pages, each little clue button represents one thing you can learn:
-
-GRAY = You have not discovered that note yet. Help customers to earn more clues.
-YELLOW = You've earned a clue! Click the yellow button to reveal the handwritten note.
-
-Once you reveal a note, it stays visible and is saved for next time."""
+const NOTEBOOK_PAGE_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/Notes/clueButtons/hide_clue.png",
+		"title": "Gray = locked",
+		"text": "Help customers to discover clues."
+	},
+	{
+		"icon": "res://assets/ui/Notes/clueButtons/hide_clue_discovered.png",
+		"title": "Yellow = ready",
+		"text": "Tap to reveal your note."
+	}
+]
 
 
 # ==========================================
@@ -97,19 +103,15 @@ var clue_widgets: Dictionary = {}
 # Store references to the animal page Controls
 var clue_page_nodes: Dictionary = {}
 
-# Shared popup for undiscovered notes
-var clue_dialog: AcceptDialog
-
 # ==========================================
 # NOTEBOOK TABS
 # ==========================================
 
-# Pages each tab should open
-# Pages each tab opens when clicked
+# Pages each tab opens when clicked.
 const TAB_START_PAGES = [1, 3, 5, 7, 8]
 
-# Pages where each tab flips to the left
-const TAB_FLIP_PAGES = [2, 4, 6, 8, 9]
+# Move the selected tab to the left immediately.
+const TAB_FLIP_PAGES = [1, 3, 5, 7, 8]
 
 
 # Names for the tabs
@@ -163,17 +165,101 @@ var tab_buttons: Array[TextureButton] = []
 var tab_left_masks: Array[BitMap] = []
 var tab_right_masks: Array[BitMap] = []
 
+var clue_tab_badges: Array[Label] = []
 
+const CLUE_GROUP_NAMES: Array[String] = [
+	"Snakes",
+	"Lizards",
+	"Frogs"
+]
+
+const CLUE_TAB_Y: Array[float] = [
+	244.0,
+	301.0,
+	357.0
+]
+
+# ==========================================
+# READY
+# ==========================================
+
+func _ready() -> void:
+
+	CustomerAlerts.waiting_changed.connect(_on_customer_waiting_changed)
+	CustomerLine.line_changed.connect(
+		_on_regular_line_changed
+	)
+	GameClock.time_changed.connect(_on_time_changed)
+	clock_label = GameClock.create_clock_label(self)
+	update_balance_label()
+	update_bell_appearance()
+	_on_customer_waiting_changed(CustomerAlerts.customer_waiting)
+
+	# Clear the discovery bell on entry.
+	NotebookClues.acknowledge_notes_opened()
+
+	# Create the existing tabs.
+	create_notebook_tabs()
+
+	# Add the new clue counters.
+	_create_clue_tab_badges()
+
+	# Set up all six animal pages
+	setup_animal_clues()
+
+	# Listen for newly earned or revealed clues
+	NotebookClues.clues_changed.connect(
+		_on_notebook_clues_changed
+	)
+	
+	# The player is now looking at the closed notebook
+	SceneManager.notebook_last_page = -1
+
+
+	# ==========================================
+	# OPEN NOTEBOOK AT REQUESTED PAGE
+	# ==========================================
+
+	# Get the page selected from the closed notebook
+	current_page = clampi(
+		SceneManager.notebook_start_page,
+		0,
+		NOTEBOOK_PAGES.size() - 1
+	)
+
+	# Reset the starting page for next time
+	SceneManager.notebook_start_page = 0
+
+	# Display the requested page
+	show_current_page()
+
+	TutorialGuide.add_visual_help_button(
+		self,
+		"Finding Clues",
+		NOTEBOOK_PAGE_CARDS,
+		"Tap page edges or tabs to explore."
+	)
+
+	TutorialGuide.show_once_any_day_visual(
+		self,
+		"notebook_pages_visual_v2",
+		"Finding Clues",
+		NOTEBOOK_PAGE_CARDS,
+		"Tap page edges or tabs to explore."
+	)
+
+func _on_notebook_clues_changed(
+	_animal_id: String
+) -> void:
+
+	update_animal_clues()
+	_update_clue_tab_badges()
+	
 # ==========================================
 # SET UP ALL ANIMAL CLUES
 # ==========================================
 
 func setup_animal_clues() -> void:
-
-	# One popup shared by every animal
-	clue_dialog = AcceptDialog.new()
-	clue_dialog.title = "Undiscovered Note"
-	add_child(clue_dialog)
 
 	for page_index in ANIMAL_CLUES:
 
@@ -313,29 +399,24 @@ func on_animal_clue_pressed(
 	clue_index: int
 ) -> void:
 
-	# Gray button: the clue hasn't been earned
-	if not NotebookClues.is_earned(animal_id, clue_index):
+	# Gray button: show a nonblocking toast.
+	if not NotebookClues.is_earned(
+		animal_id,
+		clue_index
+	):
 
-		var animal_name: String = animal_id
-
-		for page_index in ANIMAL_CLUES:
-			var config: Dictionary = ANIMAL_CLUES[page_index]
-
-			if str(config["id"]) == animal_id:
-				animal_name = str(config["name"])
-				break
-
-		clue_dialog.dialog_text = (
-			"You haven't discovered this note yet!\n"
-			+ "Help customers to learn more about "
-			+ animal_name + "!"
+		TutorialGuide.show_notice_toast(
+			"Note not discovered",
+			"Help customers to unlock this clue."
 		)
 
-		clue_dialog.popup_centered()
 		return
 
-	# Yellow button: reveal the earned clue
-	NotebookClues.reveal_clue(animal_id, clue_index)
+	# Yellow button: reveal the earned clue.
+	NotebookClues.reveal_clue(
+		animal_id,
+		clue_index
+	)
 
 	update_animal_clues()
 
@@ -392,79 +473,9 @@ func update_animal_clues() -> void:
 				button.texture_hover = entry["gray_hover"]
 				button.texture_pressed = entry["gray_hover"]
 
-
-# ==========================================
-# READY
-# ==========================================
-
-func _ready() -> void:
-
-	CustomerAlerts.waiting_changed.connect(_on_customer_waiting_changed)
-	CustomerLine.line_changed.connect(
-		_on_regular_line_changed
-	)
-	GameClock.time_changed.connect(_on_time_changed)
-
-	update_balance_label()
-	update_bell_appearance()
-	_on_customer_waiting_changed(CustomerAlerts.customer_waiting)
-
-	# Create the notebook tabs
-	create_notebook_tabs()
-
-	# Set up all six animal pages
-	setup_animal_clues()
-
-	# Listen for newly earned or revealed clues
-	NotebookClues.clues_changed.connect(
-		_on_notebook_clues_changed
-	)
-	
-	# The player is now looking at the closed notebook
-	SceneManager.notebook_last_page = -1
-
-
-	# ==========================================
-	# OPEN NOTEBOOK AT REQUESTED PAGE
-	# ==========================================
-
-	# Get the page selected from the closed notebook
-	current_page = clampi(
-		SceneManager.notebook_start_page,
-		0,
-		NOTEBOOK_PAGES.size() - 1
-	)
-
-	# Reset the starting page for next time
-	SceneManager.notebook_start_page = 0
-
-	# Display the requested page
-	show_current_page()
-
-	TutorialGuide.add_help_button(
-		self,
-		"Reading the Notebook",
-		NOTEBOOK_PAGES_HELP_TEXT
-	)
-
-	TutorialGuide.show_once(
-		self,
-		"notebook_pages",
-		"How Notebook Clues Work",
-		NOTEBOOK_PAGES_HELP_TEXT
-	)
-
-
-# Refresh the notebook whenever clue progress changes
-func _on_notebook_clues_changed(_animal_id: String) -> void:
-	update_animal_clues()
-
-
 # ==========================================
 # NOTIFICATIONS
 # ==========================================
-
-
 
 func _on_customer_waiting_changed(is_waiting: bool) -> void:
 
@@ -489,9 +500,11 @@ func _on_regular_line_changed() -> void:
 	)
 
 
-
 func _on_time_changed() -> void:
 	update_bell_appearance()
+
+	if is_instance_valid(clock_label):
+		clock_label.text = GameClock.get_time_string()
 
 
 func update_bell_appearance() -> void:
@@ -631,7 +644,88 @@ func update_notebook_tabs() -> void:
 
 		# Keep original PNG alignment
 		tab_button.position = Vector2.ZERO
+		
+	_update_clue_tab_badges()
 
+
+# ==========================================
+# COUNTERS ON OPEN NOTEBOOK TABS
+# ==========================================
+
+func _create_clue_tab_badges() -> void:
+
+	for i in range(3):
+
+		var badge := Label.new()
+
+		badge.size = Vector2(28, 28)
+
+		badge.horizontal_alignment = (
+			HORIZONTAL_ALIGNMENT_CENTER
+		)
+
+		badge.vertical_alignment = (
+			VERTICAL_ALIGNMENT_CENTER
+		)
+
+		badge.mouse_filter = (
+			Control.MOUSE_FILTER_IGNORE
+		)
+
+		badge.z_as_relative = false
+		badge.z_index = 55
+
+		badge.add_theme_font_size_override(
+			"font_size", 16
+		)
+
+		badge.add_theme_color_override(
+			"font_color",
+			Color("#29201C")
+		)
+
+		var style := StyleBoxFlat.new()
+
+		style.bg_color = Color("#F5CE86")
+		style.border_color = Color("#29201C")
+
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(14)
+
+		badge.add_theme_stylebox_override(
+			"normal", style
+		)
+
+		add_child(badge)
+		clue_tab_badges.append(badge)
+
+	_update_clue_tab_badges()
+
+
+func _update_clue_tab_badges() -> void:
+
+	for i in range(clue_tab_badges.size()):
+
+		var count: int = (
+			NotebookClues.count_unrevealed_in_group(
+				CLUE_GROUP_NAMES[i]
+			)
+		)
+
+		# Follow the tab as it flips from
+		# the right page to the left page.
+		var on_left: bool = (
+			current_page >= TAB_FLIP_PAGES[i]
+		)
+
+		clue_tab_badges[i].position = Vector2(
+			70.0 if on_left else 1230.0,
+			CLUE_TAB_Y[i]
+		)
+
+		# Hide the badge if no clues are waiting.
+		clue_tab_badges[i].visible = count > 0
+		clue_tab_badges[i].text = str(count)
 
 # ==========================================
 # CLICK NOTEBOOK TAB
@@ -671,6 +765,7 @@ func show_current_page() -> void:
 func _on_right_page_pressed() -> void:
 	if current_page < NOTEBOOK_PAGES.size() - 1:
 		current_page += 1
+		GAME_STATS.add("pages_flipped")
 		show_current_page()
 	else:
 		SceneManager.go_to("res://notebook.tscn")
@@ -679,6 +774,7 @@ func _on_right_page_pressed() -> void:
 func _on_left_page_pressed() -> void:
 	if current_page > 0:
 		current_page -= 1
+		GAME_STATS.add("pages_flipped")
 		show_current_page()
 	else:
 		SceneManager.go_to("res://notebook.tscn")

@@ -254,6 +254,7 @@ var regular_line_sprites: Array[TextureRect] = []
 var regular_exit_sprites: Array[TextureRect] = []
 
 var regular_texture_cache: Dictionary = {}
+var generated_texture_cache: Dictionary = {}
 
 var habitat_partner_line: TextureRect
 var habitat_partner_exit: TextureRect
@@ -344,6 +345,102 @@ func get_regular_customer_texture(
 
 	return regular_texture_cache[key]
 
+
+# ==================================================
+# GET NAMED OR GENERATED CUSTOMER TEXTURE
+# ==================================================
+
+func get_display_customer_texture(
+	entry: Dictionary,
+	direction: String,
+	frame: int
+) -> Texture2D:
+
+	# ==========================================
+	# ORIGINAL NAMED CHARACTERS
+	# ==========================================
+
+	# Keep using their original walking artwork.
+	if not entry.has("generated_appearance"):
+
+		return get_regular_customer_texture(
+			str(entry.get("name", "")),
+			direction,
+			frame
+		)
+
+	# ==========================================
+	# GENERATED CHARACTERS
+	# ==========================================
+
+	var generated_id: String = str(
+		entry.get("generated_id", "")
+	)
+
+	var appearance: Dictionary = (
+		entry["generated_appearance"]
+	)
+
+	if generated_id.is_empty():
+		return null
+
+	# Save each appearance/direction/frame
+	# so it only needs to be built once.
+	var cache_key: String = "%s|%s|%d" % [
+		generated_id,
+		direction,
+		frame
+	]
+
+	if not generated_texture_cache.has(cache_key):
+
+		generated_texture_cache[cache_key] = (
+			GeneratedCustomer.build_shop_frame_texture(
+				appearance,
+				direction,
+				frame
+			)
+		)
+
+	return generated_texture_cache[cache_key] as Texture2D
+
+
+# ==================================================
+# RELEASE TEXTURES FOR CUSTOMERS WHO HAVE LEFT
+# ==================================================
+
+func prune_generated_texture_cache() -> void:
+
+	var active_ids: Dictionary = {}
+
+	var customer_groups: Array = [
+		CustomerLine.customers,
+		CustomerLine.leaving_customers,
+		CustomerLine.closing_customers
+	]
+
+	for group in customer_groups:
+
+		for item in group:
+
+			var entry: Dictionary = item
+
+			if entry.has("generated_id"):
+
+				var generated_id: String = str(
+					entry["generated_id"]
+				)
+
+				active_ids[generated_id] = true
+
+	for key in generated_texture_cache.keys():
+
+		var generated_id: String = (
+			str(key).get_slice("|", 0)
+		)
+
+		if not active_ids.has(generated_id):
+			generated_texture_cache.erase(key)
 
 # ==================================================
 # SMOOTH QUEUE POSITIONING
@@ -496,7 +593,9 @@ func get_exit_transform(progress: float) -> Dictionary:
 # ==================================================
 
 
+
 func _on_regular_customer_line_changed() -> void:
+	prune_generated_texture_cache()
 	update_regular_customer_visuals()
 
 	# Check whether the Day 0 habitat customers
@@ -696,7 +795,6 @@ func update_regular_customer_visuals() -> void:
 			continue
 
 		var entry: Dictionary = display_customers[i]
-		var customer_name: String = str(entry["name"])
 		var depth: float = float(entry.get("depth", 4.0))
 
 		var transform_data: Dictionary
@@ -742,8 +840,8 @@ func update_regular_customer_visuals() -> void:
 		sprite.position = transform_data["position"]
 		sprite.size = transform_data["size"]
 
-		sprite.texture = get_regular_customer_texture(
-			customer_name,
+		sprite.texture = get_display_customer_texture(
+			entry,
 			direction,
 			frame
 		)
@@ -805,7 +903,6 @@ func update_regular_customer_visuals() -> void:
 			continue
 
 		var entry: Dictionary = CustomerLine.leaving_customers[i]
-		var customer_name: String = str(entry["name"])
 
 		var progress: float = float(
 			entry.get("progress", 0.0)
@@ -823,8 +920,8 @@ func update_regular_customer_visuals() -> void:
 		sprite.position = transform_data["position"]
 		sprite.size = transform_data["size"]
 
-		sprite.texture = get_regular_customer_texture(
-			customer_name,
+		sprite.texture = get_display_customer_texture(
+			entry,
 			"Back",
 			frame
 		)

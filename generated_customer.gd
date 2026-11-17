@@ -1083,3 +1083,39 @@ static func _render_layers(
 		result = raised_image
 
 	return ImageTexture.create_from_image(result)
+
+
+# ==================================================
+# BUILD ONE CUSTOMER FRAME FOR THE SHOP
+# ==================================================
+
+static func build_shop_frame_texture(
+	appearance: Dictionary,
+	direction: String,
+	frame: int
+) -> Texture2D:
+
+	var facing_back: bool = direction == "Back"
+
+	# Frame 0: Standing.
+	if frame == 0:
+
+		if facing_back:
+			return build_back_texture(appearance)
+
+		return build_front_texture(appearance)
+
+	# Frames 1 and 2: Opposite walking steps.
+	var layers: Array[String] = []
+
+	if facing_back:
+		layers = get_back_walk_layers(appearance)
+	else:
+		layers = get_front_walk_layers(appearance)
+
+	return _render_layers(
+		layers,
+		frame == 2,
+		not facing_back,
+		true
+	)

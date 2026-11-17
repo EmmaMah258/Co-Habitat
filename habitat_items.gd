@@ -1936,17 +1936,29 @@ func _is_recommended_item(filename: String) -> bool:
 				elif filename.begins_with("stick_"):
 					requirement_index = 2
 
-			# Crested Geckos
+
+			# ======================================
+			# CRESTED GECKOS
+			# ======================================
+			
 			else:
 
-				if ground_hide:
+				# Only the Sky Hide is recommended
+				# for a crested gecko's hiding spot.
+				if filename == "hide_sky.png":
 					requirement_index = 0
 
 				elif plant or decoration:
 					requirement_index = 1
 
-				elif water_bowl:
+				# The gecko dish can provide water.
+				# Ordinary water bowls also count.
+				elif (
+					filename == "bowl_gecko.png"
+					or water_bowl
+				):
 					requirement_index = 2
+
 
 		# ======================================
 		# FROGS

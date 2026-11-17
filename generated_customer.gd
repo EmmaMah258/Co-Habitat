@@ -489,8 +489,6 @@ static func get_back_layers(
 
 	return layers
 
-
-
 # ==================================================
 # BUILD FRONT WALKING LAYERS
 # ==================================================
@@ -499,7 +497,10 @@ static func get_front_walk_layers(
 	appearance: Dictionary
 ) -> Array[String]:
 
-	return _get_walk_layers(appearance, "front")
+	return _get_walk_layers(
+		appearance,
+		"front"
+	)
 
 
 # ==================================================
@@ -510,7 +511,10 @@ static func get_back_walk_layers(
 	appearance: Dictionary
 ) -> Array[String]:
 
-	return _get_walk_layers(appearance, "back")
+	return _get_walk_layers(
+		appearance,
+		"back"
+	)
 
 
 # ==================================================
@@ -547,8 +551,6 @@ static func _get_walk_layers(
 
 	var layers: Array[String] = []
 
-	# Start with our existing, correctly layered
-	# front or back character.
 	if facing == "front":
 		layers = get_front_layers(appearance)
 	else:
@@ -587,7 +589,7 @@ static func _get_walk_layers(
 	)
 
 	# ==========================================
-	# 1. REPLACE THE BODY
+	# 1. BODY
 	# ==========================================
 
 	_replace_walk_layer(
@@ -601,12 +603,31 @@ static func _get_walk_layers(
 	)
 
 	# ==========================================
-	# 2. REPLACE THE PANTS
+	# 2. SHOES
 	# ==========================================
 
-	# Skirts and shorts have no separate
-	# walking artwork, so keep their original.
+	# New asset set has FULL walking shoe sprites.
+	_replace_walk_layer(
+		layers,
+		"%s_shoes_%s_%s_%s.png" % [
+			gender,
+			shoe_style,
+			shoe_color,
+			facing
+		],
+		"%s_shoes_%s_%s_%s_walk.png" % [
+			gender,
+			shoe_style,
+			shoe_color,
+			facing
+		]
+	)
 
+	# ==========================================
+	# 3. PANTS
+	# ==========================================
+
+	# Skirts do not have separate walk sprites.
 	if pants_style != "skirt":
 
 		_replace_walk_layer(
@@ -626,185 +647,48 @@ static func _get_walk_layers(
 		)
 
 	# ==========================================
-	# 3. ADD / REORDER SHOES
-	# ==========================================
-
-	var standing_shoes: String = (
-		"%s_shoes_%s_%s_%s.png" % [
-			gender, shoe_style, shoe_color, facing
-		]
-	)
-
-	var raised_shoe: String = ""
-
-	if facing == "front":
-
-		# Front walk shows the upper part
-		# of the lifted shoe.
-		raised_shoe = (
-			"%s_shoes_%s_%s_walk_detail.png" % [
-				gender, shoe_style, shoe_color
-			]
-		)
-
-	elif shoe_style == "chucks":
-
-		# Chucks share a walking sole.
-		raised_shoe = (
-			"%s_shoes_chucks_walk_sole.png" % gender
-		)
-
-	else:
-
-		# Boots have color-specific soles.
-		raised_shoe = (
-			"%s_shoes_boots_%s_walk_sole.png" % [
-				gender, shoe_color
-			]
-		)
-
-	# ------------------------------------------
-	# BACK WALKING:
-	# Move the standing shoes AFTER the pants.
-	# ------------------------------------------
-
-	if facing == "back":
-
-		var shoe_index: int = layers.find(
-			standing_shoes
-		)
-
-		var pants_index: int = -1
-
-		if pants_style == "skirt":
-
-			pants_index = layers.find(
-				"female_pants_skirt_%s.png" % pants_color
-			)
-
-		else:
-
-			var walk_pants: String = (
-				"%s_pants_%s_%s_%s_walk.png" % [
-					gender,
-					pants_style,
-					pants_color,
-					facing
-				]
-			)
-
-			var standing_pants: String = (
-				"%s_pants_%s_%s_%s.png" % [
-					gender,
-					pants_style,
-					pants_color,
-					facing
-				]
-			)
-
-			pants_index = layers.find(walk_pants)
-
-			if pants_index == -1:
-				pants_index = layers.find(
-					standing_pants
-				)
-
-		# Move the full standing shoe layer
-		# behind nothing and in front of pants.
-		if shoe_index != -1 and pants_index != -1:
-
-			layers.remove_at(shoe_index)
-
-			# If the shoe was before the pants,
-			# the pants index shifts left by 1.
-			if shoe_index < pants_index:
-				pants_index -= 1
-
-			layers.insert(
-				pants_index + 1,
-				standing_shoes
-			)
-
-		# Put the lifted-shoe piece directly
-		# after the standing shoes.
-		var new_shoe_index: int = layers.find(
-			standing_shoes
-		)
-
-		if new_shoe_index != -1:
-
-			if ResourceLoader.exists(
-				ASSET_FOLDER + raised_shoe
-			):
-
-				layers.insert(
-					new_shoe_index + 1,
-					raised_shoe
-				)
-
-	else:
-
-		# --------------------------------------
-		# FRONT WALKING:
-		# Keep the existing order.
-		# --------------------------------------
-
-		var front_shoe_index: int = layers.find(
-			standing_shoes
-		)
-
-		if front_shoe_index != -1:
-
-			if ResourceLoader.exists(
-				ASSET_FOLDER + raised_shoe
-			):
-
-				layers.insert(
-					front_shoe_index + 1,
-					raised_shoe
-				)
-
-	# ==========================================
-	# 4. REPLACE THE SHIRT
+	# 4. SHIRT
 	# ==========================================
 
 	match shirt_style:
 
+		"tshirt":
+
+			_replace_walk_layer(
+				layers,
+				"shirt_tshirt_%s.png" % shirt_color,
+				"shirt_tshirt_%s_walk.png" % shirt_color
+			)
+
 		"sweater":
 
-			# Use ONE complete walking sweater,
-			# rather than stacking all three.
+			# We are still cheating with one walk frame
+			# and mirroring it for the opposite step.
 			_replace_walk_layer(
 				layers,
 				"shirt_sweater_%s.png" % shirt_color,
-				"shirt_sweater_%s_walk_armBent.png"
-				% shirt_color
+				"shirt_sweater_%s_walk_armBent.png" % shirt_color
 			)
 
 		"hoodie":
 
-			# Replace the standing hoodie with
-			# the matching walking version.
 			_replace_walk_layer(
 				layers,
 				"shirt_hoodie_%s_%s.png" % [
-					shirt_color, facing
+					shirt_color,
+					facing
 				],
-				"shirt_hoodie_%s_%s_walk_sleeve.png"
-				% [
-					shirt_color, facing
+				"shirt_hoodie_%s_%s_walk_sleeve.png" % [
+					shirt_color,
+					facing
 				]
 			)
 
 		_:
 
-			# T-shirts and tanks reuse
-			# their existing artwork.
+			# Tanks (and anything else without walk art)
+			# stay on their standing texture.
 			pass
-
-	# Hair layering comes directly from the
-	# standing character, so front and back
-	# remain in their correct order.
 
 	return layers
 
@@ -931,6 +815,103 @@ static func build_back_walk_textures(
 	return frames
 
 
+# ==================================================
+# SPLIT BACK WALKING SHOES INTO TWO DRAWING LAYERS
+# ==================================================
+
+static func _split_back_walk_shoes(
+	full_shoes: Image
+) -> Array[Image]:
+
+	var ground_shoe: Image = full_shoes.duplicate()
+
+	var raised_sole: Image = Image.create(
+		IMAGE_SIZE.x,
+		IMAGE_SIZE.y,
+		false,
+		Image.FORMAT_RGBA8
+	)
+
+	raised_sole.fill(Color.TRANSPARENT)
+
+	var parts: Array[Image] = [
+		ground_shoe,
+		raised_sole
+	]
+
+	var bounds: Rect2i = full_shoes.get_used_rect()
+	var start: Vector2i = Vector2i(-1, -1)
+
+	# The raised sole is the uppermost shoe shape.
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+
+			if full_shoes.get_pixel(x, y).a >= 0.15:
+				start = Vector2i(x, y)
+				break
+
+		if start.x >= 0:
+			break
+
+	if start.x < 0:
+		return parts
+
+	# Follow the connected pixels of the raised sole.
+	var visited: PackedByteArray = PackedByteArray()
+	visited.resize(IMAGE_SIZE.x * IMAGE_SIZE.y)
+
+	var pending: Array[Vector2i] = [start]
+
+	var directions: Array[Vector2i] = [
+		Vector2i(1, 0),
+		Vector2i(-1, 0),
+		Vector2i(0, 1),
+		Vector2i(0, -1)
+	]
+
+	while not pending.is_empty():
+
+		var point: Vector2i = pending.pop_back()
+
+		if not bounds.has_point(point):
+			continue
+
+		var index: int = (
+			point.y * IMAGE_SIZE.x + point.x
+		)
+
+		if visited[index] != 0:
+			continue
+
+		visited[index] = 1
+
+		var pixel: Color = full_shoes.get_pixel(
+			point.x,
+			point.y
+		)
+
+		# Ignore nearly transparent edge pixels.
+		if pixel.a < 0.15:
+			continue
+
+		# Move this pixel from the grounded-shoe
+		# layer to the raised-sole layer.
+		raised_sole.set_pixel(
+			point.x,
+			point.y,
+			pixel
+		)
+
+		ground_shoe.set_pixel(
+			point.x,
+			point.y,
+			Color.TRANSPARENT
+		)
+
+		for direction in directions:
+			pending.append(point + direction)
+
+	return parts
 
 # ==================================================
 # COMBINE CHARACTER PNGS INTO ONE TEXTURE
@@ -952,9 +933,8 @@ static func _render_layers(
 
 	result.fill(Color.TRANSPARENT)
 
-	# ==========================================
-	# DRAW EACH CHARACTER PIECE
-	# ==========================================
+	# Save the raised sole to draw after everything.
+	var raised_back_sole: Image = null
 
 	for filename in layers:
 
@@ -985,54 +965,35 @@ static func _render_layers(
 				continue
 
 		if piece_image.get_format() != Image.FORMAT_RGBA8:
-
-			piece_image.convert(
-				Image.FORMAT_RGBA8
-			)
+			piece_image.convert(Image.FORMAT_RGBA8)
 
 		if piece_image.get_size() != IMAGE_SIZE:
-
 			push_error(
 				"Wrong character image size: " + path
 			)
 			continue
 
+
 		# ==========================================
-		# FIX THE STANDING SHOES DURING WALKING
+		# BACK WALKING SHOES ONLY
 		# ==========================================
 
-		# The standing shoe image contains
-		# BOTH feet.
-		#
-		# During walking, only one foot
-		# should remain on the ground.
-		#
-		# Remove the right standing shoe.
-		# The raised shoe is drawn separately.
+		if (
+			walk_pose
+			and filename.contains("_shoes_")
+			and filename.ends_with("_back_walk.png")
+		):
 
-		var is_standing_shoe: bool = (
-			filename.contains("_shoes_")
-			and (
-				filename.ends_with("_front.png")
-				or filename.ends_with("_back.png")
-			)
-		)
-
-		if walk_pose and is_standing_shoe:
-
-			var halfway: int = int(
-				IMAGE_SIZE.x / 2.0
+			var shoe_parts: Array[Image] = (
+				_split_back_walk_shoes(piece_image)
 			)
 
-			piece_image.fill_rect(
-				Rect2i(
-					halfway,
-					0,
-					IMAGE_SIZE.x - halfway,
-					IMAGE_SIZE.y
-				),
-				Color.TRANSPARENT
-			)
+			# Grounded shoe stays in its original
+			# position BELOW the pants.
+			piece_image = shoe_parts[0]
+
+			# Raised sole will be drawn LAST.
+			raised_back_sole = shoe_parts[1]
 
 		# ==========================================
 		# MIRROR THE SECOND WALKING FRAME
@@ -1048,13 +1009,22 @@ static func _render_layers(
 				if filename.begins_with("eyes_"):
 					should_flip = false
 
-			# Buns also stay in their
-			# original horizontal position.
+			# Keep buns fixed in place.
 			if filename.begins_with("hair_bun_"):
 				should_flip = false
 
+
 			if should_flip:
 				piece_image.flip_x()
+
+				# Mirror the sole with the shoe.
+				if (
+					raised_back_sole != null
+					and filename.contains("_shoes_")
+					and filename.ends_with("_back_walk.png")
+				):
+					raised_back_sole.flip_x()
+
 
 		# ==========================================
 		# DRAW THIS PIECE
@@ -1069,12 +1039,22 @@ static func _render_layers(
 			Vector2i.ZERO
 		)
 
+
 	# ==========================================
-	# RAISE WALKING POSES BY 10 PIXELS
+	# DRAW BACK WALKING SOLE ON TOP
 	# ==========================================
 
-	# Standing characters remain unchanged.
-	# Both walking poses move upward together.
+	if raised_back_sole != null:
+
+		result.blend_rect(
+			raised_back_sole,
+			Rect2i(Vector2i.ZERO, IMAGE_SIZE),
+			Vector2i.ZERO
+		)
+
+	# ==========================================
+	# RAISE WALKING POSES BY 5 PIXELS
+	# ==========================================
 
 	if walk_pose:
 
@@ -1087,9 +1067,7 @@ static func _render_layers(
 			Image.FORMAT_RGBA8
 		)
 
-		raised_image.fill(
-			Color.TRANSPARENT
-		)
+		raised_image.fill(Color.TRANSPARENT)
 
 		raised_image.blit_rect(
 			result,
@@ -1103,9 +1081,5 @@ static func _render_layers(
 		)
 
 		result = raised_image
-
-	# ==========================================
-	# RETURN FINISHED CHARACTER
-	# ==========================================
 
 	return ImageTexture.create_from_image(result)

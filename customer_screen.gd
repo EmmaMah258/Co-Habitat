@@ -53,6 +53,7 @@ const COUNTER_FOREGROUND: Texture2D = preload(
 # ==================================================
 
 func _ready() -> void:
+	BackgroundMusic.transition_to(2)
 
 	clock_label = GameClock.create_clock_label(self)
 	GameClock.time_changed.connect(_update_clock_label)

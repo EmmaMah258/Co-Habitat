@@ -16,7 +16,7 @@ const MORNING_START = 420    # 7:00 AM
 const EVENING_START = 1140  # 7:00 PM
 
 # Change this to adjust the clock's speed.
-const SECONDS_PER_GAME_MINUTE = 0.5
+const SECONDS_PER_GAME_MINUTE = 1
 
 # Time runs only on gameplay screens.
 const GAMEPLAY_SCENES = [

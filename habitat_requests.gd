@@ -865,7 +865,7 @@ func get_all_order_clues(order: Dictionary) -> Array[String]:
 				]
 
 			return [
-				"A Sky Hide for shelter",
+				"Comfortable hiding spots",
 				"Safe plants or decorations",
 				"Fresh water"
 			]

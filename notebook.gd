@@ -78,6 +78,8 @@ var closed_tab_buttons: Array[TextureButton] = []
 
 func _ready() -> void:
 
+	BackgroundMusic.transition_to(2)
+
 	CustomerAlerts.waiting_changed.connect(_on_customer_waiting_changed)
 	
 	CustomerLine.line_changed.connect(
@@ -163,21 +165,27 @@ func update_bell_appearance() -> void:
 
 
 func _on_bell_notification_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://store.tscn")
 
 func _on_pause_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://pause.tscn")
 
 func _on_settings_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://settings.tscn")
 	
 func _on_shop_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://store.tscn")
 	
 func _on_habitat_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://habitat.tscn")
 
 func _on_next_day_button_pressed() -> void:
+	SoundPlayer.play_button()
 	GameClock.summary_day = GameClock.get_day()
 	SceneManager.go_to("res://end_of_day.tscn")
 
@@ -349,6 +357,8 @@ func on_closed_notebook_tab_pressed(tab_index: int) -> void:
 
 
 func _on_open_notebook_button_pressed() -> void:
+
+	SoundPlayer.play_button()
 
 	# Clicking the notebook cover starts at Page 1
 	SceneManager.notebook_start_page = 0

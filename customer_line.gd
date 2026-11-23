@@ -26,9 +26,6 @@ const CUSTOMER_NAMES = [
 	"Elliot", "Milo", "Damian", "Beckett", "Grant"
 ]
 
-# Percentage of ordinary shoppers who are generated.
-const GENERATED_SHOPPER_CHANCE: float = 0.90
-
 const GAMEPLAY_SCENES = [
 	"res://store.tscn",
 	"res://habitat.tscn",
@@ -57,7 +54,6 @@ var front_step_left: float = 0.0
 var saved_day: int = -1
 
 var customers_arrived_today: int = 0
-var next_generated_id: int = 0
 var habitat_arrival_slot: int = 1
 
 var last_front_ready: bool = false
@@ -435,8 +431,12 @@ func schedule_next_customer() -> void:
 	)
 
 
+
+
 func add_random_customer() -> void:
 
+	# Never admit a new customer after 7 PM
+	# or before 7 AM.
 	if GameClock.is_night():
 		return
 
@@ -444,46 +444,53 @@ func add_random_customer() -> void:
 		return
 
 	# ==========================================
-	# BLOCK RECENT AND CURRENT NAMED CUSTOMERS
+	# BLOCK RECENT AND CURRENT CUSTOMERS
 	# ==========================================
 
 	var blocked_names: Array[String] = []
 
+	# Nobody from the last 3 arrivals can return yet.
 	for recent_name in recent_customer_names:
 		blocked_names.append(recent_name)
 
+	# Nobody already waiting in line can enter again.
 	for entry in customers:
 		blocked_names.append(str(entry.get("name", "")))
 
+	# Nobody currently walking out can enter again.
 	for entry in leaving_customers:
 		blocked_names.append(str(entry.get("name", "")))
 
+	# Also check people leaving because we closed.
 	for entry in closing_customers:
 		blocked_names.append(str(entry.get("name", "")))
+
+	# ==========================================
+	# BUILD AVAILABLE CUSTOMER LIST
+	# ==========================================
 
 	var available_names: Array[String] = []
 
 	for available_name in CUSTOMER_NAMES:
-
 		var candidate: String = str(available_name)
 
 		if not blocked_names.has(candidate):
 			available_names.append(candidate)
 
+	# Never force a duplicate if everyone is unavailable.
+	# The existing arrival timer will try again later.
+	if available_names.is_empty():
+		return
+
 	var customer_name: String = ""
+
 	var customer_kind: String = "shop"
 	var request_day: int = -1
 
-	# Generated shoppers have their own appearance.
-	var generated_appearance: Dictionary = {}
-	var generated_id: String = ""
-
 	# ==========================================
-	# FIRST: CHECK FOR A HABITAT CUSTOMER
+	# CHECK FOR A HABITAT CUSTOMER
 	# ==========================================
 
-	# Habitat requests ALWAYS use original
-	# named characters, never generated ones.
 	var pending: Dictionary = (
 		HabitatRequests.get_pending_request()
 	)
@@ -491,117 +498,61 @@ func add_random_customer() -> void:
 	var habitat_already_waiting: bool = false
 
 	for entry in customers:
-
 		if str(entry.get("kind", "shop")) == "habitat":
 			habitat_already_waiting = true
 			break
 
+	# Add only ONE habitat customer to the line.
 	if (
 		not pending.is_empty()
 		and not habitat_already_waiting
 		and _habitat_arrival_time_reached(pending)
 	):
-
-		var people: Array = pending.get(
-			"characters", []
-		)
+		var people: Array = pending.get("characters", [])
 
 		if not people.is_empty():
+			var special_name: String = str(people[0])
 
-			var special_name: String = str(
-				people[0]
-			)
-
+			# Habitat customers must follow the same
+			# no-duplicates and 3-customer cooldown rules.
 			if available_names.has(special_name):
-
 				customer_name = special_name
 				customer_kind = "habitat"
 				request_day = int(pending["day"])
 
-	# ==========================================
-	# OTHERWISE: ORDINARY SHOPPING CUSTOMER
-	# ==========================================
-
+	# Don't assign a habitat customer to a regular shopping visit.
 	if customer_kind == "shop":
-
 		var shop_choices: Array[String] = []
-
-		var reserved_names: Array[String] = (
-			_get_reserved_habitat_names()
-		)
+		var reserved_names: Array[String] = _get_reserved_habitat_names()
 
 		for available_name in available_names:
-
 			if not reserved_names.has(available_name):
 				shop_choices.append(available_name)
 
-		# Generated shoppers can appear on Day 0,
-		# but only AFTER the first tutorial customer
-		# has been served and has finished leaving.
-		#
-		# On later days, generated shoppers are
-		# available normally.
+		if shop_choices.is_empty():
+			return
 
-		var generated_allowed: bool = (
-			GameClock.get_day() > 0
-			or tutorial_completed
-		)
-
-		var choose_generated: bool = (
-			generated_allowed
-			and (
-				randf() < GENERATED_SHOPPER_CHANCE
-				or shop_choices.is_empty()
-			)
-		)
-
-		if choose_generated:
-
-			# Every generated customer gets a
-			# unique identity and appearance.
-			next_generated_id += 1
-
-			generated_id = (
-				"generated_%d" % next_generated_id
-			)
-
-			customer_name = (
-				"Shopper %d" % next_generated_id
-			)
-
-			generated_appearance = (
-				GeneratedCustomer.make_random_appearance()
-			)
-
-		else:
-
-			if shop_choices.is_empty():
-				return
-
-			customer_name = shop_choices.pick_random()
-
+		customer_name = shop_choices.pick_random()
+	
 	# ==========================================
-	# PURCHASE INFORMATION
+	# RANDOM SHOPPING PURCHASE
 	# ==========================================
 
 	var amount: int = 0
 
 	if customer_kind == "shop":
-
 		amount = randi_range(
 			MIN_PURCHASE_DOLLARS,
 			MAX_PURCHASE_DOLLARS
 		) * 100
 
-	var direct_to_counter: bool = (
-		customers.is_empty()
-	)
+	var direct_to_counter: bool = customers.is_empty()
 
 	# ==========================================
-	# CREATE CUSTOMER ENTRY
+	# ADD THE CUSTOMER
 	# ==========================================
 
-	var new_customer: Dictionary = {
+	customers.append({
 		"name": customer_name,
 		"kind": customer_kind,
 		"request_day": request_day,
@@ -609,28 +560,17 @@ func add_random_customer() -> void:
 		"depth": 4.0,
 		"target_depth": float(customers.size()),
 		"direct_to_counter": direct_to_counter
-	}
-
-	# Only generated shoppers need an appearance
-	# dictionary. Named characters keep their art.
-	if not generated_appearance.is_empty():
-
-		new_customer["generated_id"] = generated_id
-
-		new_customer["generated_appearance"] = (
-			generated_appearance
-		)
-
-	customers.append(new_customer)
+	})
 
 	customers_arrived_today += 1
-
+	
 	# ==========================================
-	# PREVENT RECENT REPEATS
+	# UPDATE RECENT CUSTOMER HISTORY
 	# ==========================================
 
 	recent_customer_names.append(customer_name)
 
+	# Only keep the last 3 arrivals.
 	while recent_customer_names.size() > RECENT_CUSTOMER_LIMIT:
 		recent_customer_names.pop_front()
 
@@ -670,61 +610,31 @@ func front_is_habitat() -> bool:
 	)
 
 
+
 func serve_front() -> Dictionary:
 
 	if not front_ready():
 		return {}
 
-	var served: Dictionary = (
-		customers[0].duplicate(true)
-	)
-
+	# Record this sale exactly once.
+	var served: Dictionary = customers[0].duplicate(true)
 	customers.remove_at(0)
 
-	front_step_left = (
-		COUNTER_WAIT_SECONDS
-		if not customers.is_empty()
-		else 0.0
-	)
+	# before approaching the counter.
+	front_step_left = COUNTER_WAIT_SECONDS if not customers.is_empty() else 0.0
 
-	# ==========================================
-	# CREATE DEPARTING CUSTOMER
-	# ==========================================
-
-	var departing: Dictionary = {
+	leaving_customers.append({
 		"name": str(served["name"]),
 		"kind": str(served.get("kind", "shop")),
-		"request_day": int(
-			served.get("request_day", -1)
-		),
+		"request_day": int(served.get("request_day", -1)),
 		"progress": 0.0,
 		"wait": 0.2
-	}
+	})
 
-	# Preserve the generated appearance so
-	# the SAME character walks out.
-	if served.has("generated_appearance"):
-
-		departing["generated_id"] = str(
-			served["generated_id"]
-		)
-
-		departing["generated_appearance"] = (
-			served["generated_appearance"].duplicate(true)
-		)
-
-	leaving_customers.append(departing)
-
-	# ==========================================
-	# MOVE REMAINING CUSTOMERS FORWARD
-	# ==========================================
-
+	# Everyone remaining in line moves one place forward.
 	for i in range(customers.size()):
-
 		var entry: Dictionary = customers[i]
-
 		entry["target_depth"] = float(i)
-
 		customers[i] = entry
 
 	last_front_ready = false
@@ -733,6 +643,8 @@ func serve_front() -> Dictionary:
 	line_changed.emit()
 
 	return served
+
+
 
 # ==================================================
 # DAY 0 TUTORIAL CUSTOMER - OFFSCREEN EXIT
@@ -879,12 +791,6 @@ func update_tutorial_exit_offscreen(delta: float) -> void:
 # ==================================================
 
 func clear_line() -> void:
-	
-	# Reset IDs only when starting an entirely
-	# new game, not at the end of each day.
-	if saved_day == -1:
-		next_generated_id = 0
-
 	customers.clear()
 	leaving_customers.clear()
 	closing_customers.clear()
@@ -913,9 +819,6 @@ func save_line() -> void:
 	config.set_value("line", "day", saved_day)
 	config.set_value("line", "customers", customers)
 	config.set_value(
-		"line", "next_generated_id", next_generated_id
-	)
-	config.set_value(
 		"line", "recent_names", recent_customer_names
 	)
 	config.set_value("line", "leaving", leaving_customers)
@@ -943,12 +846,6 @@ func load_line() -> void:
 	if config.load(SAVE_PATH) != OK:
 		return
 
-	next_generated_id = int(
-		config.get_value(
-			"line", "next_generated_id", 0
-		)
-	)
-
 	# ==========================================
 	# RESTORE RECENT CUSTOMER HISTORY
 	# ==========================================
@@ -962,10 +859,7 @@ func load_line() -> void:
 	for saved_name in saved_recent:
 		var customer_name: String = str(saved_name)
 
-		if (
-			CUSTOMER_NAMES.has(customer_name)
-			or customer_name.begins_with("Shopper ")
-		):
+		if CUSTOMER_NAMES.has(customer_name):
 			recent_customer_names.append(customer_name)
 
 	# Keep at most the last 3 arrivals.

@@ -444,7 +444,7 @@ func _create_ui() -> void:
 
 	layer_preview_panel = Panel.new()
 	layer_preview_panel.size = Vector2(82, 124)
-	layer_preview_panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	layer_preview_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var preview_style := StyleBoxFlat.new()
 	preview_style.bg_color = Color(0, 0, 0, 0.18)
@@ -910,6 +910,8 @@ func _on_substrate_pressed() -> void:
 		)
 		return
 
+	SoundPlayer.play_button()
+
 	TutorialGuide.show_confirmation(
 		habitat_screen,
 		"Purchase Substrate?",
@@ -967,6 +969,8 @@ func _on_flip_pressed() -> void:
 		)
 		return
 
+	SoundPlayer.play_button()
+
 	is_flipped = not is_flipped
 	refresh()
 
@@ -993,6 +997,8 @@ func _on_check_habitat_pressed() -> void:
 	if habitat_screen.has_node("HabitatCheckPopup"):
 		return
 
+	SoundPlayer.play_button()
+
 	var popup: CanvasLayer = HABITAT_CHECK_POPUP.new()
 	popup.name = "HabitatCheckPopup"
 	habitat_screen.add_child(popup)
@@ -1013,6 +1019,8 @@ func _on_items_pressed() -> void:
 			"Purchase substrate before adding items."
 		)
 		return
+
+	SoundPlayer.play_button()
 
 	SceneManager.go_to("res://habitat_items.tscn")
 
@@ -1148,7 +1156,6 @@ func _setup_grid() -> void:
 	
 	_update_grid_ui()
 
-
 func _rebuild_layer_preview() -> void:
 
 	for child in layer_preview_panel.get_children():
@@ -1160,41 +1167,15 @@ func _rebuild_layer_preview() -> void:
 	var container := VBoxContainer.new()
 	container.position = Vector2(12, 10)
 	container.size = Vector2(58, 96)
-
-	container.add_theme_constant_override(
-		"separation", 3
-	)
-
-	# Allow clicks to reach the individual layers.
-	container.mouse_filter = Control.MOUSE_FILTER_PASS
-
+	container.add_theme_constant_override("separation", 3)
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer_preview_panel.add_child(container)
 
-	# Draw from the top layer down to Layer 1.
 	for layer_index in range(grid_size.z - 1, -1, -1):
-
 		var segment := ColorRect.new()
-
 		segment.custom_minimum_size = Vector2(58, 1)
-		segment.size_flags_vertical = (
-			Control.SIZE_EXPAND_FILL
-		)
-
-		# Each colored band can now be clicked!
-		segment.mouse_filter = Control.MOUSE_FILTER_STOP
-
-		segment.mouse_default_cursor_shape = (
-			Control.CURSOR_POINTING_HAND
-		)
-
-		segment.tooltip_text = (
-			"Select Layer %d" % (layer_index + 1)
-		)
-
-		segment.gui_input.connect(
-			_on_layer_preview_input.bind(layer_index)
-		)
-
+		segment.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		segment.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		container.add_child(segment)
 		layer_preview_segments.append(segment)
 
@@ -1202,57 +1183,10 @@ func _rebuild_layer_preview() -> void:
 	substrate_strip.position = Vector2(12, 108)
 	substrate_strip.size = Vector2(58, 6)
 	substrate_strip.color = Color("#8D5A34")
-	substrate_strip.mouse_filter = (
-		Control.MOUSE_FILTER_IGNORE
-	)
-
+	substrate_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer_preview_panel.add_child(substrate_strip)
 
 	_update_layer_preview()
-
-
-# ==================================================
-# CLICK A LAYER IN THE MINIATURE TANK
-# ==================================================
-
-func _on_layer_preview_input(
-	event: InputEvent,
-	layer_index: int
-) -> void:
-
-	if not is_flipped:
-		return
-
-	var was_pressed: bool = false
-
-	# Desktop mouse clicks.
-	if event is InputEventMouseButton:
-
-		was_pressed = (
-			event.button_index == MOUSE_BUTTON_LEFT
-			and event.pressed
-		)
-
-	# iPad touchscreen taps.
-	elif event is InputEventScreenTouch:
-		was_pressed = event.pressed
-
-	if not was_pressed:
-		return
-
-	current_layer = clampi(
-		layer_index,
-		0,
-		grid_size.z - 1
-	)
-
-	selected_cell = Vector3i(-1, -1, -1)
-
-	_update_grid_ui()
-
-	_update_preview_hover(
-		get_viewport().get_mouse_position()
-	)
 
 
 func _update_layer_preview() -> void:
@@ -3943,43 +3877,20 @@ func _create_inventory_popup() -> void:
 			inventory_popup.hide()
 	)
 
-
 	var scroll := ScrollContainer.new()
-
 	scroll.custom_minimum_size = Vector2(790, 360)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-
-	# Scroll vertically across the entire inventory.
-	scroll.vertical_scroll_mode = (
-		ScrollContainer.SCROLL_MODE_AUTO
-	)
-
-	scroll.horizontal_scroll_mode = (
-		ScrollContainer.SCROLL_MODE_DISABLED
-	)
-
-	# Allow touch gestures on the iPad.
-	# A little movement should count as a scroll,
-	# while a stationary tap selects a button.
-	scroll.scroll_deadzone = 8
-
-	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	layout.add_child(scroll)
 
 	inventory_rows = VBoxContainer.new()
 	inventory_rows.custom_minimum_size.x = 760
 
-	inventory_rows.mouse_filter = (
-		Control.MOUSE_FILTER_PASS
-	)
-
 	inventory_rows.add_theme_constant_override(
 		"separation", 8
 	)
 
 	scroll.add_child(inventory_rows)
-
 
 
 # ==================================================
@@ -4048,8 +3959,6 @@ func _refresh_inventory_rows() -> void:
 		found_any = true
 
 		var card := PanelContainer.new()
-		# Let touch scrolling pass through item cards.
-		card.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		var card_style := StyleBoxFlat.new()
 		card_style.bg_color = Color("#FFF9EC")
@@ -4067,7 +3976,6 @@ func _refresh_inventory_rows() -> void:
 		inventory_rows.add_child(card)
 
 		var row := HBoxContainer.new()
-		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_theme_constant_override(
 			"separation", 10
 		)
@@ -4075,7 +3983,6 @@ func _refresh_inventory_rows() -> void:
 
 		# Item artwork.
 		var preview := TextureRect.new()
-		preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		preview.custom_minimum_size = Vector2(78, 64)
 
 		preview.expand_mode = (
@@ -4103,7 +4010,7 @@ func _refresh_inventory_rows() -> void:
 			)
 
 		var info := Label.new()
-		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 		info.text = "%s%s\nOwned: %d" % [
 			str(details.get("name", filename)),
 			variant_text,
@@ -4126,8 +4033,6 @@ func _refresh_inventory_rows() -> void:
 
 		# Place one item.
 		var place_one_button := Button.new()
-		place_one_button.mouse_filter = Control.MOUSE_FILTER_PASS
-		place_one_button.mouse_force_pass_scroll_events = true
 		place_one_button.text = "Place"
 
 		place_one_button.custom_minimum_size = (
@@ -4148,8 +4053,6 @@ func _refresh_inventory_rows() -> void:
 		if quantity >= 2:
 
 			var place_all_button := Button.new()
-			place_all_button.mouse_filter = Control.MOUSE_FILTER_PASS
-			place_all_button.mouse_force_pass_scroll_events = true
 			place_all_button.text = "Place All"
 
 			place_all_button.custom_minimum_size = (

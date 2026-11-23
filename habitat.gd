@@ -176,6 +176,9 @@ func _ready() -> void:
 	# automatically opening a blocking popup.
 	_show_habitat_entry_hint()
 	_create_completed_gallery_button()
+	
+	# Transition to the shop music
+	BackgroundMusic.transition_to(2)
 
 
 # ==================================================
@@ -309,21 +312,27 @@ func update_bell_appearance() -> void:
 	bell_notification.texture_hover = bell_texture
 	
 func _on_bell_notification_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://store.tscn")
 
 func _on_pause_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://pause.tscn")
 
 func _on_settings_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://settings.tscn")
 	
 func _on_shop_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://store.tscn")
 
 func _on_notes_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.open_notebook()
 	
 func _on_next_day_button_pressed() -> void:
+	SoundPlayer.play_button()
 	GameClock.summary_day = GameClock.get_day()
 	SceneManager.go_to("res://end_of_day.tscn")
 
@@ -333,9 +342,11 @@ func update_balance_label() -> void:
 	).replace("$", "")
 	
 func _on_long_tank_button_pressed() -> void:
+	SoundPlayer.play_button()
 	ask_to_confirm_tank("long")
 
 func _on_tall_tank_button_pressed() -> void:
+	SoundPlayer.play_button()
 	ask_to_confirm_tank("tall")
 	
 
@@ -637,6 +648,7 @@ func _on_view_order_pressed() -> void:
 	if selected_tank != "":
 		return
 
+	SoundPlayer.play_button()
 	_show_pre_tank_order_popup()
 
 
@@ -770,7 +782,7 @@ func _submit_order() -> void:
 # ==================================================
 
 func _on_grade_result_closed() -> void:
-
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://store.tscn")
 
 

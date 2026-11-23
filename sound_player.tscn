@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://cr764gvfsl6my"]
+
+[ext_resource type="Script" uid="uid://hpujlxr1fasf" path="res://sound_player.gd" id="1_26u48"]
+[ext_resource type="AudioStream" uid="uid://bm4ievmkwwhb2" path="res://assets/sfx/button_click.ogg" id="2_ljf32"]
+[ext_resource type="AudioStream" uid="uid://bpyt7xagmvcc3" path="res://assets/sfx/cash_sound.ogg" id="3_es52r"]
+[ext_resource type="AudioStream" uid="uid://bwm05fivrxc1n" path="res://assets/sfx/notification_sound.ogg" id="4_4j7x8"]
+
+[node name="SoundPlayer" type="Node" unique_id=1520152439]
+script = ExtResource("1_26u48")
+
+[node name="ButtonSound" type="AudioStreamPlayer" parent="." unique_id=1424219557]
+stream = ExtResource("2_ljf32")
+bus = &"SFX"
+
+[node name="CashSound" type="AudioStreamPlayer" parent="." unique_id=2124476273]
+stream = ExtResource("3_es52r")
+volume_db = -10.0
+bus = &"SFX"
+
+[node name="NotificationSound" type="AudioStreamPlayer" parent="." unique_id=1314690726]
+stream = ExtResource("4_4j7x8")
+bus = &"SFX"

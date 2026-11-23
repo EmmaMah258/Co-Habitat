@@ -688,6 +688,7 @@ func add_help_button(
 
 	help_button.pressed.connect(
 		func() -> void:
+			SoundPlayer.play_button()
 			show_message(screen, heading, message)
 	)
 
@@ -704,6 +705,7 @@ func add_visual_help_button(
 
 	help_button.pressed.connect(
 		func() -> void:
+			SoundPlayer.play_button()
 			show_visual(
 				screen, heading, steps, footer
 			)

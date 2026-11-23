@@ -48,20 +48,28 @@ func save_settings() -> void:
 		push_error("Could not save settings!")
 
 func _on_back_button_pressed() -> void:
+	SoundPlayer.play_button()
+
 	SceneManager.go_back()
 
 
 func _on_music_toggle_toggled(toggled_on: bool) -> void:
+	SoundPlayer.play_button()
+
 	print("Music enabled: ", toggled_on)
 	save_settings()
 
 
 func _on_sound_effects_toggle_toggled(toggled_on: bool) -> void:
+	SoundPlayer.play_button()
+
 	print("Sound Effects enabled: ", toggled_on)
 	save_settings()
 
 
 func _on_notifications_toggle_toggled(toggled_on: bool) -> void:
+	SoundPlayer.play_button()
+
 	print("Notifications enabled: ", toggled_on)
 	save_settings()
 

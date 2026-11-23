@@ -185,6 +185,7 @@ func _on_resume_button_pressed() -> void:
 			)
 			return
 
+	SoundPlayer.play_button()
 	GameClock.go_to_next_morning()
 	MoneyManager.start_new_day()
 	SceneManager.go_back()
@@ -206,9 +207,11 @@ func _on_automatic_grade_closed(
 	NotebookClues.show_pending_page_completions(self)
 
 func _on_settings_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://settings.tscn")
 
 func _on_main_menu_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://main_menu.tscn")
 	
 func _on_resume_button_mouse_entered() -> void:

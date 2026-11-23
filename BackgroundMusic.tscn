@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://j0n4vx0kjyuo"]
+
+[ext_resource type="AudioStream" uid="uid://de47cgun0dali" path="res://assets/music/spring-morning.ogg" id="1_syabp"]
+[ext_resource type="Script" uid="uid://d1pb808vnsb7l" path="res://background_music.gd" id="2_rd0vy"]
+
+[node name="AudioStreamPlayer" type="AudioStreamPlayer" unique_id=205927554]
+stream = ExtResource("1_syabp")
+volume_db = -30.0
+autoplay = true
+bus = &"Music"
+parameters/looping = true
+script = ExtResource("2_rd0vy")

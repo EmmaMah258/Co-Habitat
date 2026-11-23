@@ -185,6 +185,8 @@ const CLUE_TAB_Y: Array[float] = [
 
 func _ready() -> void:
 
+	BackgroundMusic.transition_to(2)
+	
 	CustomerAlerts.waiting_changed.connect(_on_customer_waiting_changed)
 	CustomerLine.line_changed.connect(
 		_on_regular_line_changed
@@ -514,6 +516,7 @@ func update_bell_appearance() -> void:
 
 
 func _on_bell_notification_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://store.tscn")
 
 
@@ -522,22 +525,27 @@ func _on_bell_notification_pressed() -> void:
 # ==========================================
 
 func _on_pause_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://pause.tscn")
 
 
 func _on_settings_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://settings.tscn")
 
 
 func _on_shop_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://store.tscn")
 
 
 func _on_habitat_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://habitat.tscn")
 
 
 func _on_next_day_button_pressed() -> void:
+	SoundPlayer.play_button()
 	GameClock.summary_day = GameClock.get_day()
 	SceneManager.go_to("res://end_of_day.tscn")
 
@@ -763,6 +771,7 @@ func show_current_page() -> void:
 
 
 func _on_right_page_pressed() -> void:
+	SoundPlayer.play_button()
 	if current_page < NOTEBOOK_PAGES.size() - 1:
 		current_page += 1
 		GAME_STATS.add("pages_flipped")
@@ -772,6 +781,7 @@ func _on_right_page_pressed() -> void:
 
 
 func _on_left_page_pressed() -> void:
+	SoundPlayer.play_button()
 	if current_page > 0:
 		current_page -= 1
 		GAME_STATS.add("pages_flipped")

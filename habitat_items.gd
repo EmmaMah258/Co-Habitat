@@ -1007,21 +1007,27 @@ func _restore_category() -> void:
 # ==================================================
 
 func _on_hides_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_show_category(0)
 
 func _on_sticks_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_show_category(1)
 
 func _on_plants_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_show_category(2)
 
 func _on_bowls_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_show_category(3)
 
 func _on_heating_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_show_category(4)
 
 func _on_decor_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_show_category(5)
 
 
@@ -1115,18 +1121,22 @@ func _on_regular_line_changed() -> void:
 # ==================================================
 
 func _on_back_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_back()
 
 
 func _on_bell_notification_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://store.tscn")
 
 
 func _on_pause_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://pause.tscn")
 
 
 func _on_settings_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://settings.tscn")
 
 
@@ -1135,14 +1145,17 @@ func _on_shop_button_pressed() -> void:
 
 
 func _on_habitat_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://habitat.tscn")
 
 
 func _on_notes_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.open_notebook()
 
 
 func _on_next_day_button_pressed() -> void:
+	SoundPlayer.play_button()
 	GameClock.summary_day = GameClock.get_day()
 	SceneManager.go_to("res://end_of_day.tscn")
 
@@ -1443,6 +1456,7 @@ func _refresh_item_slots() -> void:
 # ==================================================
 
 func _on_previous_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_move_carousel_selection(-1)
 
 
@@ -1451,6 +1465,7 @@ func _on_previous_button_pressed() -> void:
 # ==================================================
 
 func _on_next_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_move_carousel_selection(1)
 
 
@@ -1827,18 +1842,22 @@ func _choose_variant(index: int) -> void:
 # ==================================================
 
 func _on_variant_button_1_pressed() -> void:
+	SoundPlayer.play_button()
 	_choose_variant(0)
 
 
 func _on_variant_button_2_pressed() -> void:
+	SoundPlayer.play_button()
 	_choose_variant(1)
 
 
 func _on_variant_button_3_pressed() -> void:
+	SoundPlayer.play_button()
 	_choose_variant(2)
 
 
 func _on_variant_button_4_pressed() -> void:
+	SoundPlayer.play_button()
 	_choose_variant(3)
 
 
@@ -2291,6 +2310,8 @@ func _on_buy_button_pressed() -> void:
 		") for ",
 		MoneyManager.format_money(price_cents)
 	)
+	
+	SoundPlayer.play_button()
 
 
 # ==================================================
@@ -2303,6 +2324,8 @@ func _on_place_button_pressed() -> void:
 
 	if item.is_empty():
 		return
+
+	SoundPlayer.play_button()
 
 	_begin_habitat_placement(
 		str(item.get("filename", "")),
@@ -2424,6 +2447,8 @@ func _on_item_slot_selected(slot_index: int) -> void:
 
 	if items.is_empty():
 		return
+
+	SoundPlayer.play_button()
 
 	# Select the clicked item without scrolling.
 	selected_item_index = (

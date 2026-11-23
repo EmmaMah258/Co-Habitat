@@ -34,7 +34,6 @@ const BELL_TUTORIAL_IMAGE: String = (
 # ==================================================
 
 func _ready() -> void:
-
 	# Connect game clock signals.
 	if not GameClock.time_changed.is_connected(
 		update_store_visuals
@@ -49,6 +48,9 @@ func _ready() -> void:
 		GameClock.day_ended.connect(
 			_on_day_ended
 		)
+	
+	# Transition to the shop music
+	BackgroundMusic.transition_to(2)
 
 	# Load saved store information.
 	load_store_state()
@@ -1179,18 +1181,22 @@ var tutorial_exit_origin_size: Vector2 = CUSTOMER_COUNTER_SIZE
 # ==================================================
 
 func _on_pause_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://pause.tscn")
 
 
 func _on_settings_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://settings.tscn")
 
 
 func _on_habitat_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://habitat.tscn")
 
 
 func _on_notes_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.open_notebook()
 
 
@@ -1363,6 +1369,9 @@ func try_restock_shelf(
 
 		return
 
+	# Play the sound effect
+	SoundPlayer.play_cash()
+	
 	# The shelf is now completely restocked.
 	shelf_stock[shelf_index] = SHELF_CAPACITY
 	refresh_shelf_visuals()
@@ -1409,6 +1418,7 @@ func _update_open_toggle_clickability() -> void:
 # ==================================================
 
 func _on_open_toggle_toggled(toggled_on: bool) -> void:
+	SoundPlayer.play_button()
 
 	# Do not close the store while someone
 	# is waiting at the counter.
@@ -1650,6 +1660,8 @@ func _on_next_day_button_pressed() -> void:
 	# Never end the day while the shop is open.
 	if not next_day_button.visible:
 		return
+
+	SoundPlayer.play_button()
 
 	TutorialGuide.show_confirmation(
 		self,
@@ -2443,6 +2455,8 @@ func _on_habitat_build_button_pressed() -> void:
 	# Do not serve the customer yet!
 	# Emma and Grant stay at the counter until
 	# the player actually starts building.
+	
+	SoundPlayer.play_button()
 
 	habitat_build_button.hide()
 
@@ -2555,6 +2569,8 @@ func checkout_regular_customer() -> void:
 	# Otherwise, there is no clue popup.
 	# The customer still pays their random amount.
 
+	# Play cash sound effect
+	SoundPlayer.play_cash()
 
 	# Update checkout and customer line visuals.
 	update_regular_customer_visuals()
@@ -2878,6 +2894,7 @@ func update_bell_visibility() -> void:
 
 
 func _on_bell_notification_pressed() -> void:
+	SoundPlayer.play_button()
 	if customer_image.visible:
 		customer_interact_button.grab_focus()
 		

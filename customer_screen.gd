@@ -779,6 +779,8 @@ func _on_start_building_pressed() -> void:
 	if order.is_empty():
 		return
 
+	SoundPlayer.play_button()
+	
 	# Now the customer can leave the Shop.
 	_release_waiting_habitat_customer(
 		int(order.get("day", -1))
@@ -792,26 +794,32 @@ func _on_start_building_pressed() -> void:
 # ==================================================
 
 func _on_pause_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_go_to_pause()
 
 
 func _on_settings_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_go_to_settings()
 
 
 func _on_shop_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_go_to_store()
 
 
 func _on_habitat_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_go_to_habitat()
 
 
 func _on_notes_button_pressed() -> void:
+	SoundPlayer.play_button()
 	_go_to_notes()
 
 
 func _on_next_day_button_pressed() -> void:
+	SoundPlayer.play_button()
 
 	GameClock.summary_day = GameClock.get_day()
 

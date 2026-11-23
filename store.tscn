@@ -25,6 +25,8 @@
 [ext_resource type="Texture2D" uid="uid://cfk6a6encoa05" path="res://assets/ui/Habitat/Habitat_Selected.png" id="22_pqk1f"]
 [ext_resource type="Texture2D" uid="uid://glinvi35gi86" path="res://assets/ui/Notes/Notes_Selected.png" id="24_dwow2"]
 [ext_resource type="Script" uid="uid://bn0vy1mbjfypf" path="res://notes_discovery_bell.gd" id="24_pejdj"]
+[ext_resource type="AudioStream" uid="uid://bm4ievmkwwhb2" path="res://assets/sfx/button_click.ogg" id="26_pilm7"]
+[ext_resource type="AudioStream" uid="uid://bpyt7xagmvcc3" path="res://assets/sfx/cash_sound.ogg" id="27_ka4fl"]
 
 [node name="Store" type="Control" unique_id=2061438730]
 layout_mode = 3
@@ -331,6 +333,17 @@ texture_normal = ExtResource("16_afjsh")
 texture_pressed = ExtResource("16_afjsh")
 texture_hover = ExtResource("16_afjsh")
 script = ExtResource("24_pejdj")
+
+[node name="ButtonSound" type="AudioStreamPlayer" parent="." unique_id=1102835147]
+stream = ExtResource("26_pilm7")
+bus = &"SFX"
+
+[node name="CashSound" type="AudioStreamPlayer" parent="." unique_id=618130613]
+stream = ExtResource("27_ka4fl")
+volume_db = -10.0
+bus = &"SFX"
+
+[node name="NotificationSound" type="AudioStreamPlayer" parent="." unique_id=922113907]
 
 [connection signal="mouse_entered" from="OpenToggle" to="." method="_on_open_toggle_mouse_entered"]
 [connection signal="mouse_exited" from="OpenToggle" to="." method="_on_open_toggle_mouse_exited"]

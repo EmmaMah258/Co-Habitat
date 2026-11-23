@@ -4,14 +4,17 @@ const GAME_STATS = preload("res://game_stats.gd")
 const WIN_SCREEN = preload("res://win_screen.gd")
 
 func _on_play_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://store.tscn")
 
 
 func _on_settings_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://settings.tscn")
 
 
 func _on_credits_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://credits.tscn")
 
 
@@ -62,6 +65,9 @@ func _ready() -> void:
 	results_button.pressed.connect(
 		_open_saved_results
 	)
+	
+	# Transition to the menu music
+	BackgroundMusic.transition_to(1)
 
 
 func _open_saved_results() -> void:

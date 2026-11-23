@@ -44,7 +44,7 @@ func _ready() -> void:
 	)
 	
 	# Check saved discoveries
-	update_notification()
+	update_notification_silent()
 
 
 # ==========================================
@@ -52,6 +52,7 @@ func _ready() -> void:
 # ==========================================
 
 func _on_bell_pressed() -> void:
+	SoundPlayer.play_button()
 
 	# Open the notebook at the last visited page
 	SceneManager.open_notebook()
@@ -70,13 +71,29 @@ func _on_clues_changed(_animal_id: String) -> void:
 # UPDATE BELL VISIBILITY
 # ==========================================
 
-func update_notification() -> void:
-
+func update_notification_silent() -> void:
 	# Never show the discovery bell while
 	# the player is already viewing Notes.
 	if get_parent().name in ["Notebook", "OpenNotes"]:
 		hide()
 		return
+
+	# Notifications OFF hides the bell icon.
+	# The player still earns and keeps clues!
+	visible = (
+		CustomerAlerts.notifications_enabled()
+		and NotebookClues.has_new_clue_alert()
+	)
+
+func update_notification() -> void:
+	# Never show the discovery bell while
+	# the player is already viewing Notes.
+	if get_parent().name in ["Notebook", "OpenNotes"]:
+		hide()
+		return
+
+	# Play the notification sound
+	SoundPlayer.play_notification()
 
 	# Notifications OFF hides the bell icon.
 	# The player still earns and keeps clues!

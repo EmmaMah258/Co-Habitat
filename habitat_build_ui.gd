@@ -910,6 +910,8 @@ func _on_substrate_pressed() -> void:
 		)
 		return
 
+	SoundPlayer.play_button()
+
 	TutorialGuide.show_confirmation(
 		habitat_screen,
 		"Purchase Substrate?",
@@ -967,6 +969,8 @@ func _on_flip_pressed() -> void:
 		)
 		return
 
+	SoundPlayer.play_button()
+
 	is_flipped = not is_flipped
 	refresh()
 
@@ -993,6 +997,8 @@ func _on_check_habitat_pressed() -> void:
 	if habitat_screen.has_node("HabitatCheckPopup"):
 		return
 
+	SoundPlayer.play_button()
+
 	var popup: CanvasLayer = HABITAT_CHECK_POPUP.new()
 	popup.name = "HabitatCheckPopup"
 	habitat_screen.add_child(popup)
@@ -1013,6 +1019,8 @@ func _on_items_pressed() -> void:
 			"Purchase substrate before adding items."
 		)
 		return
+
+	SoundPlayer.play_button()
 
 	SceneManager.go_to("res://habitat_items.tscn")
 

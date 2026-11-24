@@ -73,8 +73,8 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 
-	# Show the Day 0 noon tutorial when eligible.
-	show_day_zero_noon_tutorial()
+	# Show the Day 1 noon tutorial when eligible.
+	show_day_one_noon_tutorial()
 
 	# Pause the in-game clock while any popup is open.
 	for popup in get_tree().get_nodes_in_group("clock_pause"):
@@ -197,7 +197,7 @@ func advance_time(minutes: int) -> void:
 	time_changed.emit()
 
 	# Explain how to end the day early at noon.
-	show_day_zero_noon_tutorial()
+	show_day_one_noon_tutorial()
 
 	# Explain nighttime once during Day 0.
 	show_day_zero_night_tutorial()
@@ -482,13 +482,13 @@ func show_day_zero_night_tutorial() -> void:
 
 
 # ==================================================
-# DAY 0 NOON TUTORIAL
+# DAY 1 NOON TUTORIAL
 # ==================================================
 
-func show_day_zero_noon_tutorial() -> void:
+func show_day_one_noon_tutorial() -> void:
 
-	# Day 0 only, between noon and nighttime.
-	if get_day() != 0:
+	# Day 1 only, between noon and nighttime.
+	if get_day() != 1:
 		return
 
 	if (
@@ -500,7 +500,7 @@ func show_day_zero_noon_tutorial() -> void:
 	# Already shown in this playthrough.
 	if bool(
 		TutorialGuide.seen_explanations.get(
-			"day_zero_end_early",
+			"day_one_end_early",
 			false
 		)
 	):
@@ -567,9 +567,9 @@ func show_day_zero_noon_tutorial() -> void:
 		}
 	]
 
-	TutorialGuide.show_once_visual(
+	TutorialGuide.show_once_any_day_visual(
 		screen,
-		"day_zero_end_early",
+		"day_one_end_early",
 		"Ready to Skip Ahead?",
 		steps,
 		"Remember to accept today's habitat order first!"

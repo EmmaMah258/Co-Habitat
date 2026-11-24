@@ -498,14 +498,41 @@ static func evaluate(order: Dictionary) -> Dictionary:
 
 	var care_score: int = met * 10
 
+	# ==========================================
+	# CORRECT ENCLOSURE TYPE
+	# ==========================================
+
 	var tank_score: int = 0
+	var required_tank: String = "long"
 
-	if tank in ["long", "tall"]:
+	match animal:
 
-		# Until specific lizard/frog species are assigned,
-		# both tank types are accepted for those groups.
-		if animal in ["Lizard", "Frog"] or tank == "long":
-			tank_score = 10
+		"Ball Python", "Corn Snake":
+			required_tank = "long"
+
+		"Lizard":
+			# Crested Geckos and Chameleons
+			# both need vertical climbing space.
+			required_tank = "tall"
+
+		"Frog":
+			var species: String = str(
+				order.get("animal_species", "")
+			)
+
+			var animal_name: String = str(
+				order.get("animal_name", "")
+			)
+
+			if species == "Tree Frog" or animal_name == "Jewel":
+				required_tank = "tall"
+			else:
+				required_tank = "long"
+
+	# Award tank points only for the correct type.
+	if tank == required_tank:
+		tank_score = 10
+
 
 	var floor_total: int = tank_width * tank_depth
 

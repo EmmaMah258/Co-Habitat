@@ -6,6 +6,7 @@ extends Control
 @onready var money_spent_label: Label = $MoneySpentLabel
 @onready var net_earnings_label: Label = $NetEarningsLabel
 @onready var store_balance_label: Label = $StoreBalanceLabel
+var end_day_sound_pending: bool = false
 
 func _ready() -> void:
 
@@ -43,6 +44,28 @@ func _ready() -> void:
 
 	# Refresh after any habitat payment.
 	update_summary_labels()
+
+	# If an automatic habitat grade needs to appear,
+	# save the end-of-day chime until that screen closes.
+	var grade_key: String = (
+		"visual_auto_grade_%d"
+		% int(automatic_result.get("day", -1))
+	)
+
+	var show_grade_first: bool = (
+		not automatic_result.is_empty()
+		and not bool(
+			TutorialGuide.seen_explanations.get(
+				grade_key,
+				false
+			)
+		)
+	)
+
+	if show_grade_first:
+		end_day_sound_pending = true
+	else:
+		SoundPlayer.play_end_day()
 
 	# ==========================================
 	# SHOW THE FINAL RESULT
@@ -140,6 +163,10 @@ func _show_automatic_habitat_result(
 		).bind(display)
 	)
 
+	# Play once when the automatic grade is presented.
+	SoundPlayer.play_habitat_complete()
+
+
 	# Remember that this report has been shown.
 	TutorialGuide.seen_explanations[key] = true
 
@@ -201,6 +228,12 @@ func _on_automatic_grade_closed(
 	if is_instance_valid(display):
 		display.hide()
 		display.queue_free()
+
+	# Play the end-of-day chime after grading closes.
+	if end_day_sound_pending:
+		end_day_sound_pending = false
+		SoundPlayer.play_end_day()
+
 
 	# Awarding the clues happened during submission.
 	# Show the completed-page notification afterward.

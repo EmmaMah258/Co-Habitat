@@ -230,6 +230,11 @@ func set_waiting(value: bool) -> void:
 	customer_waiting = value
 	customer_at_counter = false
 
+	# Ring when the tutorial customer first enters.
+	if value:
+		SoundPlayer.play_customer_bell()
+
+
 	# Start or reset the walking clock
 	walk_started_msec = (
 		Time.get_ticks_msec() if value else 0

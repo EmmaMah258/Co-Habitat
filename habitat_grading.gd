@@ -425,6 +425,28 @@ static func evaluate(order: Dictionary) -> Dictionary:
 		or str(order.get("animal_name", "")) in ["Rose", "Tito"]
 	)
 
+	# ==========================================
+	# CRESTED GECKO SPECIAL CARE
+	# ==========================================
+
+	if animal_type == "Lizard" and not is_chameleon:
+
+		# Only the Sky Hide satisfies the hide need.
+		hide = _has_filename(
+			entries,
+			["hide_sky.png"]
+		)
+
+		# Gecko dishes can provide fresh water.
+		water = _has_filename(
+			entries,
+			[
+				"bowl_big.png",
+				"bowl_small.png",
+				"bowl_gecko.png"
+			]
+		)
+
 	var heating: bool = _has_filename(
 		entries,
 		["heat_light.png", "heat_mat.png"]

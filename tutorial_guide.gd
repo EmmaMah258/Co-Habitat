@@ -277,9 +277,12 @@ func show_visual(
 	_style_button(close_button, SOFT_BROWN)
 	header.add_child(close_button)
 
+	close_button.pressed.connect(SoundPlayer.play_button)
+
 	close_button.pressed.connect(
 		_close_visual_card.bind(popup_layer, on_closed)
 	)
+
 
 	# ======================================
 	# PICTURE ROWS
@@ -498,13 +501,20 @@ func show_visual(
 	if on_confirm.is_valid():
 		action = on_confirm
 
+	# Play a click when confirming or dismissing a popup.
+	done.pressed.connect(SoundPlayer.play_button)
+
 	done.pressed.connect(
 		_close_visual_card.bind(
 			popup_layer, action
 		)
 	)
 
+	# Play when a new illustrated popup appears.
+	SoundPlayer.play_popup_open()
+
 	return true
+
 
 
 func _close_visual_card(

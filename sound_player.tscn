@@ -4,6 +4,18 @@
 [ext_resource type="AudioStream" uid="uid://bm4ievmkwwhb2" path="res://assets/sfx/button_click.ogg" id="2_ljf32"]
 [ext_resource type="AudioStream" uid="uid://bpyt7xagmvcc3" path="res://assets/sfx/cash_sound.ogg" id="3_es52r"]
 [ext_resource type="AudioStream" uid="uid://bwm05fivrxc1n" path="res://assets/sfx/notification_sound.ogg" id="4_4j7x8"]
+[ext_resource type="AudioStream" uid="uid://me7qcv36etlr" path="res://assets/sfx/customer_bell.ogg" id="5_ljf32"]
+[ext_resource type="AudioStream" uid="uid://cwhq7smcikrgc" path="res://assets/sfx/page_turn.ogg" id="6_es52r"]
+[ext_resource type="AudioStream" uid="uid://dr8jd5r4qljr5" path="res://assets/sfx/clue_success.ogg" id="7_4j7x8"]
+[ext_resource type="AudioStream" uid="uid://xuaghkt4h06e" path="res://assets/sfx/clue_locked.ogg" id="8_471k7"]
+[ext_resource type="AudioStream" uid="uid://bb1bfsjwhuobs" path="res://assets/sfx/item_pickup.ogg" id="8_iqeuc"]
+[ext_resource type="AudioStream" uid="uid://bfi2mruigikgu" path="res://assets/sfx/substrate_dirt.ogg" id="8_l2jdb"]
+[ext_resource type="AudioStream" uid="uid://bp0xd1ggcv3jm" path="res://assets/sfx/habitat_complete.ogg" id="8_wx1th"]
+[ext_resource type="AudioStream" uid="uid://urci5of0vbtm" path="res://assets/sfx/item_place.ogg" id="9_1fskn"]
+[ext_resource type="AudioStream" uid="uid://rq4w5fnnfaoc" path="res://assets/sfx/habitat_click.ogg" id="9_85syb"]
+[ext_resource type="AudioStream" uid="uid://1ef7rqbbmcc2" path="res://assets/sfx/popup_open.ogg" id="11_1fskn"]
+[ext_resource type="AudioStream" uid="uid://dfbc515lmk50w" path="res://assets/sfx/store_close.ogg" id="14_ctg4o"]
+[ext_resource type="AudioStream" uid="uid://cutpmc0m4kxxi" path="res://assets/sfx/end_day.ogg" id="15_wx1th"]
 
 [node name="SoundPlayer" type="Node" unique_id=1520152439]
 script = ExtResource("1_26u48")
@@ -17,6 +29,54 @@ stream = ExtResource("3_es52r")
 volume_db = -10.0
 bus = &"SFX"
 
+[node name="ClueLocked" type="AudioStreamPlayer" parent="." unique_id=1753590457]
+stream = ExtResource("8_471k7")
+bus = &"SFX"
+
+[node name="ClueSuccess" type="AudioStreamPlayer" parent="." unique_id=510636338]
+stream = ExtResource("7_4j7x8")
+bus = &"SFX"
+
+[node name="CustomerBell" type="AudioStreamPlayer" parent="." unique_id=1219705368]
+stream = ExtResource("5_ljf32")
+bus = &"SFX"
+
+[node name="HabitatClick" type="AudioStreamPlayer" parent="." unique_id=1728522721]
+stream = ExtResource("9_85syb")
+bus = &"SFX"
+
+[node name="HabitatComplete" type="AudioStreamPlayer" parent="." unique_id=1122593782]
+stream = ExtResource("8_wx1th")
+bus = &"SFX"
+
+[node name="ItemPickup" type="AudioStreamPlayer" parent="." unique_id=2113307661]
+stream = ExtResource("8_iqeuc")
+bus = &"SFX"
+
+[node name="ItemPlace" type="AudioStreamPlayer" parent="." unique_id=423040770]
+stream = ExtResource("9_1fskn")
+bus = &"SFX"
+
 [node name="NotificationSound" type="AudioStreamPlayer" parent="." unique_id=1314690726]
 stream = ExtResource("4_4j7x8")
+bus = &"SFX"
+
+[node name="PageTurn" type="AudioStreamPlayer" parent="." unique_id=256175389]
+stream = ExtResource("6_es52r")
+bus = &"SFX"
+
+[node name="PopupOpen" type="AudioStreamPlayer" parent="." unique_id=485001422]
+stream = ExtResource("11_1fskn")
+bus = &"SFX"
+
+[node name="SubstrateDirt" type="AudioStreamPlayer" parent="." unique_id=2139121179]
+stream = ExtResource("8_l2jdb")
+bus = &"SFX"
+
+[node name="StoreClose" type="AudioStreamPlayer" parent="." unique_id=1245606244]
+stream = ExtResource("14_ctg4o")
+bus = &"SFX"
+
+[node name="EndDay" type="AudioStreamPlayer" parent="." unique_id=1998470272]
+stream = ExtResource("15_wx1th")
 bus = &"SFX"

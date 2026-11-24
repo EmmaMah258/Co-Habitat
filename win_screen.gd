@@ -104,7 +104,11 @@ func _button(
 		"pressed", _style(SOFT_BROWN)
 	)
 
+	# Every Win Screen button uses the same click sound.
+	button.pressed.connect(SoundPlayer.play_button)
+
 	return button
+
 
 
 func _stat(

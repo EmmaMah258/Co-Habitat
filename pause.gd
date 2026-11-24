@@ -22,9 +22,10 @@ func _on_main_menu_button_pressed() -> void:
 func _on_resume_button_pressed() -> void:
 	SoundPlayer.play_button()
 
-	SceneManager.go_back()
-	
+	# Resume the correct daytime or nighttime music.
+	BackgroundMusic.transition_to(2)
 
+	SceneManager.go_back()
 
 
 func _on_resume_button_mouse_entered() -> void:

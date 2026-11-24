@@ -21,6 +21,8 @@ const EXIT_BEHIND_LINE_PROGRESS: float = 0.42
 
 var clock_label: Label
 
+var customer_patience_label: Label
+
 const RESTOCK_TUTORIAL_IMAGE: String = (
 	"res://assets/ui/restock.png"
 )
@@ -106,6 +108,8 @@ func _ready() -> void:
 	setup_regular_customer_line()
 	setup_habitat_pair_sprites()
 	
+	setup_customer_patience_label()
+
 	habitat_build_button.hide()
 
 	habitat_build_button.pressed.connect(
@@ -256,6 +260,7 @@ var regular_line_sprites: Array[TextureRect] = []
 var regular_exit_sprites: Array[TextureRect] = []
 
 var regular_texture_cache: Dictionary = {}
+var generated_texture_cache: Dictionary = {}
 
 var habitat_partner_line: TextureRect
 var habitat_partner_exit: TextureRect
@@ -346,6 +351,93 @@ func get_regular_customer_texture(
 
 	return regular_texture_cache[key]
 
+
+# ==================================================
+# NAMED OR GENERATED CUSTOMER TEXTURE
+# ==================================================
+
+func get_display_customer_texture(
+	entry: Dictionary,
+	direction: String,
+	frame: int
+) -> Texture2D:
+
+	# Original named characters use their own art.
+	if not entry.has("generated_appearance"):
+
+		return get_regular_customer_texture(
+			str(entry.get("name", "")),
+			direction,
+			frame
+		)
+
+	# Generated characters use layered artwork.
+	var generated_id: String = str(
+		entry.get("generated_id", "")
+	)
+
+	if generated_id.is_empty():
+		return null
+
+	var appearance: Dictionary = (
+		entry["generated_appearance"]
+	)
+
+	var cache_key: String = "%s|%s|%d" % [
+		generated_id,
+		direction,
+		frame
+	]
+
+	if not generated_texture_cache.has(cache_key):
+
+		generated_texture_cache[cache_key] = (
+			GeneratedCustomer.build_shop_frame_texture(
+				appearance,
+				direction,
+				frame
+			)
+		)
+
+	return generated_texture_cache[cache_key] as Texture2D
+
+
+# ==================================================
+# CLEAN UP UNUSED GENERATED TEXTURES
+# ==================================================
+
+func prune_generated_texture_cache() -> void:
+
+	var active_ids: Dictionary = {}
+
+	var customer_groups: Array = [
+		CustomerLine.customers,
+		CustomerLine.leaving_customers,
+		CustomerLine.closing_customers
+	]
+
+	for group in customer_groups:
+
+		for item in group:
+
+			var entry: Dictionary = item
+
+			if entry.has("generated_id"):
+
+				var generated_id: String = str(
+					entry["generated_id"]
+				)
+
+				active_ids[generated_id] = true
+
+	for key in generated_texture_cache.keys():
+
+		var generated_id: String = (
+			str(key).get_slice("|", 0)
+		)
+
+		if not active_ids.has(generated_id):
+			generated_texture_cache.erase(key)
 
 # ==================================================
 # SMOOTH QUEUE POSITIONING
@@ -499,7 +591,9 @@ func get_exit_transform(progress: float) -> Dictionary:
 
 
 func _on_regular_customer_line_changed() -> void:
+	prune_generated_texture_cache()
 	update_regular_customer_visuals()
+
 
 	# Check whether the Day 0 habitat customers
 	# have reached the counter.
@@ -698,7 +792,6 @@ func update_regular_customer_visuals() -> void:
 			continue
 
 		var entry: Dictionary = display_customers[i]
-		var customer_name: String = str(entry["name"])
 		var depth: float = float(entry.get("depth", 4.0))
 
 		var transform_data: Dictionary
@@ -744,11 +837,12 @@ func update_regular_customer_visuals() -> void:
 		sprite.position = transform_data["position"]
 		sprite.size = transform_data["size"]
 
-		sprite.texture = get_regular_customer_texture(
-			customer_name,
+		sprite.texture = get_display_customer_texture(
+			entry,
 			direction,
 			frame
 		)
+
 
 		sprite.show()
 
@@ -807,7 +901,6 @@ func update_regular_customer_visuals() -> void:
 			continue
 
 		var entry: Dictionary = CustomerLine.leaving_customers[i]
-		var customer_name: String = str(entry["name"])
 
 		var progress: float = float(
 			entry.get("progress", 0.0)
@@ -825,11 +918,12 @@ func update_regular_customer_visuals() -> void:
 		sprite.position = transform_data["position"]
 		sprite.size = transform_data["size"]
 
-		sprite.texture = get_regular_customer_texture(
-			customer_name,
+		sprite.texture = get_display_customer_texture(
+			entry,
 			"Back",
 			frame
 		)
+
 
 		sprite.show()
 
@@ -1418,7 +1512,7 @@ func _update_open_toggle_clickability() -> void:
 # ==================================================
 
 func _on_open_toggle_toggled(toggled_on: bool) -> void:
-	SoundPlayer.play_button()
+	SoundPlayer.play_store_close()
 
 	# Do not close the store while someone
 	# is waiting at the counter.
@@ -1454,16 +1548,12 @@ func _on_open_toggle_toggled(toggled_on: bool) -> void:
 
 	# Normal opening and closing behavior.
 	if toggled_on:
-		print("The store is now OPEN!")
-
 		# Advance tutorial only when opening.
 		if GameClock.get_day() == 0:
 			if tutorial_step == TutorialStep.OPEN_STORE:
 				tutorial_step = TutorialStep.FREE_EXPLORE
 
 	else:
-		print("The store is now CLOSED!")
-
 		if (
 			GameClock.get_day() == 0
 			and not tutorial_customer_served
@@ -2172,6 +2262,7 @@ func set_customer_exit_progress(progress: float) -> void:
 
 func _process(delta: float) -> void:
 	update_regular_customer_visuals()
+	update_customer_patience_label()
 	_update_open_toggle_clickability()
 	
 	if (
@@ -2421,11 +2512,15 @@ func _on_habitat_build_button_pressed() -> void:
 
 	if not active.is_empty():
 
+
 		if int(active.get("day", -2)) == request_day:
+
+			SoundPlayer.play_button()
 
 			SceneManager.go_to(
 				"res://customer_screen.tscn"
 			)
+
 
 		return
 
@@ -2973,6 +3068,83 @@ func _maybe_show_win_screen() -> void:
 	var win_screen := WIN_SCREEN.new()
 
 	add_child(win_screen)
+
+
+# ==================================================
+# CUSTOMER PATIENCE DISPLAY
+# ==================================================
+
+func setup_customer_patience_label() -> void:
+
+	customer_patience_label = Label.new()
+	customer_patience_label.name = "CustomerPatienceLabel"
+
+	# Beside the customer interaction button.
+	customer_patience_label.position = (
+		customer_interact_button.position
+		+ Vector2(125, 40)
+	)
+
+	customer_patience_label.size = Vector2(100, 40)
+
+	customer_patience_label.mouse_filter = (
+		Control.MOUSE_FILTER_IGNORE
+	)
+
+	customer_patience_label.z_as_relative = false
+	customer_patience_label.z_index = 55
+
+	customer_patience_label.add_theme_font_size_override(
+		"font_size", 24
+	)
+
+	customer_patience_label.add_theme_color_override(
+		"font_color",
+		Color("#FFF2D9")
+	)
+
+	customer_patience_label.add_theme_color_override(
+		"font_outline_color",
+		Color("#34261F")
+	)
+
+	customer_patience_label.add_theme_constant_override(
+		"outline_size", 4
+	)
+
+	add_child(customer_patience_label)
+	customer_patience_label.hide()
+
+
+func update_customer_patience_label() -> void:
+
+	if not is_instance_valid(customer_patience_label):
+		return
+
+	var seconds_left: float = (
+		CustomerLine.get_front_patience_seconds()
+	)
+
+	# Hide for habitat customers or an empty counter.
+	if seconds_left < 0.0:
+		customer_patience_label.hide()
+		return
+
+	customer_patience_label.text = (
+		"%ds" % ceili(seconds_left)
+	)
+
+	# Warn the player during the final five seconds.
+	if seconds_left <= 5.0:
+		customer_patience_label.add_theme_color_override(
+			"font_color", Color("#FF7777")
+		)
+	else:
+		customer_patience_label.add_theme_color_override(
+			"font_color", Color("#FFF2D9")
+		)
+
+	customer_patience_label.show()
 
 func _on_pause_button_mouse_entered() -> void:
 	$PauseHover.show()

@@ -92,8 +92,10 @@ func update_notification() -> void:
 		hide()
 		return
 
-	# Play the notification sound
-	SoundPlayer.play_notification()
+	# Only notify when there are new clues.
+	if NotebookClues.has_new_clue_alert():
+		SoundPlayer.play_notification()
+
 
 	# Notifications OFF hides the bell icon.
 	# The player still earns and keeps clues!

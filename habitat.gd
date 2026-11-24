@@ -776,13 +776,15 @@ func _submit_order() -> void:
 		Callable(self, "_on_grade_result_closed")
 	)
 
+	# Celebrate a successful habitat submission.
+	SoundPlayer.play_habitat_complete()
+
 
 # ==================================================
 # CONTINUE -> STORE
 # ==================================================
 
 func _on_grade_result_closed() -> void:
-	SoundPlayer.play_button()
 	SceneManager.go_to("res://store.tscn")
 
 
@@ -809,6 +811,8 @@ func _create_completed_gallery_button() -> void:
 	gallery_button.z_index = 60
 
 	add_child(gallery_button)
+
+	gallery_button.pressed.connect(SoundPlayer.play_button)
 
 	gallery_button.pressed.connect(
 		_open_completed_gallery
@@ -861,6 +865,10 @@ func _open_completed_gallery() -> void:
 	gallery_overlay.add_to_group("clock_pause")
 
 	add_child(gallery_overlay)
+
+	# Play when the completed habitats gallery opens.
+	SoundPlayer.play_popup_open()
+
 
 	# ==========================================
 	# MAIN CREAM PANEL
@@ -947,6 +955,8 @@ func _open_completed_gallery() -> void:
 	)
 
 	panel.add_child(close_button)
+
+	close_button.pressed.connect(SoundPlayer.play_button)
 
 	close_button.pressed.connect(
 		_close_completed_gallery
@@ -1070,9 +1080,12 @@ func _open_completed_gallery() -> void:
 
 		panel.add_child(back_button)
 
+		back_button.pressed.connect(SoundPlayer.play_button)
+
 		back_button.pressed.connect(
 			_close_completed_gallery
 		)
+
 
 
 # ==================================================
@@ -1102,6 +1115,8 @@ func _show_past_habitat(result: Dictionary) -> void:
 
 	if not is_instance_valid(gallery_overlay):
 		return
+
+	SoundPlayer.play_button()
 
 	# Temporarily hide the gallery list.
 	gallery_overlay.hide()

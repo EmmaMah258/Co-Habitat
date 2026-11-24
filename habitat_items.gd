@@ -1141,6 +1141,7 @@ func _on_settings_button_pressed() -> void:
 
 
 func _on_shop_button_pressed() -> void:
+	SoundPlayer.play_button()
 	SceneManager.go_to("res://store.tscn")
 
 
@@ -1955,17 +1956,23 @@ func _is_recommended_item(filename: String) -> bool:
 				elif filename.begins_with("stick_"):
 					requirement_index = 2
 
-			# Crested Geckos
+			# Crested geckos
 			else:
 
-				if ground_hide:
+				# Only Sky Hide is recommended for shelter.
+				if filename == "hide_sky.png":
 					requirement_index = 0
 
 				elif plant or decoration:
 					requirement_index = 1
 
-				elif water_bowl:
+				# Gecko dish or ordinary water bowl.
+				elif (
+					filename == "bowl_gecko.png"
+					or water_bowl
+				):
 					requirement_index = 2
+
 
 		# ======================================
 		# FROGS
@@ -2311,7 +2318,8 @@ func _on_buy_button_pressed() -> void:
 		MoneyManager.format_money(price_cents)
 	)
 	
-	SoundPlayer.play_button()
+	SoundPlayer.play_cash()
+
 
 
 # ==================================================

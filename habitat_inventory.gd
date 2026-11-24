@@ -16,7 +16,6 @@ var quantities: Dictionary = {}
 # ==================================================
 
 func _ready() -> void:
-	BackgroundMusic.transition_to(2)
 	load_data()
 
 

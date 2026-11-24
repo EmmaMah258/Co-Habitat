@@ -25,6 +25,9 @@ func _on_credits_button_pressed() -> void:
 
 func _ready() -> void:
 
+	# Always use Main Menu music.
+	BackgroundMusic.transition_to(1)
+
 	if not GAME_STATS.game_is_complete():
 		return
 
@@ -65,16 +68,14 @@ func _ready() -> void:
 	results_button.pressed.connect(
 		_open_saved_results
 	)
-	
-	# Transition to the menu music
-	BackgroundMusic.transition_to(1)
 
 
 func _open_saved_results() -> void:
+	SoundPlayer.play_button()
 
 	var win_screen := WIN_SCREEN.new()
-
 	add_child(win_screen)
+
 
 
 func _on_play_button_mouse_entered() -> void:

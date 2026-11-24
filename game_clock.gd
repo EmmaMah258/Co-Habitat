@@ -13,10 +13,11 @@ const SAVE_PATH = "user://clock_state.cfg"
 const MINUTES_PER_DAY = 1440
 const START_TIME = 420       # 7:00 AM
 const MORNING_START = 420    # 7:00 AM
+const NOON_TIME = 720  # 12:00 PM
 const EVENING_START = 1140  # 7:00 PM
 
 # Change this to adjust the clock's speed.
-const SECONDS_PER_GAME_MINUTE = 1
+const SECONDS_PER_GAME_MINUTE = 0.5
 
 # Time runs only on gameplay screens.
 const GAMEPLAY_SCENES = [
@@ -71,6 +72,9 @@ func _process(delta: float) -> void:
 	# Pause during the actual Pause screen.
 	if get_tree().paused:
 		return
+
+	# Show the Day 0 noon tutorial when eligible.
+	show_day_zero_noon_tutorial()
 
 	# Pause the in-game clock while any popup is open.
 	for popup in get_tree().get_nodes_in_group("clock_pause"):
@@ -192,8 +196,12 @@ func advance_time(minutes: int) -> void:
 	save_clock()
 	time_changed.emit()
 
+	# Explain how to end the day early at noon.
+	show_day_zero_noon_tutorial()
+
 	# Explain nighttime once during Day 0.
 	show_day_zero_night_tutorial()
+
 
 	# Did we cross midnight?
 	if get_day() > previous_day:
@@ -470,4 +478,99 @@ func show_day_zero_night_tutorial() -> void:
 		+ "Remember: Each new morning starts with "
 		+ "your store CLOSED. You'll need to open "
 		+ "it again when you're ready!"
+	)
+
+
+# ==================================================
+# DAY 0 NOON TUTORIAL
+# ==================================================
+
+func show_day_zero_noon_tutorial() -> void:
+
+	# Day 0 only, between noon and nighttime.
+	if get_day() != 0:
+		return
+
+	if (
+		get_minutes_today() < NOON_TIME
+		or get_minutes_today() >= EVENING_START
+	):
+		return
+
+	# Already shown in this playthrough.
+	if bool(
+		TutorialGuide.seen_explanations.get(
+			"day_zero_end_early",
+			false
+		)
+	):
+		return
+
+	var current_scene: Node = get_tree().current_scene
+
+	if current_scene == null:
+		return
+
+	if not GAMEPLAY_SCENES.has(
+		current_scene.scene_file_path
+	):
+		return
+
+	var screen: Control = current_scene as Control
+
+	if screen == null:
+		return
+
+	# Don't overlap another tutorial.
+	if screen.has_node("TutorialVisualCard"):
+		return
+
+	# Wait until other popups have closed.
+	for popup in get_tree().get_nodes_in_group("clock_pause"):
+
+		if not is_instance_valid(popup):
+			continue
+
+		if popup.is_queued_for_deletion():
+			continue
+
+		if popup is Window:
+			if popup.visible:
+				return
+
+		elif popup is CanvasLayer:
+			if popup.visible:
+				return
+
+		elif popup is CanvasItem:
+			if popup.is_visible_in_tree():
+				return
+
+	var steps: Array[Dictionary] = [
+		{
+			"icon": "res://assets/store/open_sign.png",
+			"title": "Close Your Store",
+			"text": (
+				"When you're finished helping customers, "
+				+ "return to Shop and tap the door sign "
+				+ "to CLOSE the store."
+			)
+		},
+		{
+			"icon": "res://assets/ui/next_day.png",
+			"title": "End the Day",
+			"text": (
+				"Tap the sun button at the top to view "
+				+ "your summary and start tomorrow. "
+				+ "You don't have to wait until nighttime!"
+			)
+		}
+	]
+
+	TutorialGuide.show_once_visual(
+		screen,
+		"day_zero_end_early",
+		"Ready to Skip Ahead?",
+		steps,
+		"Remember to accept today's habitat order first!"
 	)

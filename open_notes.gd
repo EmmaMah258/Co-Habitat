@@ -401,11 +401,13 @@ func on_animal_clue_pressed(
 	clue_index: int
 ) -> void:
 
-	# Gray button: show a nonblocking toast.
+	# GRAY CLUE: Not earned yet.
 	if not NotebookClues.is_earned(
 		animal_id,
 		clue_index
 	):
+
+		SoundPlayer.play_clue_locked()
 
 		TutorialGuide.show_notice_toast(
 			"Note not discovered",
@@ -414,11 +416,15 @@ func on_animal_clue_pressed(
 
 		return
 
-	# Yellow button: reveal the earned clue.
-	NotebookClues.reveal_clue(
+	# YELLOW CLUE: Reveal earned information.
+	var revealed: bool = NotebookClues.reveal_clue(
 		animal_id,
 		clue_index
 	)
+
+	# Happy chime only for a newly revealed clue.
+	if revealed:
+		SoundPlayer.play_clue_success()
 
 	update_animal_clues()
 
@@ -739,13 +745,19 @@ func _update_clue_tab_badges() -> void:
 # CLICK NOTEBOOK TAB
 # ==========================================
 
+
 func on_notebook_tab_pressed(tab_index: int) -> void:
 
-	# Jump directly to the selected section
-	current_page = TAB_START_PAGES[tab_index]
+	var new_page: int = TAB_START_PAGES[tab_index]
 
-	# Update the notebook image and tabs
+	if current_page == new_page:
+		return
+
+	SoundPlayer.play_page_turn()
+
+	current_page = new_page
 	show_current_page()
+
 
 
 # ==========================================
@@ -771,23 +783,28 @@ func show_current_page() -> void:
 
 
 func _on_right_page_pressed() -> void:
-	SoundPlayer.play_button()
+
 	if current_page < NOTEBOOK_PAGES.size() - 1:
+		SoundPlayer.play_page_turn()
 		current_page += 1
 		GAME_STATS.add("pages_flipped")
 		show_current_page()
 	else:
+		SoundPlayer.play_button()
 		SceneManager.go_to("res://notebook.tscn")
 
 
 func _on_left_page_pressed() -> void:
-	SoundPlayer.play_button()
+
 	if current_page > 0:
+		SoundPlayer.play_page_turn()
 		current_page -= 1
 		GAME_STATS.add("pages_flipped")
 		show_current_page()
 	else:
+		SoundPlayer.play_button()
 		SceneManager.go_to("res://notebook.tscn")
+
 
 # ==========================================
 # BUTTON HOVER EFFECTS

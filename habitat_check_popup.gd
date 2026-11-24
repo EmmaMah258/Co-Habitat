@@ -54,6 +54,10 @@ func open_for_order(
 	_build_popup()
 	_show_category("want")
 
+	# Play when the Check Habitat popup opens.
+	SoundPlayer.play_popup_open()
+
+
 
 
 func _build_popup() -> void:
@@ -112,7 +116,9 @@ func _build_popup() -> void:
 	close.add_theme_stylebox_override("hover", _panel_style(Color("#F8E7B8"), 3, 10))
 	close.add_theme_stylebox_override("pressed", _panel_style(Color("#E6D3A7"), 3, 10))
 	card.add_child(close)
+	close.pressed.connect(SoundPlayer.play_button)
 	close.pressed.connect(queue_free)
+
 
 	# ==================================================
 	# HIDE SCORES UNTIL THE HABITAT IS SUBMITTED

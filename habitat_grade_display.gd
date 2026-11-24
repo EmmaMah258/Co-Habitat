@@ -614,12 +614,13 @@ func _get_grade_feedback() -> String:
 
 
 func _on_continue_pressed() -> void:
+	SoundPlayer.play_button()
+
 	if continue_action.is_valid():
 		continue_action.call()
 	else:
 		queue_free()
-		
-		
+
 
 # ==================================================
 # GRADING SCREEN NAVIGATION HOVERS
@@ -711,9 +712,11 @@ func _make_grade_navigation_button(
 		).bind(destination)
 	)
 
+
 func _on_grade_navigation_pressed(
 	destination: String
 ) -> void:
+	SoundPlayer.play_button()
 
 	if destination == "notes":
 		SceneManager.open_notebook()

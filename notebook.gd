@@ -347,20 +347,21 @@ func _update_closed_clue_badges() -> void:
 # CLICK CLOSED NOTEBOOK TAB
 # ==========================================
 
+
 func on_closed_notebook_tab_pressed(tab_index: int) -> void:
 
-	# Remember which page this tab opens
+	SoundPlayer.play_page_turn()
+
 	SceneManager.notebook_start_page = CLOSED_TAB_PAGES[tab_index]
 
-	# Open the notebook
 	SceneManager.go_to("res://open_notes.tscn")
+
 
 
 func _on_open_notebook_button_pressed() -> void:
 
-	SoundPlayer.play_button()
+	SoundPlayer.play_page_turn()
 
-	# Clicking the notebook cover starts at Page 1
 	SceneManager.notebook_start_page = 0
 
 	SceneManager.go_to("res://open_notes.tscn")

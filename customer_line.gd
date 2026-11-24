@@ -26,9 +26,13 @@ const CUSTOMER_NAMES = [
 	"Elliot", "Milo", "Damian", "Beckett", "Grant"
 ]
 
+# Chance that an ordinary shopper is generated.
+const GENERATED_SHOPPER_CHANCE: float = 0.90
+
 const GAMEPLAY_SCENES = [
 	"res://store.tscn",
 	"res://habitat.tscn",
+	"res://habitat_items.tscn",
 	"res://notebook.tscn",
 	"res://open_notes.tscn",
 	"res://customer_screen.tscn"
@@ -45,6 +49,9 @@ const QUEUE_SPEED: float = 4.0 / 1.8
 const EXIT_SECONDS: float = 1.8
 const COUNTER_WAIT_SECONDS: float = 1
 
+# How long ordinary shoppers will wait at checkout.
+const CUSTOMER_PATIENCE_SECONDS: float = 15.0
+
 var shop_open: bool = false
 var tutorial_completed: bool = false
 
@@ -54,6 +61,7 @@ var front_step_left: float = 0.0
 var saved_day: int = -1
 
 var customers_arrived_today: int = 0
+var next_generated_id: int = 0
 var habitat_arrival_slot: int = 1
 
 var last_front_ready: bool = false
@@ -239,12 +247,17 @@ func _process(delta: float) -> void:
 			0.0, front_step_left - delta
 		)
 
+	# Count down while an ordinary shopper is ready.
+	_update_customer_patience(delta)
+
 	var ready_now: bool = front_ready()
 
 	if ready_now != last_front_ready:
 		last_front_ready = ready_now
 		line_changed.emit()
 		save_line()
+
+
 
 	
 	# ==========================================
@@ -477,15 +490,14 @@ func add_random_customer() -> void:
 		if not blocked_names.has(candidate):
 			available_names.append(candidate)
 
-	# Never force a duplicate if everyone is unavailable.
-	# The existing arrival timer will try again later.
-	if available_names.is_empty():
-		return
-
 	var customer_name: String = ""
 
 	var customer_kind: String = "shop"
 	var request_day: int = -1
+	
+	var generated_appearance: Dictionary = {}
+	var generated_id: String = ""
+
 
 	# ==========================================
 	# CHECK FOR A HABITAT CUSTOMER
@@ -520,20 +532,59 @@ func add_random_customer() -> void:
 				customer_kind = "habitat"
 				request_day = int(pending["day"])
 
-	# Don't assign a habitat customer to a regular shopping visit.
+	# ==========================================
+	# ORDINARY SHOPPING CUSTOMERS
+	# ==========================================
+
 	if customer_kind == "shop":
+
 		var shop_choices: Array[String] = []
-		var reserved_names: Array[String] = _get_reserved_habitat_names()
+		var reserved_names: Array[String] = (
+			_get_reserved_habitat_names()
+		)
 
 		for available_name in available_names:
 			if not reserved_names.has(available_name):
 				shop_choices.append(available_name)
 
-		if shop_choices.is_empty():
-			return
+		# Day 0 generated shoppers can arrive only
+		# after the tutorial customer has left.
+		var generated_allowed: bool = (
+			GameClock.get_day() > 0
+			or tutorial_completed
+		)
 
-		customer_name = shop_choices.pick_random()
-	
+		var choose_generated: bool = (
+			generated_allowed
+			and (
+				randf() < GENERATED_SHOPPER_CHANCE
+				or shop_choices.is_empty()
+			)
+		)
+
+		if choose_generated:
+
+			next_generated_id += 1
+
+			generated_id = (
+				"generated_%d" % next_generated_id
+			)
+
+			customer_name = (
+				"Shopper %d" % next_generated_id
+			)
+
+			generated_appearance = (
+				GeneratedCustomer.make_random_appearance()
+			)
+
+		else:
+
+			if shop_choices.is_empty():
+				return
+
+			customer_name = shop_choices.pick_random()
+
 	# ==========================================
 	# RANDOM SHOPPING PURCHASE
 	# ==========================================
@@ -552,7 +603,8 @@ func add_random_customer() -> void:
 	# ADD THE CUSTOMER
 	# ==========================================
 
-	customers.append({
+
+	var new_customer: Dictionary = {
 		"name": customer_name,
 		"kind": customer_kind,
 		"request_day": request_day,
@@ -560,9 +612,25 @@ func add_random_customer() -> void:
 		"depth": 4.0,
 		"target_depth": float(customers.size()),
 		"direct_to_counter": direct_to_counter
-	})
+	}
+
+	# Generated shoppers carry their own appearance.
+	if not generated_appearance.is_empty():
+
+		new_customer["generated_id"] = generated_id
+
+		new_customer["generated_appearance"] = (
+			generated_appearance
+		)
+
+	customers.append(new_customer)
+
+
+	# Ring the doorbell when a customer enters.
+	SoundPlayer.play_customer_bell()
 
 	customers_arrived_today += 1
+
 	
 	# ==========================================
 	# UPDATE RECENT CUSTOMER HISTORY
@@ -623,13 +691,31 @@ func serve_front() -> Dictionary:
 	# before approaching the counter.
 	front_step_left = COUNTER_WAIT_SECONDS if not customers.is_empty() else 0.0
 
-	leaving_customers.append({
+
+	var departing: Dictionary = {
 		"name": str(served["name"]),
 		"kind": str(served.get("kind", "shop")),
-		"request_day": int(served.get("request_day", -1)),
+		"request_day": int(
+			served.get("request_day", -1)
+		),
 		"progress": 0.0,
 		"wait": 0.2
-	})
+	}
+
+	# Generated customers must leave with the
+	# same appearance they had when they entered.
+	if served.has("generated_appearance"):
+
+		departing["generated_id"] = str(
+			served["generated_id"]
+		)
+
+		departing["generated_appearance"] = (
+			served["generated_appearance"].duplicate(true)
+		)
+
+	leaving_customers.append(departing)
+
 
 	# Everyone remaining in line moves one place forward.
 	for i in range(customers.size()):
@@ -791,7 +877,14 @@ func update_tutorial_exit_offscreen(delta: float) -> void:
 # ==================================================
 
 func clear_line() -> void:
+
+	# Reset generated IDs when initializing a new game.
+	# Don't reset them during normal day changes.
+	if saved_day == -1:
+		next_generated_id = 0
+
 	customers.clear()
+
 	leaving_customers.clear()
 	closing_customers.clear()
 	closing_gap_left = 0.0
@@ -818,6 +911,13 @@ func save_line() -> void:
 
 	config.set_value("line", "day", saved_day)
 	config.set_value("line", "customers", customers)
+	
+	config.set_value(
+		"line",
+		"next_generated_id",
+		next_generated_id
+	)
+
 	config.set_value(
 		"line", "recent_names", recent_customer_names
 	)
@@ -846,6 +946,14 @@ func load_line() -> void:
 	if config.load(SAVE_PATH) != OK:
 		return
 
+	next_generated_id = int(
+		config.get_value(
+			"line",
+			"next_generated_id",
+			0
+		)
+	)
+
 	# ==========================================
 	# RESTORE RECENT CUSTOMER HISTORY
 	# ==========================================
@@ -859,7 +967,10 @@ func load_line() -> void:
 	for saved_name in saved_recent:
 		var customer_name: String = str(saved_name)
 
-		if CUSTOMER_NAMES.has(customer_name):
+		if (
+			CUSTOMER_NAMES.has(customer_name)
+			or customer_name.begins_with("Shopper ")
+		):
 			recent_customer_names.append(customer_name)
 
 	# Keep at most the last 3 arrivals.
@@ -943,3 +1054,193 @@ func load_line() -> void:
 	)
 
 	last_front_ready = front_ready()
+
+
+# ==================================================
+# CUSTOMER PATIENCE
+# ==================================================
+
+func get_front_patience_seconds() -> float:
+
+	if not front_ready():
+		return -1.0
+
+	# Habitat-order customers have unlimited patience.
+	if front_is_habitat():
+		return -1.0
+
+	return float(
+		customers[0].get(
+			"patience_seconds_left",
+			CUSTOMER_PATIENCE_SECONDS
+		)
+	)
+
+
+# ==================================================
+# PAUSE CUSTOMER PATIENCE DURING POPUPS
+# ==================================================
+
+func _customer_patience_paused() -> bool:
+
+	if get_tree().paused:
+		return true
+
+	for popup in get_tree().get_nodes_in_group("clock_pause"):
+
+		if not is_instance_valid(popup):
+			continue
+
+		if popup.is_queued_for_deletion():
+			continue
+
+		if popup is Window:
+			if popup.visible:
+				return true
+
+		elif popup is CanvasLayer:
+			if popup.visible:
+				return true
+
+		elif popup is CanvasItem:
+			if popup.is_visible_in_tree():
+				return true
+
+	return false
+
+
+# ==================================================
+# COUNT DOWN AT THE CHECKOUT COUNTER
+# ==================================================
+
+func _update_customer_patience(delta: float) -> void:
+
+	if not front_ready():
+		return
+
+	if front_is_habitat():
+		return
+
+	if _customer_patience_paused():
+		return
+
+	var entry: Dictionary = customers[0]
+
+	var seconds_left: float = float(
+		entry.get(
+			"patience_seconds_left",
+			CUSTOMER_PATIENCE_SECONDS
+		)
+	)
+
+	seconds_left = maxf(
+		0.0,
+		seconds_left - delta
+	)
+
+	entry["patience_seconds_left"] = seconds_left
+	customers[0] = entry
+
+	if seconds_left <= 0.0:
+		_send_impatient_customer_home()
+
+
+# ==================================================
+# SEND AN IMPATIENT SHOPPER OUT WITHOUT A SALE
+# ==================================================
+
+func _send_impatient_customer_home() -> void:
+
+	if not front_ready():
+		return
+
+	if str(customers[0].get("kind", "shop")) != "shop":
+		return
+
+	var customer: Dictionary = customers[0].duplicate(true)
+	customers.remove_at(0)
+
+	# Use the normal walk-out animation.
+	var departing: Dictionary = {
+		"name": str(customer.get("name", "")),
+		"kind": "shop",
+		"request_day": -1,
+		"progress": 0.0,
+		"wait": 0.2
+	}
+
+	# Preserve generated shoppers' appearances.
+	if customer.has("generated_appearance"):
+
+		departing["generated_id"] = str(
+			customer.get("generated_id", "")
+		)
+
+		departing["generated_appearance"] = (
+			customer["generated_appearance"].duplicate(true)
+		)
+
+	leaving_customers.append(departing)
+
+	# Allow the remaining line to move forward.
+	front_step_left = (
+		COUNTER_WAIT_SECONDS
+		if not customers.is_empty()
+		else 0.0
+	)
+
+	for i in range(customers.size()):
+
+		var entry: Dictionary = customers[i]
+		entry["target_depth"] = float(i)
+		customers[i] = entry
+
+	last_front_ready = false
+
+
+	save_line()
+	line_changed.emit()
+
+	# Explain customer patience the first time
+	# an ordinary shopper leaves on Day 0.
+	if GameClock.get_day() == 0:
+		call_deferred(
+			"_show_day_zero_customer_patience_tip"
+		)
+
+
+# ==================================================
+# DAY 0 - CUSTOMER PATIENCE TUTORIAL
+# ==================================================
+
+func _show_day_zero_customer_patience_tip() -> void:
+
+	# Day 0 only.
+	if GameClock.get_day() != 0:
+		return
+
+	var current_scene: Node = get_tree().current_scene
+
+	if not current_scene is Control:
+		return
+
+	var screen: Control = current_scene as Control
+
+	# Don't overlap another illustrated popup.
+	if screen.has_node("TutorialVisualCard"):
+		return
+
+	TutorialGuide.show_once(
+		screen,
+		"day_zero_customer_patience",
+		"A Customer Left!",
+		"Oops! That customer got tired of waiting.\n\n"
+		+ "Regular shoppers wait 15 seconds once "
+		+ "they reach the checkout counter.\n\n"
+		+ "If the timer reaches 0, they'll leave "
+		+ "without making a purchase!\n\n"
+		+ "Help customers before their patience "
+		+ "runs out.\n\n"
+		+ "Don't worry! Habitat-order customers "
+		+ "will always wait for you."
+	)

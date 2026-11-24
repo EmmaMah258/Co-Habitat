@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/morning-brew.ogg-9c7904565dd52bc1c18c515b9c94
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

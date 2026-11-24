@@ -13,7 +13,7 @@ const SAVE_PATH = "user://clock_state.cfg"
 const MINUTES_PER_DAY = 1440
 const START_TIME = 420       # 7:00 AM
 const MORNING_START = 420    # 7:00 AM
-const NOON_TIME = 720  # 12:00 PM
+const AFTERNOON_TUTORIAL_TIME = 840  # 2:00 PM
 const EVENING_START = 1140  # 7:00 PM
 
 # Change this to adjust the clock's speed.
@@ -73,8 +73,8 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 
-	# Show the Day 1 noon tutorial when eligible.
-	show_day_one_noon_tutorial()
+	# Show the Day 0 afternoon tutorial when eligible.
+	show_day_zero_afternoon_tutorial()
 
 	# Pause the in-game clock while any popup is open.
 	for popup in get_tree().get_nodes_in_group("clock_pause"):
@@ -196,8 +196,8 @@ func advance_time(minutes: int) -> void:
 	save_clock()
 	time_changed.emit()
 
-	# Explain how to end the day early at noon.
-	show_day_one_noon_tutorial()
+	# Explain how to end the day early in the afternoon.
+	show_day_zero_afternoon_tutorial()
 
 	# Explain nighttime once during Day 0.
 	show_day_zero_night_tutorial()
@@ -482,17 +482,16 @@ func show_day_zero_night_tutorial() -> void:
 
 
 # ==================================================
-# DAY 1 NOON TUTORIAL
+# DAY 0 AFTERNOON TUTORIAL
 # ==================================================
 
-func show_day_one_noon_tutorial() -> void:
-
-	# Day 1 only, between noon and nighttime.
-	if get_day() != 1:
+func show_day_zero_afternoon_tutorial() -> void:
+	
+	if get_day() != 0:
 		return
 
 	if (
-		get_minutes_today() < NOON_TIME
+		get_minutes_today() < AFTERNOON_TUTORIAL_TIME
 		or get_minutes_today() >= EVENING_START
 	):
 		return
@@ -500,7 +499,7 @@ func show_day_one_noon_tutorial() -> void:
 	# Already shown in this playthrough.
 	if bool(
 		TutorialGuide.seen_explanations.get(
-			"day_one_end_early",
+			"day_zero_afternoon_end_early",
 			false
 		)
 	):
@@ -569,7 +568,7 @@ func show_day_one_noon_tutorial() -> void:
 
 	TutorialGuide.show_once_any_day_visual(
 		screen,
-		"day_one_end_early",
+		"day_zero_afternoon_end_early",
 		"Ready to Skip Ahead?",
 		steps,
 		"Remember to accept today's habitat order first!"

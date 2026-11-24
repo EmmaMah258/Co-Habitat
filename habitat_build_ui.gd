@@ -956,7 +956,7 @@ func _purchase_substrate() -> void:
 
 	refresh()
 
-	TutorialGuide.show_once(
+	TutorialGuide.show_once_any_day(
 		habitat_screen,
 		"substrate_added",
 		"Substrate Added!",

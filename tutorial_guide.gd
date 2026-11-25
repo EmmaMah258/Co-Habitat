@@ -5,7 +5,9 @@ extends Node
 # CO-HABITAT VISUAL TUTORIAL SYSTEM
 # ==========================================
 
-const SAVE_PATH = "user://tutorial_guide_state.cfg"
+var SAVE_PATH: String:
+	get:
+		return SaveManager.path("tutorial_guide_state.cfg")
 
 const CREAM = Color("#FFF2D9")
 const INK = Color("#34261F")
@@ -37,7 +39,6 @@ func _ready() -> void:
 
 func _has_seen(key: String) -> bool:
 	return bool(seen_explanations.get(key, false))
-
 
 func _remember_seen(key: String) -> void:
 	seen_explanations[key] = true
@@ -1115,3 +1116,20 @@ func show_notice_toast(
 	)
 
 	animation.tween_callback(clue_toast.queue_free)
+
+
+func reload_slot() -> void:
+	seen_explanations.clear()
+
+	var config := ConfigFile.new()
+
+	if config.load(SAVE_PATH) != OK:
+		return
+
+	if not config.has_section("seen"):
+		return
+
+	for key in config.get_section_keys("seen"):
+		seen_explanations[key] = bool(
+			config.get_value("seen", key, false)
+		)

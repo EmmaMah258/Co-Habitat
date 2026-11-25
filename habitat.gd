@@ -49,8 +49,9 @@ var build_ui: Control
 # TANK SELECTION
 # ==================================================
 
-const HABITAT_SAVE_PATH = "user://habitat_state.cfg"
-
+var HABITAT_SAVE_PATH: String:
+	get:
+		return SaveManager.path("habitat_state.cfg")
 
 const HABITAT_HELP_TEXT = """HABITAT BUILDER
 

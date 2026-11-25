@@ -195,9 +195,7 @@ func start_fresh_game() -> void:
 
 	for filename in save_files:
 
-		var path: String = (
-			"user://" + filename
-		)
+		var path: String = SaveManager.path(filename)
 
 		if FileAccess.file_exists(path):
 

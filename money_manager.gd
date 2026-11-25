@@ -5,7 +5,10 @@ const GAME_STATS = preload("res://game_stats.gd")
 
 signal balance_changed
 
-const SAVE_PATH = "user://money_state.cfg"
+var SAVE_PATH: String:
+	get:
+		return SaveManager.path("money_state.cfg")
+
 const STARTING_BALANCE = 10000  # $100.00 in cents
 
 # Total store funds
@@ -200,4 +203,16 @@ func reset_for_new_game() -> void:
 	
 	paid_habitat_orders.clear()
 	save_data()
+	balance_changed.emit()
+
+
+# Load the selected save slot without overwriting it.
+func reload_slot() -> void:
+	balance_cents = STARTING_BALANCE
+	shopping_sales_cents = 0
+	habitat_income_cents = 0
+	expenses_cents = 0
+	paid_habitat_orders.clear()
+
+	load_data()
 	balance_changed.emit()

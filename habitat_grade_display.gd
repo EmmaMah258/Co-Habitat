@@ -38,7 +38,10 @@ const TALL_CLOSED: Texture2D = preload(
 	"res://assets/habitat/tall/tall_closed.png"
 )
 
-const SAVE_PATH: String = "user://habitat_state.cfg"
+var SAVE_PATH: String:
+	get:
+		return SaveManager.path("habitat_state.cfg")
+
 const INK: Color = Color("#29201C")
 
 var report: Dictionary = {}

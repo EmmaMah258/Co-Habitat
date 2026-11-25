@@ -1035,8 +1035,9 @@ const DAY0_HABITAT_CUSTOMER_CARDS: Array[Dictionary] = [
 # SAVE FILE
 # ==================================================
 
-const STORE_SAVE_PATH = "user://store_state.cfg"
-
+var STORE_SAVE_PATH: String:
+	get:
+		return SaveManager.path("store_state.cfg")
 
 # ==================================================
 # STORE BUTTONS

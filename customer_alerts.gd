@@ -3,7 +3,10 @@ extends Node
 
 signal waiting_changed(is_waiting: bool)
 
-const SAVE_PATH = "user://store_state.cfg"
+var SAVE_PATH: String:
+	get:
+		return SaveManager.path("store_state.cfg")
+
 const SETTINGS_SAVE_PATH = "user://settings.cfg"
 
 const ARRIVAL_DELAY = 10.0
@@ -285,3 +288,60 @@ func _on_time_changed() -> void:
 
 	if GameClock.get_day() != 0:
 		cancel_customer()
+
+
+func reload_slot() -> void:
+	# Cancel any arrival still pending from the old slot.
+	arrival_token += 1
+	arrival_pending = false
+
+	customer_waiting = false
+	customer_at_counter = false
+	walk_started_msec = 0
+
+	var config := ConfigFile.new()
+
+	if config.load(SAVE_PATH) == OK:
+
+		customer_waiting = bool(
+			config.get_value(
+				"store",
+				"customer_waiting",
+				false
+			)
+		)
+
+		customer_at_counter = (
+			customer_waiting
+			and bool(config.get_value(
+				"store",
+				"customer_at_counter",
+				false
+			))
+		)
+
+		if customer_waiting and not customer_at_counter:
+
+			var progress: float = clampf(
+				float(config.get_value(
+					"store",
+					"tutorial_customer_walk_progress",
+					0.0
+				)),
+				0.0,
+				1.0
+			)
+
+			walk_started_msec = (
+				Time.get_ticks_msec()
+				- roundi(
+					progress * CUSTOMER_WALK_SECONDS * 1000.0
+				)
+			)
+
+	if customer_waiting and not tutorial_customer_is_eligible():
+		customer_waiting = false
+		customer_at_counter = false
+		walk_started_msec = 0
+
+	waiting_changed.emit(customer_at_counter)

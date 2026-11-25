@@ -5,7 +5,10 @@ extends Node
 # HABITAT REQUESTS
 # ==================================================
 
-const SAVE_PATH: String = "user://habitat_requests.cfg"
+var SAVE_PATH: String:
+	get:
+		return SaveManager.path("habitat_requests.cfg")
+
 const HABITAT_DEADLINE_DAYS: int = 3
 
 const HABITAT_GRADING = preload(
@@ -961,7 +964,7 @@ func get_submission_blocker() -> String:
 
 	var config := ConfigFile.new()
 
-	if config.load("user://habitat_state.cfg") != OK:
+	if config.load(SaveManager.path("habitat_state.cfg")) != OK:
 		return (
 			"You need to purchase an enclosure "
 			+ "and fill it with substrate first!"

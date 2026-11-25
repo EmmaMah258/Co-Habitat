@@ -8,7 +8,9 @@ signal day_ended(day_number: int)
 # CLOCK SETTINGS
 # ==================================================
 
-const SAVE_PATH = "user://clock_state.cfg"
+var SAVE_PATH: String:
+	get:
+		return SaveManager.path("clock_state.cfg")
 
 const MINUTES_PER_DAY = 1440
 const START_TIME = 420       # 7:00 AM
@@ -418,7 +420,7 @@ func close_shop_for_new_day() -> void:
 	# Preserve shelves, tutorial progress, and other
 	# saved store information.
 	var config := ConfigFile.new()
-	config.load("user://store_state.cfg")
+	config.load(SaveManager.path("store_state.cfg"))
 
 	config.set_value(
 		"store",
@@ -426,7 +428,7 @@ func close_shop_for_new_day() -> void:
 		false
 	)
 
-	if config.save("user://store_state.cfg") != OK:
+	if config.save(SaveManager.path("store_state.cfg")) != OK:
 		push_error("Could not save closed shop state!")
 
 	# Stop customer arrivals as well.

@@ -7,8 +7,13 @@ signal line_changed
 # CUSTOMER SETTINGS
 # ==================================================
 
-const SAVE_PATH = "user://customer_line_state.cfg"
-const STORE_SAVE_PATH = "user://store_state.cfg"
+var SAVE_PATH: String:
+	get:
+		return SaveManager.path("customer_line_state.cfg")
+
+var STORE_SAVE_PATH: String:
+	get:
+		return SaveManager.path("store_state.cfg")
 
 const MIN_ARRIVAL_SECONDS: float = 10.0
 const MAX_ARRIVAL_SECONDS: float = 30.0
@@ -1244,3 +1249,51 @@ func _show_day_zero_customer_patience_tip() -> void:
 		+ "Don't worry! Habitat-order customers "
 		+ "will always wait for you."
 	)
+
+
+func reload_slot() -> void:
+	customers.clear()
+	recent_customer_names.clear()
+	leaving_customers.clear()
+	closing_customers.clear()
+
+	shop_open = false
+	tutorial_completed = false
+
+	arrival_seconds_left = -1.0
+	front_step_left = 0.0
+	closing_gap_left = 0.0
+	tutorial_exit_offscreen_elapsed = 0.0
+
+	last_front_ready = false
+	save_elapsed = 0.0
+	saved_day = -1
+	customers_arrived_today = 0
+	next_generated_id = 0
+	habitat_arrival_slot = randi_range(1, 5)
+
+	var store_config := ConfigFile.new()
+
+	if store_config.load(STORE_SAVE_PATH) == OK:
+
+		shop_open = bool(
+			store_config.get_value(
+				"store", "open", false
+			)
+		)
+
+		tutorial_completed = (
+			bool(store_config.get_value(
+				"store",
+				"tutorial_customer_served",
+				false
+			))
+			and not bool(store_config.get_value(
+				"store",
+				"tutorial_customer_exit_pending",
+				false
+			))
+		)
+
+	load_line()
+	line_changed.emit()

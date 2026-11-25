@@ -21,6 +21,7 @@ buses/default_bus_layout="uid://c2po2cbpqsosh"
 
 [autoload]
 
+SaveManager="*uid://5sf5dueakxed"
 SceneManager="*uid://cybrqnqtarijs"
 GameClock="*uid://cfaby712p68nd"
 MoneyManager="*uid://jaa6dlq8vvx2"

@@ -5,15 +5,19 @@ extends RefCounted
 # LIFETIME GAME STATISTICS
 # ==================================================
 
-const SAVE_PATH: String = "user://game_stats.cfg"
-const HABITAT_SAVE_PATH: String = "user://habitat_state.cfg"
+static func _stats_path() -> String:
+	return SaveManager.path("game_stats.cfg")
+
+
+static func _habitat_path() -> String:
+	return SaveManager.path("habitat_state.cfg")
 
 
 # Add to a permanent statistic.
 static func add(key: String, amount: int = 1) -> void:
 
 	var config := ConfigFile.new()
-	config.load(SAVE_PATH)
+	config.load(_stats_path())
 
 	config.set_value(
 		"stats",
@@ -21,7 +25,7 @@ static func add(key: String, amount: int = 1) -> void:
 		int(config.get_value("stats", key, 0)) + amount
 	)
 
-	if config.save(SAVE_PATH) != OK:
+	if config.save(_stats_path()) != OK:
 		push_warning("Could not save statistic: " + key)
 
 
@@ -30,7 +34,7 @@ static func get_count(key: String) -> int:
 
 	var config := ConfigFile.new()
 
-	if config.load(SAVE_PATH) != OK:
+	if config.load(_stats_path()) != OK:
 		return 0
 
 	return int(config.get_value("stats", key, 0))
@@ -41,7 +45,7 @@ static func win_was_shown() -> bool:
 
 	var config := ConfigFile.new()
 
-	if config.load(SAVE_PATH) != OK:
+	if config.load(_stats_path()) != OK:
 		return false
 
 	return bool(
@@ -52,11 +56,11 @@ static func win_was_shown() -> bool:
 static func mark_win_shown() -> void:
 
 	var config := ConfigFile.new()
-	config.load(SAVE_PATH)
+	config.load(_stats_path())
 
 	config.set_value("stats", "win_shown", true)
 
-	if config.save(SAVE_PATH) != OK:
+	if config.save(_stats_path()) != OK:
 		push_warning("Could not save Win Screen state!")
 
 
@@ -131,7 +135,7 @@ static func most_placed_item() -> String:
 
 	var config := ConfigFile.new()
 
-	if config.load(HABITAT_SAVE_PATH) != OK:
+	if config.load(_habitat_path()) != OK:
 		return "None"
 
 	var counts: Dictionary = {}

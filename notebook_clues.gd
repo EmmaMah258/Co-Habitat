@@ -30,8 +30,9 @@ const ANIMAL_IDS = [
 
 const CLUES_PER_ANIMAL = 3
 
-# One save file for all notebook progress
-const SAVE_PATH = "user://notebook_state.cfg"
+var SAVE_PATH: String:
+	get:
+		return SaveManager.path("notebook_state.cfg")
 
 var clue_progress: Dictionary = {}
 var saving_blocked: bool = false
@@ -819,3 +820,32 @@ func reset_for_new_game() -> void:
 
 	for animal_id in ANIMAL_IDS:
 		clues_changed.emit(animal_id)
+
+
+# Reset memory, then load the selected slot.
+func reload_slot() -> void:
+	saving_blocked = false
+
+	clue_progress.clear()
+
+	for animal_id in ANIMAL_IDS:
+		clue_progress[animal_id] = {
+			"earned": [false, false, false],
+			"revealed": [false, false, false]
+		}
+
+	pending_completed_pages.clear()
+	celebrated_pages.clear()
+
+	toni_explanation_pending = false
+	completion_popup_open = false
+
+	acknowledged_earned_count = 0
+	last_page = -1
+
+	load_progress()
+
+	for animal_id in ANIMAL_IDS:
+		clues_changed.emit(animal_id)
+
+	notes_acknowledged.emit()

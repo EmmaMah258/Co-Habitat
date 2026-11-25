@@ -9,7 +9,10 @@ extends Control
 const LONG_SIZE := Vector3i(8, 4, 4)
 const TALL_SIZE := Vector3i(4, 4, 6)
 
-const SAVE_PATH := "user://habitat_state.cfg"
+var SAVE_PATH: String:
+	get:
+		return SaveManager.path("habitat_state.cfg")
+
 const SUBSTRATE_COST_CENTS: int = 2000
 
 const HABITAT_ITEMS_SCRIPT = preload(

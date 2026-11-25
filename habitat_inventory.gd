@@ -7,7 +7,9 @@ extends Node
 
 signal inventory_changed
 
-const SAVE_PATH: String = "user://habitat_inventory.cfg"
+var SAVE_PATH: String:
+	get:
+		return SaveManager.path("habitat_inventory.cfg")
 
 var quantities: Dictionary = {}
 

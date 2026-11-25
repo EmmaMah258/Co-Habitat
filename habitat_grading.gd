@@ -6,7 +6,10 @@ extends RefCounted
 # STYLE: 20 points (hidden during building)
 
 const ITEMS = preload("res://habitat_items.gd")
-const SAVE_PATH = "user://habitat_state.cfg"
+
+static func _save_path() -> String:
+	return SaveManager.path("habitat_state.cfg")
+
 const SUBSTRATE_VALUE = 2000
 
 # Customer budgets, in cents.
@@ -138,7 +141,7 @@ static func evaluate(order: Dictionary) -> Dictionary:
 	var order_day: int = int(order.get("day", -1))
 
 	var config := ConfigFile.new()
-	config.load(SAVE_PATH)
+	config.load(_save_path())
 
 	var entries: Array = config.get_value(
 		"habitat",

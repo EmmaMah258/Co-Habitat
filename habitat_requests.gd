@@ -247,6 +247,7 @@ func generate_requests() -> void:
 		"characters": ["Emma", "Grant"],
 		"animal_type": "Ball Python",
 		"animal_name": "Toni",
+		"budget_cents": 10000,
 		"style_preference": "Natural",
 		"arrival_minute": 0,
 		"animal_texture":
@@ -272,6 +273,7 @@ func generate_requests() -> void:
 			"characters": [character_name],
 			"animal_type": animal_type,
 			"animal_name": animal_name,
+			"budget_cents": HABITAT_GRADING.roll_budget(animal_type),
 			"animal_texture":
 				"res://assets/animals/%s/%s.png" % [
 					ANIMAL_FOLDERS[animal_type],
@@ -348,8 +350,9 @@ func _append_bank_e_request() -> bool:
 				animal_type
 			)
 		),
-		"animal_name": animal_name,
-		"animal_texture":
+			"animal_name": animal_name,
+			"budget_cents": HABITAT_GRADING.roll_budget(animal_type),
+			"animal_texture":
 			"res://assets/animals/%s/%s.png" % [
 				ANIMAL_FOLDERS[animal_type],
 				animal_name
@@ -614,6 +617,7 @@ func _ensure_future_requests() -> void:
 			"animal_type": animal_type,
 			"animal_species": str(ANIMAL_SPECIES.get(animal_name, animal_type)),
 			"animal_name": animal_name,
+			"budget_cents": HABITAT_GRADING.roll_budget(animal_type),
 			"style_preference": theme,
 			"animal_texture": "res://assets/animals/%s/%s.png" % [
 				ANIMAL_FOLDERS[animal_type], animal_name
@@ -766,10 +770,10 @@ func save_requests() -> bool:
 
 const REQUIREMENT_CLUE_LINKS = {
 	"python": [0, 1, 2],
-	"corn": [0, 1, 2],
+	"corn": [0, 1, 2, -1],
 	"gecko": [0, 1, 2],
-	"chameleon": [0, 1, 2],
-	"pacman": [2, 1, 0],
+	"chameleon": [0, 1, 2, -1],
+	"pacman": [0, 1, 2],
 	"treefrog": [0, 1, 2]
 }
 
@@ -830,57 +834,79 @@ func get_order_clues(order: Dictionary) -> Array[String]:
 # CUSTOMER HABITAT REQUIREMENTS
 # ==================================================
 
-func get_all_order_clues(order: Dictionary) -> Array[String]:
-	
+
+func get_all_order_clues(
+	order: Dictionary
+) -> Array[String]:
+
 	var animal_type: String = str(
 		order.get("animal_type", "")
+	)
+
+	var animal_name: String = str(
+		order.get("animal_name", "")
+	)
+
+	var species: String = str(
+		order.get("animal_species", "")
 	)
 
 	match animal_type:
 
 		"Ball Python":
 			return [
-				"Two cozy hiding places",
+				"Two ground hiding places",
 				"A bowl of fresh water",
-				"A safe, warm area"
+				"A heat source with a thermostat"
 			]
 
 		"Corn Snake":
 			return [
-				"Two cozy hiding places",
-				"Branches for exploring",
-				"A warm resting area"
+				"Two ground hiding places",
+				"Branches for climbing",
+				"A heat source with a thermostat",
+				"A bowl of fresh water"
 			]
 
 		"Lizard":
-
-			# Chameleons have different care requirements
-			# from Geckos.
-			var animal_name: String = str(
-				order.get("animal_name", "")
-			)
-
-			if animal_name in ["Rose", "Tito"]:
+			if (
+				species == "Chameleon"
+				or animal_name in ["Rose", "Tito"]
+			):
 				return [
 					"Plants for shelter",
-					"A misting system for drinking water",
-					"Branches for climbing"
+					"A misting system",
+					"Branches for climbing",
+					"A UVB light"
 				]
 
 			return [
-				"A Sky Hide for shelter",
-				"Safe plants or decorations",
-				"Fresh water"
+				"A high Sky Hide",
+				"Branches for climbing",
+				"A Gecko Feeding Dish"
 			]
 
 		"Frog":
+			if (
+				species in [
+					"Tree Frog", "Red-Eyed Tree Frog"
+				]
+				or animal_name == "Jewel"
+			):
+				return [
+					"Plants and leafy cover",
+					"A misting system",
+					"Vines for climbing"
+				]
+
 			return [
-				"Plants and shelter",
-				"Fresh water",
-				"Safe habitat decorations"
+				"A ground hiding place",
+				"A shallow water bowl",
+				"Plants for shelter"
 			]
 
 	return []
+
 
 # ==================================================
 # FIND THE NOTEBOOK PAGE FOR A COMPLETED HABITAT

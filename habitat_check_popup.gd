@@ -370,18 +370,51 @@ func _show_order_requirements(category: String) -> void:
 					% [i + 1, clues[i]]
 				)
 
-			var tank_advice: String = (
-				"Either tank type is accepted."
+
+			var tank_advice: String = ""
+
+			var animal_name: String = str(
+				order.get("animal_name", "")
 			)
 
-			if animal_type in [
-				"Ball Python",
-				"Corn Snake"
-			]:
-				tank_advice = (
-					"Choose a LONG tank for "
-					+ "full enclosure points."
-				)
+			var species: String = str(
+				order.get("animal_species", "")
+			)
+
+			match animal_type:
+
+				"Ball Python", "Corn Snake":
+					tank_advice = ( "Choose a LONG tank for full enclosure points.")
+
+				"Lizard":
+					if (
+						species == "Chameleon"
+						or animal_name in ["Rose", "Tito"]
+					):
+						tank_advice = (
+							"Choose a TALL tank for full enclosure points."
+						)
+					else:
+						tank_advice = (
+							"Either LONG or TALL tank is accepted."
+						)
+
+				"Frog":
+					if (
+						species in [
+							"Tree Frog",
+							"Red-Eyed Tree Frog"
+						]
+						or animal_name == "Jewel"
+					):
+						tank_advice = (
+							"Choose a TALL tank for full enclosure points."
+						)
+					else:
+						tank_advice = (
+							"Choose a LONG tank for full enclosure points."
+						)
+
 
 			detail_text.text = (
 				requirements

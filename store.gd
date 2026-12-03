@@ -92,8 +92,7 @@ func _ready() -> void:
 		_on_customer_waiting_changed
 	)
 
-	# Restore the yellow tutorial instructions.
-	setup_yellow_tutorial_label()
+	tutorial_label.hide()
 
 	# Restore tutorial progress.
 	update_tutorial_hint()
@@ -144,14 +143,25 @@ func _ready() -> void:
 		]
 	)
 
-	if tutorial_step == TutorialStep.RESTOCK:
-		TutorialGuide.show_once_visual(
-			self,
-			"welcome_store_visual_v2",
-			"Welcome to Co-Habitat!",
-			STORE_WELCOME_CARDS
-		)
-	
+	# Explain the game before the first tutorial objective.
+	if GameClock.get_day() == 0:
+		match tutorial_step:
+			TutorialStep.RESTOCK:
+				var opened: bool = TutorialGuide.show_once_visual(
+					self,
+					"day0_game_introduction_v1",
+					"Welcome to Co-Habitat!",
+					STORE_GAME_INTRO_CARDS,
+					"Need help? Tap the gray ? next to your money in the top-right corner to open the guide!",
+					Callable(self, "_show_day0_restock_popup"),
+					"Let's Play!"
+				)
+
+				if not opened:
+					_show_day0_restock_popup()
+
+			TutorialStep.OPEN_STORE:
+				_show_day0_open_store_popup()
 
 	# Apply the store drawing order after
 	# all customer layers have been created.
@@ -993,16 +1003,53 @@ enum TutorialStep {
 var tutorial_step: int = TutorialStep.RESTOCK
 
 
-const STORE_WELCOME_CARDS: Array[Dictionary] = [
+const STORE_GAME_INTRO_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/Shop/here_shop.png",
+		"title": "Shop",
+		"text": "Restock shelves, open the store, and help customers."
+	},
+	{
+		"icon": "res://assets/ui/Habitat/here_habitat.png",
+		"title": "Habitat",
+		"text": "Build safe, creative habitats that meet each pet's needs."
+	},
+	{
+		"icon": "res://assets/ui/Notes/here_notes.png",
+		"title": "Notes",
+		"text": "Use your Critter Notebook to discover animal clues."
+	}
+]
+
+
+const STORE_RESTOCK_CARDS: Array[Dictionary] = [
 	{
 		"icon": "res://assets/ui/restock.png",
 		"title": "Restock a shelf",
-		"text": "Tap the red ! • costs $5."
-	},
+		"text": "Tap a red ! above an empty shelf. Each restock costs $5."
+	}
+]
+
+
+const STORE_OPEN_CARDS: Array[Dictionary] = [
 	{
 		"icon": "res://assets/store/open_sign.png",
 		"title": "Open your shop",
-		"text": "Tap the door sign."
+		"text": "Great job! Tap the sign on the door to open the shop."
+	}
+]
+
+
+const STORE_EXPLORE_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/Habitat/Habitat_Selected.png",
+		"title": "Explore while you wait",
+		"text": "Check Habitat or Notes while customers arrive."
+	},
+	{
+		"icon": "res://assets/ui/buy.png",
+		"title": "Keep an eye on the shop",
+		"text": "Return when a customer is ready for help."
 	}
 ]
 
@@ -1011,10 +1058,39 @@ const STORE_CUSTOMER_CARDS: Array[Dictionary] = [
 	{
 		"icon": "res://assets/ui/buy.png",
 		"title": "A customer is ready!",
-		"text": "Tap the customer to help them."
+		"text": "Tap the green $ above the customer to help them."
 	}
 ]
 
+
+func _show_day0_restock_popup() -> void:
+	if not is_inside_tree() or tutorial_step != TutorialStep.RESTOCK:
+		return
+
+	TutorialGuide.show_once_visual(
+		self, "day0_restock_instruction_v1",
+		"Let's Stock the Shelves!", STORE_RESTOCK_CARDS
+	)
+
+
+func _show_day0_open_store_popup() -> void:
+	if not is_inside_tree() or tutorial_step != TutorialStep.OPEN_STORE:
+		return
+
+	TutorialGuide.show_once_visual(
+		self, "day0_open_shop_instruction_v1",
+		"Time to Open!", STORE_OPEN_CARDS
+	)
+
+
+func _show_day0_explore_popup() -> void:
+	if not is_inside_tree() or tutorial_step != TutorialStep.FREE_EXPLORE:
+		return
+
+	TutorialGuide.show_once_visual(
+		self, "day0_shop_open_instruction_v1",
+		"Your Shop Is Open!", STORE_EXPLORE_CARDS
+	)
 
 # ==========================================
 # DAY 0 HABITAT ORDER TUTORIAL
@@ -1536,13 +1612,6 @@ func _on_open_toggle_toggled(toggled_on: bool) -> void:
 		open_toggle.set_pressed_no_signal(false)
 		update_open_toggle_appearance()
 
-		# Give the player a friendly reminder!
-		tutorial_label.show()
-		
-		tutorial_label.text = (
-			"Restock a shelf before opening."
-		)
-
 		update_next_day_button()
 		save_store_state()
 		return
@@ -1587,6 +1656,9 @@ func _on_open_toggle_toggled(toggled_on: bool) -> void:
 
 	if toggled_on:
 		GameClock.start_clock()
+
+		if GameClock.get_day() == 0:
+			_show_day0_explore_popup()
 
 	update_tutorial_customer()
 
@@ -1829,50 +1901,28 @@ func update_balance_label() -> void:
 
 
 # ==================================================
-# YELLOW TUTORIAL INSTRUCTIONS
+# CREAM TUTORIAL OBJECTIVE CARD
 # ==================================================
 
-func setup_yellow_tutorial_label() -> void:
-
-	# Restore the label if it was deleted from the scene.
+func setup_objective_label() -> void:
 	if not is_instance_valid(tutorial_label):
-
 		tutorial_label = Label.new()
 		tutorial_label.name = "TutorialLabel"
-
-		tutorial_label.position = Vector2(150, 20)
-		tutorial_label.size = Vector2(850, 75)
-
-		tutorial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tutorial_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-
-		tutorial_label.add_theme_font_size_override(
-			"font_size", 24
-		)
-
 		add_child(tutorial_label)
 
-	# Keep the instructions yellow.
-	tutorial_label.add_theme_color_override(
-		"font_color", Color.YELLOW
-	)
+	tutorial_label.position = Vector2(195, 632)
+	tutorial_label.size = Vector2(600, 66)
 
-	tutorial_label.add_theme_color_override(
-		"font_outline_color", Color.BLACK
-	)
+	TutorialGuide.style_objective_label(tutorial_label)
 
-	tutorial_label.add_theme_constant_override(
-		"outline_size", 4
-	)
-
-	# Instructions must appear ABOVE the night overlay.
 	tutorial_label.z_as_relative = false
 	tutorial_label.z_index = 60
-
-	tutorial_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
+	
 func update_tutorial_hint() -> void:
+	# Tutorial instructions are handled by popups.
+	# Never show the old bottom objective card.
+	if is_instance_valid(tutorial_label):
+		tutorial_label.hide()
 
 	# Only show introductory objectives on Day 0.
 	if GameClock.get_day() != 0 or tutorial_customer_served:
@@ -1885,12 +1935,12 @@ func update_tutorial_hint() -> void:
 
 		TutorialStep.RESTOCK:
 			tutorial_label.text = (
-				"DAY 0: Tap a red ! to restock a shelf."
+				"Tap a red ! to restock a shelf."
 			)
 
 		TutorialStep.OPEN_STORE:
 			tutorial_label.text = (
-				"Great job! Now click the door sign to OPEN the shop."
+				"Great job! Tap the door sign to open the shop."
 			)
 
 		TutorialStep.FREE_EXPLORE:
@@ -1902,7 +1952,7 @@ func update_tutorial_hint() -> void:
 
 			elif CustomerAlerts.customer_at_counter:
 				tutorial_label.text = (
-					"A customer is here! Click the green button above them to make a sale."
+					"Customer ready! Tap the green $ above them to make a sale."
 				)
 
 			elif CustomerAlerts.customer_waiting:
@@ -1912,9 +1962,8 @@ func update_tutorial_hint() -> void:
 
 			else:
 				tutorial_label.text = (
-					"Store is open! Explore Habitat or Notebook while you wait."
+					"Shop open! Explore Habitat or Notes while you wait."
 				)
-
 
 func tutorial_shelf_restocked() -> void:
 
@@ -1928,7 +1977,9 @@ func tutorial_shelf_restocked() -> void:
 	# Every restocked shelf costs 5 in-game minutes.
 	GameClock.advance_time(5)
 
-
+	if GameClock.get_day() == 0:
+		_show_day0_open_store_popup()
+		
 # ==================================================
 # TUTORIAL SHOPPING CUSTOMER
 # ==================================================
@@ -1971,8 +2022,8 @@ func update_tutorial_customer() -> void:
 		if tutorial_customer_index == -1:
 
 			tutorial_customer_index = randi_range(
-				0,
-				TUTORIAL_CUSTOMER_NAMES.size() - 1
+				1,
+				TUTORIAL_CUSTOMER_NAMES.size() - 2
 			)
 
 			# Save who the first customer is immediately.
@@ -2057,7 +2108,7 @@ func show_waiting_customer() -> void:
 	# Choose once and save: the same character remains after scene changes.
 	if tutorial_customer_index == -1:
 		tutorial_customer_index = randi_range(
-			0, TUTORIAL_CUSTOMER_NAMES.size() - 1
+			1, TUTORIAL_CUSTOMER_NAMES.size() - 2
 		)
 		save_store_state()
 
@@ -2262,6 +2313,14 @@ func set_customer_exit_progress(progress: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# Hide the objective behind full tutorial popups.
+	if is_instance_valid(tutorial_label):
+		tutorial_label.visible = (
+			GameClock.get_day() == 0
+			and not tutorial_customer_served
+			and not has_node("TutorialVisualCard")
+		)
+		
 	update_regular_customer_visuals()
 	update_customer_patience_label()
 	_update_open_toggle_clickability()

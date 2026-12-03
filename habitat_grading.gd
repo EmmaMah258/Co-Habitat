@@ -20,6 +20,38 @@ const BUDGETS = {
 	"Frog": 9500
 }
 
+
+# ==========================================
+# RANDOM CUSTOMER BUDGET RANGES
+# Amounts are in cents.
+# ==========================================
+
+const BUDGET_RANGES = {
+	"Ball Python": [9000, 13000],
+	"Corn Snake": [8500, 12000],
+	"Lizard": [10000, 14000],
+	"Frog": [8500, 11500]
+}
+
+
+# Generate a budget in $5 increments.
+static func roll_budget(animal_type: String) -> int:
+
+	var bounds: Array = BUDGET_RANGES.get(
+		animal_type,
+		[9000, 12000]
+	)
+
+	var minimum: int = int(bounds[0])
+	var maximum: int = int(bounds[1])
+
+	var steps: int = int(
+		(maximum - minimum) / 500.0
+	)
+
+	return minimum + randi_range(0, steps) * 500
+
+
 # Different orders have different style preferences.
 const PREFERENCES = {
 	0: "Natural",
@@ -374,6 +406,7 @@ static func evaluate(order: Dictionary) -> Dictionary:
 		+ timing_score
 	)
 
+	
 	# ==========================================
 	# NEED - ANIMAL HAPPINESS / 50
 	# ==========================================
@@ -382,8 +415,25 @@ static func evaluate(order: Dictionary) -> Dictionary:
 		order.get("animal_type", "")
 	)
 
-	# Count every individual hide placed in the habitat.
-	# Identical hides count separately.
+	var species: String = str(
+		order.get("animal_species", "")
+	)
+
+	var animal_name: String = str(
+		order.get("animal_name", "")
+	)
+
+	var is_chameleon: bool = (
+		species == "Chameleon"
+		or animal_name in ["Rose", "Tito"]
+	)
+
+	var is_tree_frog: bool = (
+		species in ["Tree Frog", "Red-Eyed Tree Frog"]
+		or animal_name == "Jewel"
+	)
+
+	# Count suitable ground hides.
 	var hide_count: int = 0
 
 	for entry in entries:
@@ -394,68 +444,63 @@ static func evaluate(order: Dictionary) -> Dictionary:
 			entry.get("filename", "")
 		)
 
-		if filename.begins_with("hide_"):
+		if (
+			filename.begins_with("hide_")
+			and filename != "hide_sky.png"
+		):
 			hide_count += 1
 
-	var animal_type: String = str(
-		order.get("animal_type", "")
+	var hides_required: int = (
+		2 if animal in ["Ball Python", "Corn Snake"]
+		else 1
 	)
 
-	# Ball Pythons and Corn Snakes need two hides.
-	# Everything else only needs one.
-	var hides_required: int = 1
-
-	if animal_type == "Ball Python" or animal_type == "Corn Snake":
-		hides_required = 2
-
-	var hide: bool = (
+	var ground_hides: bool = (
 		hide_count >= hides_required
+	)
+
+	var sky_hide: bool = _has_filename(
+		entries, ["hide_sky.png"]
 	)
 
 	var water: bool = _has_filename(
 		entries,
 		["bowl_big.png", "bowl_small.png"]
 	)
-	
-	# Chameleons need a mister, not a water bowl.
-	var misting: bool = _has_filename(
-		entries,
-		["bowl_mister.png"]
+
+	var gecko_dish: bool = _has_filename(
+		entries, ["bowl_gecko.png"]
 	)
 
-	var is_chameleon: bool = (
-		str(order.get("animal_species", "")) == "Chameleon"
-		or str(order.get("animal_name", "")) in ["Rose", "Tito"]
+	var mister: bool = _has_filename(
+		entries, ["bowl_mister.png"]
 	)
 
-	# ==========================================
-	# CRESTED GECKO SPECIAL CARE
-	# ==========================================
-
-	if animal_type == "Lizard" and not is_chameleon:
-
-		# Only the Sky Hide satisfies the hide need.
-		hide = _has_filename(
-			entries,
-			["hide_sky.png"]
-		)
-
-		# Gecko dishes can provide fresh water.
-		water = _has_filename(
-			entries,
-			[
-				"bowl_big.png",
-				"bowl_small.png",
-				"bowl_gecko.png"
-			]
-		)
-
-	var heating: bool = _has_filename(
+	var heat_source: bool = _has_filename(
 		entries,
 		["heat_light.png", "heat_mat.png"]
 	)
 
-	var sticks: bool = _has_prefix(entries, "stick_")
+	var thermostat: bool = _has_filename(
+		entries, ["heat_thermostat.png"]
+	)
+
+	var controlled_heat: bool = (
+		heat_source and thermostat
+	)
+
+	var uvb: bool = _has_filename(
+		entries, ["heat_uvb.png"]
+	)
+
+	var branches: bool = _has_prefix(
+		entries, "stick_"
+	)
+
+	var vines: bool = _has_filename(
+		entries,
+		["stick_vines.png", "plant_vines.png"]
+	)
 
 	var plants: bool = (
 		_has_prefix(entries, "plant_")
@@ -466,32 +511,75 @@ static func evaluate(order: Dictionary) -> Dictionary:
 		])
 	)
 
-	var decorations: bool = _has_prefix(
-		entries, "decor_"
+	var leafy_cover: bool = _has_filename(
+		entries,
+		[
+			"decor_leaf1.png",
+			"decor_hangingPlantGreen.png",
+			"plant_pothos.png",
+			"plant_bush.png",
+			"plant_vines.png"
+		]
 	)
+
+	# ==========================================
+	# SPECIES-SPECIFIC REQUIREMENTS
+	# ==========================================
 
 	var checks: Array[bool] = []
 
 	match animal:
 
 		"Ball Python":
-			checks = [hide, water, heating]
+			checks = [
+				ground_hides,
+				water,
+				controlled_heat
+			]
 
 		"Corn Snake":
-			checks = [hide, sticks, heating]
+			checks = [
+				ground_hides,
+				branches,
+				controlled_heat,
+				water
+			]
 
 		"Lizard":
-
 			if is_chameleon:
-				checks = [plants, misting, sticks]
+				checks = [
+					plants,
+					mister,
+					branches,
+					uvb
+				]
 			else:
-				checks = [hide, plants or decorations, water]
+				checks = [
+					sky_hide,
+					branches,
+					gecko_dish
+				]
 
 		"Frog":
-			checks = [plants and hide, water, decorations]
+			if is_tree_frog:
+				checks = [
+					plants and leafy_cover,
+					mister,
+					vines
+				]
+			else:
+				checks = [
+					ground_hides,
+					water,
+					plants
+				]
 
 		_:
-			checks = [hide, water, heating]
+			checks = [
+				ground_hides,
+				water,
+				controlled_heat
+			]
 
 	var met: int = 0
 
@@ -499,13 +587,16 @@ static func evaluate(order: Dictionary) -> Dictionary:
 		if good:
 			met += 1
 
-	var care_score: int = met * 10
+	# Three or four requirements still total 30.
+	var care_score: int = roundi(
+		30.0 * float(met)
+		/ float(checks.size())
+	)
 
 	# ==========================================
 	# CORRECT ENCLOSURE TYPE
 	# ==========================================
 
-	var tank_score: int = 0
 	var required_tank: String = "long"
 
 	match animal:
@@ -514,33 +605,37 @@ static func evaluate(order: Dictionary) -> Dictionary:
 			required_tank = "long"
 
 		"Lizard":
-			# Crested Geckos and Chameleons
-			# both need vertical climbing space.
-			required_tank = "tall"
+			required_tank = (
+				"tall" if is_chameleon else "either"
+			)
 
 		"Frog":
-			var species: String = str(
-				order.get("animal_species", "")
+			required_tank = (
+				"tall" if is_tree_frog else "long"
 			)
 
-			var animal_name: String = str(
-				order.get("animal_name", "")
-			)
+	var tank_correct: bool = false
 
-			if species == "Tree Frog" or animal_name == "Jewel":
-				required_tank = "tall"
-			else:
-				required_tank = "long"
+	if required_tank == "either":
+		tank_correct = tank in ["long", "tall"]
+	else:
+		tank_correct = tank == required_tank
 
-	# Award tank points only for the correct type.
-	if tank == required_tank:
-		tank_score = 10
+	var tank_score: int = (
+		10 if tank_correct else 0
+	)
 
+	# ==========================================
+	# SUBSTRATE AND USABLE SPACE
+	# ==========================================
 
-	var floor_total: int = tank_width * tank_depth
+	var floor_total: int = (
+		tank_width * tank_depth
+	)
 
 	var free_ratio: float = clampf(
-		1.0 - float(floor_cells.size()) / float(floor_total),
+		1.0 - float(floor_cells.size())
+		/ float(floor_total),
 		0.0,
 		1.0
 	)
@@ -556,8 +651,6 @@ static func evaluate(order: Dictionary) -> Dictionary:
 		+ (5 if substrate else 0)
 		+ space_score
 	)
-
-	
 
 	# ==========================================
 	# CUSTOMER-SPECIFIC COLOR SCORING / 7
@@ -804,11 +897,13 @@ static func evaluate(order: Dictionary) -> Dictionary:
 
 	var total: int = want + need + style
 
-	# Missing care requirements limit the grade.
-	if met == 2:
+	var missing_care: int = checks.size() - met
+
+	if missing_care == 1:
 		total = mini(total, 79)
-	elif met <= 1:
+	elif missing_care >= 2:
 		total = mini(total, 59)
+
 
 	var grade: String = "F"
 
@@ -902,6 +997,8 @@ static func evaluate(order: Dictionary) -> Dictionary:
 		"hides_required": hides_required,
 		"substrate": substrate,
 		"tank": tank,
+		"required_tank": required_tank,
+		"tank_correct": tank_correct,
 		"free_ratio": free_ratio,
 		"style_hint": style_hint,
 		"item_count": entries.size()

@@ -1867,13 +1867,14 @@ func _on_variant_button_4_pressed() -> void:
 # RECOMMENDED ITEMS - ONLY AFTER READING CLUES
 # ==================================================
 
-func _is_recommended_item(filename: String) -> bool:
+func _is_recommended_item(
+	filename: String
+) -> bool:
 
 	var request: Dictionary = (
 		HabitatRequests.get_active_request()
 	)
 
-	# No current habitat means no recommendations.
 	if request.is_empty():
 		return false
 
@@ -1885,9 +1886,9 @@ func _is_recommended_item(filename: String) -> bool:
 		request.get("animal_name", "")
 	)
 
-	# Match the item to one of the three
-	# animal-care requirements.
-	var requirement_index: int = -1
+	var species: String = str(
+		request.get("animal_species", "")
+	)
 
 	var ground_hide: bool = (
 		filename.begins_with("hide_")
@@ -1899,108 +1900,111 @@ func _is_recommended_item(filename: String) -> bool:
 		"bowl_small.png"
 	]
 
-	var plant: bool = filename.begins_with("plant_")
-	var decoration: bool = filename.begins_with("decor_")
+	var heat_equipment: bool = filename in [
+		"heat_light.png",
+		"heat_mat.png",
+		"heat_thermostat.png"
+	]
+
+	var plant: bool = (
+		filename.begins_with("plant_")
+		or filename in [
+			"decor_hangingPlantGreen.png",
+			"decor_orchid.png",
+			"decor_stickyPlant_OB.png"
+		]
+	)
+
+	var leafy_cover: bool = filename in [
+		"decor_leaf1.png",
+		"decor_hangingPlantGreen.png",
+		"plant_pothos.png",
+		"plant_bush.png",
+		"plant_vines.png"
+	]
+
+	var branch: bool = (
+		filename.begins_with("stick_")
+	)
+
+	var vine: bool = filename in [
+		"stick_vines.png",
+		"plant_vines.png"
+	]
+
+	var requirement_index: int = -1
 
 	match animal_type:
 
-		# ======================================
-		# BALL PYTHON
-		# ======================================
-
 		"Ball Python":
-
 			if ground_hide:
 				requirement_index = 0
-
 			elif water_bowl:
 				requirement_index = 1
-
-			elif filename in ["heat_light.png", "heat_mat.png"]:
+			elif heat_equipment:
 				requirement_index = 2
-
-		# ======================================
-		# CORN SNAKE
-		# ======================================
 
 		"Corn Snake":
-
 			if ground_hide:
 				requirement_index = 0
-
-			elif filename in [
-				"stick_bound.png",
-				"stick_brown.png",
-				"stick_gray.png"
-			]:
+			elif branch:
 				requirement_index = 1
-
-			elif filename in ["heat_light.png", "heat_mat.png"]:
+			elif heat_equipment:
 				requirement_index = 2
-
-		# ======================================
-		# LIZARDS
-		# ======================================
+			elif water_bowl:
+				requirement_index = 3
 
 		"Lizard":
-
-			# Chameleons have different needs.
-			if animal_name in ["Rose", "Tito"]:
-
+			if (
+				species == "Chameleon"
+				or animal_name in ["Rose", "Tito"]
+			):
 				if plant:
 					requirement_index = 0
-
 				elif filename == "bowl_mister.png":
 					requirement_index = 1
-
-				elif filename.begins_with("stick_"):
+				elif branch:
 					requirement_index = 2
+				elif filename == "heat_uvb.png":
+					requirement_index = 3
 
-			# Crested geckos
 			else:
-
-				# Only Sky Hide is recommended for shelter.
 				if filename == "hide_sky.png":
 					requirement_index = 0
-
-				elif plant or decoration:
+				elif branch:
 					requirement_index = 1
-
-				# Gecko dish or ordinary water bowl.
-				elif (
-					filename == "bowl_gecko.png"
-					or water_bowl
-				):
+				elif filename == "bowl_gecko.png":
 					requirement_index = 2
 
-
-		# ======================================
-		# FROGS
-		# ======================================
-
 		"Frog":
+			if (
+				species in [
+					"Tree Frog", "Red-Eyed Tree Frog"
+				]
+				or animal_name == "Jewel"
+			):
+				if plant or leafy_cover:
+					requirement_index = 0
+				elif filename == "bowl_mister.png":
+					requirement_index = 1
+				elif vine:
+					requirement_index = 2
 
-			if plant or ground_hide:
-				requirement_index = 0
+			else:
+				if ground_hide:
+					requirement_index = 0
+				elif water_bowl:
+					requirement_index = 1
+				elif plant:
+					requirement_index = 2
 
-			elif water_bowl:
-				requirement_index = 1
-
-			elif decoration:
-				requirement_index = 2
-
-	# This item is not a recommended item.
 	if requirement_index == -1:
 		return false
 
-	# Only display the star after the player
-	# has CLICKED and REVEALED the matching
-	# Notebook clue.
 	return HabitatRequests.is_order_requirement_known(
 		request,
 		requirement_index
 	)
-
 
 # ==================================================
 # COLOR PALETTE ICON

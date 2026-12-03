@@ -116,15 +116,17 @@ func show_once_visual(
 	explanation_key: String,
 	heading: String,
 	steps: Array[Dictionary],
-	footer: String = ""
-) -> void:
+	footer: String = "",
+	on_closed: Callable = Callable(),
+	button_text: String = ""
+) -> bool:
 
 	if GameClock.get_day() != 0:
-		return
+		return false
 
-	show_once_any_day_visual(
+	return show_once_any_day_visual(
 		screen, explanation_key, heading,
-		steps, footer
+		steps, footer, on_closed, button_text
 	)
 
 
@@ -133,24 +135,29 @@ func show_once_any_day_visual(
 	explanation_key: String,
 	heading: String,
 	steps: Array[Dictionary],
-	footer: String = ""
-) -> void:
+	footer: String = "",
+	on_closed: Callable = Callable(),
+	button_text: String = ""
+) -> bool:
 
 	if not is_instance_valid(screen):
-		return
+		return false
 
 	if not screen.is_inside_tree():
-		return
+		return false
 
 	if _has_seen(explanation_key):
-		return
+		return false
 
-	_remember_seen(explanation_key)
-
-	show_visual(
-		screen, heading, steps, footer
+	var opened: bool = show_visual(
+		screen, heading, steps, footer,
+		on_closed, button_text
 	)
 
+	if opened:
+		_remember_seen(explanation_key)
+
+	return opened
 
 # ==========================================
 # CREATE VISUAL TUTORIAL POPUP
@@ -483,7 +490,7 @@ func show_visual(
 
 	done.text = (
 		confirm_label
-		if on_confirm.is_valid()
+		if confirm_label != ""
 		else "Got it!"
 	)
 
@@ -683,7 +690,33 @@ func _style_button(
 		"font_pressed_color", INK
 	)
 
+# ==========================================
+# SMALL CREAM OBJECTIVE CARDS
+# ==========================================
 
+func style_objective_label(label: Label) -> void:
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_color_override("font_color", INK)
+
+	# IMPORTANT: clear the old yellow tutorial styling
+	label.remove_theme_color_override("font_outline_color")
+	label.remove_theme_color_override("font_shadow_color")
+	label.remove_theme_constant_override("outline_size")
+	label.remove_theme_constant_override("shadow_offset_x")
+	label.remove_theme_constant_override("shadow_offset_y")
+
+	var style := _make_style(CREAM, INK, 12, 2, 3)
+	style.content_margin_left = 14.0
+	style.content_margin_right = 14.0
+	style.content_margin_top = 7.0
+	style.content_margin_bottom = 7.0
+	label.add_theme_stylebox_override("normal", style)
+	
 # ==========================================
 # HELP BUTTONS
 # ==========================================

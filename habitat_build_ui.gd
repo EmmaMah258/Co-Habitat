@@ -15,6 +15,22 @@ var SAVE_PATH: String:
 
 const SUBSTRATE_COST_CENTS: int = 2000
 
+const DAY0_OPEN_TANK_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/hint.png",
+		"title": "Open the habitat",
+		"text": "Tap the glass to open the tank."
+	}
+]
+
+const DAY0_ADD_SUBSTRATE_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/restock.png",
+		"title": "Add substrate",
+		"text": "Tap the red ! to add substrate."
+	}
+]
+
 const HABITAT_ITEMS_SCRIPT = preload(
 	"res://habitat_items.gd"
 )
@@ -233,6 +249,8 @@ func start(screen: Control) -> void:
 			SceneManager.pending_habitat_item.clear()
 
 	refresh()
+	
+	call_deferred("_show_day0_open_tank_popup")
 
 # ==================================================
 # SEPARATE HABITAT ARTWORK LAYERS
@@ -351,33 +369,14 @@ func _create_ui() -> void:
 	)
 
 
-	# Small instruction along the bottom.
+		# Cream objective card instead of yellow text.
 	hint_label = Label.new()
-	hint_label.position = Vector2(225, 606)
-	hint_label.size = Vector2(830, 42)
+	hint_label.position = Vector2(220, 592)
+	hint_label.size = Vector2(840, 64)
 
-	hint_label.horizontal_alignment = (
-		HORIZONTAL_ALIGNMENT_CENTER
-	)
-
+	TutorialGuide.style_objective_label(hint_label)
 	hint_label.add_theme_font_size_override(
-		"font_size", 21
-	)
-
-	hint_label.add_theme_color_override(
-		"font_color", Color("#ffe891")
-	)
-
-	hint_label.add_theme_color_override(
-		"font_outline_color", Color.BLACK
-	)
-
-	hint_label.add_theme_constant_override(
-		"outline_size", 5
-	)
-
-	hint_label.mouse_filter = (
-		Control.MOUSE_FILTER_IGNORE
+		"font_size", 17
 	)
 
 	add_child(hint_label)
@@ -864,26 +863,46 @@ func refresh() -> void:
 
 	if is_flipped:
 		_update_grid_ui()
-
-	elif not is_open:
-		hint_label.text = (
-			"Click the tank to open it."
-			if not has_substrate
-			else "Click the tank to open it, or Flip to build."
-		)
-
-	elif not has_substrate:
-		hint_label.text = (
-			"Click Restock to add substrate."
-		)
-
 	else:
-		hint_label.text = (
-			"Ready to build! Click Flip."
-		)
+		hint_label.hide()
 		
 	queue_redraw()
 
+func _is_day0_habitat_tutorial() -> bool:
+	var request: Dictionary = HabitatRequests.get_active_request()
+
+	return (
+		not request.is_empty()
+		and int(request.get("day", -1)) == 0
+	)
+
+func _show_day0_open_tank_popup() -> void:
+	if not _is_day0_habitat_tutorial():
+		return
+
+	if is_open or is_flipped or has_substrate:
+		return
+
+	TutorialGuide.show_once_any_day_visual(
+		habitat_screen,
+		"day0_open_tank_popup_v1",
+		"Let's Build Toni's Habitat!",
+		DAY0_OPEN_TANK_CARDS
+	)
+
+func _show_day0_add_substrate_popup() -> void:
+	if not _is_day0_habitat_tutorial():
+		return
+
+	if not is_open or has_substrate or is_flipped:
+		return
+
+	TutorialGuide.show_once_any_day_visual(
+		habitat_screen,
+		"day0_add_substrate_popup_v1",
+		"Add Substrate",
+		DAY0_ADD_SUBSTRATE_CARDS
+	)
 
 # ==================================================
 # OPEN / CLOSE ENCLOSURE
@@ -901,6 +920,9 @@ func _on_tank_clicked() -> void:
 	SoundPlayer.play_habitat_click()
 
 	refresh()
+
+	if is_open and not has_substrate:
+		call_deferred("_show_day0_add_substrate_popup")
 
 
 
@@ -1420,6 +1442,7 @@ func _update_grid_ui() -> void:
 	)
 
 	if has_selected_item:
+		hint_label.show()
 
 		var item: Dictionary = placed_items[
 			selected_placed_item_index
@@ -1431,19 +1454,17 @@ func _update_grid_ui() -> void:
 		)
 
 	elif not SceneManager.pending_habitat_item.is_empty():
+		hint_label.show()
 
 		hint_label.text = (
 			"Click a grid square to place your new item."
 		)
 
 	elif selected_cell.x < 0:
-
-		hint_label.text = (
-			"Click Items or Inventory to to start decorating."
-		)
+		hint_label.hide()
 
 	else:
-
+		hint_label.show()
 		hint_label.text = (
 			"Selected: Width %d, Depth %d, Height %d"
 			% [

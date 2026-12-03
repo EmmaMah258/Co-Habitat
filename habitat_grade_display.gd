@@ -558,9 +558,13 @@ func _show_category(category: String) -> void:
 			detail_title.add_theme_color_override(
 				"font_color", Color("#147DAB")
 			)
+		
 			var clues: Array[String] = HabitatRequests.get_order_clues({
-				"animal_type": str(report.get("animal_type", ""))
+				"animal_type": str(report.get("animal_type", "")),
+				"animal_name": str(report.get("animal_name", "")),
+				"animal_species": str(report.get("animal_species", ""))
 			})
+
 			var checks: Array = report.get("care_checks", [])
 			var result_text: String = ""
 			for i in range(mini(clues.size(), checks.size())):

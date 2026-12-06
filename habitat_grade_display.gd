@@ -44,6 +44,27 @@ var SAVE_PATH: String:
 
 const INK: Color = Color("#29201C")
 
+const FIRST_GRADE_TUTORIAL_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/care_icons.png",
+		"icon_region": Rect2(211, 230, 243, 244),
+		"title": "WANT - 30 points",
+		"text": "Meet your customer's preferences and stay within their budget."
+	},
+	{
+		"icon": "res://assets/ui/care_icons.png",
+		"icon_region": Rect2(515, 230, 243, 244),
+		"title": "NEED - 50 points",
+		"text": "Meet your animal's care requirements to keep them happy and healthy."
+	},
+	{
+		"icon": "res://assets/ui/care_icons.png",
+		"icon_region": Rect2(819, 230, 243, 244),
+		"title": "STYLE - 20 points",
+		"text": "Create an appealing habitat with coordinated colors and decorations."
+	}
+]
+
 var report: Dictionary = {}
 var preview_mode: bool = false
 var gallery_mode: bool = false
@@ -78,6 +99,32 @@ func show_report(
 	_build_screen()
 	_show_category("want")
 
+	# Explain the grading system on the first
+	# completed habitat, never on gallery previews.
+	if not preview_mode and not gallery_mode:
+		call_deferred("_show_first_grade_tutorial")
+
+# ==================================================
+# FIRST COMPLETED HABITAT GRADE TUTORIAL
+# ==================================================
+
+func _show_first_grade_tutorial() -> void:
+	if not is_inside_tree():
+		return
+
+	# Only explain actual completed results.
+	if preview_mode or gallery_mode:
+		return
+
+	TutorialGuide.show_once_any_day_visual(
+		self,
+		"first_habitat_grade_tutorial_v1",
+		"Your Habitat Grade!",
+		FIRST_GRADE_TUTORIAL_CARDS,
+		"100 points possible! Tap WANT, NEED, or STYLE to explore your results.",
+		Callable(),
+		"See My Results!"
+	)
 
 # ==================================================
 # BASIC SCREEN ELEMENTS

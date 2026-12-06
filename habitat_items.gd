@@ -101,6 +101,51 @@ Palette icon = more color choices
 All sizes are measured in grid squares."""
 
 # ==================================================
+# DAY 0 - TONI'S FIRST HIDE TUTORIAL
+# ==================================================
+
+const TONI_HIDE_STARS_KEY := "toni_hides_stars_v1"
+const TONI_HIDE_BUY_KEY := "toni_hides_buy_v1"
+const TONI_HIDE_PLACE_KEY := "toni_hides_place_v1"
+
+
+const TONI_HIDE_STARS_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/Notes/clueButtons/hide_clue.png",
+		"title": "Look for the stars!",
+		"text": "A star means an item is recommended for your pet. Toni's ground hides should have stars, but the Sky Hide won't."
+	},
+	{
+		"icon": "res://assets/ui/Notes/clueButtons/hide_clue_discovered.png",
+		"title": "Don't see any stars?",
+		"text": "Open Notes and reveal Toni's hide clue. Then return to Habitat and open Items again."
+	}
+]
+
+
+const TONI_HIDE_BUY_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/buy.png",
+		"title": "Choose a hide!",
+		"text": "Toni needs two ground hides. Select a hide marked with a star, then tap Buy to purchase it."
+	}
+]
+
+
+const TONI_HIDE_PLACE_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/buy.png",
+		"title": "Place from the shop",
+		"text": "Tap Place to return to the building grid with your purchased hide."
+	},
+	{
+		"icon": "res://assets/ui/hint.png",
+		"title": "Or use Inventory!",
+		"text": "Return to Habitat and open Inventory. Tap Place for one item, or Place All when you own multiple copies."
+	}
+]
+
+# ==================================================
 # AVAILABLE HABITAT ITEMS
 # ==================================================
 
@@ -906,12 +951,17 @@ func _ready() -> void:
 		ITEM_SHOP_HELP_TEXT
 	)
 
-	TutorialGuide.show_once_any_day(
-		self,
-		"habitat_items_legend",
-		"Welcome to the Item Shop!",
-		ITEM_SHOP_HELP_TEXT
-	)
+	# Guide Toni's first hide purchase step by step.
+	# Other orders keep the existing Item Shop welcome.
+	if _toni_hide_tutorial_active():
+		call_deferred("_start_toni_hide_tutorial")
+	else:
+		TutorialGuide.show_once_any_day(
+			self,
+			"habitat_items_legend",
+			"Welcome to the Item Shop!",
+			ITEM_SHOP_HELP_TEXT
+		)
 
 	update_balance_label()
 
@@ -938,7 +988,127 @@ func _ready() -> void:
 		CustomerAlerts.customer_waiting
 	)
 
+# ==================================================
+# TONI'S GUIDED HIDE TUTORIAL
+# ==================================================
 
+func _toni_hide_tutorial_active() -> bool:
+	var request: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	return (
+		not request.is_empty()
+		and int(request.get("day", -1)) == 0
+		and str(request.get("animal_type", "")) == "Ball Python"
+	)
+
+
+# If another popup is open, retry after it closes.
+func _retry_toni_popup(callback: Callable) -> bool:
+	var active_popup: Node = get_node_or_null(
+		"TutorialVisualCard"
+	)
+
+	if active_popup == null:
+		return false
+
+	if not active_popup.tree_exited.is_connected(callback):
+		active_popup.tree_exited.connect(
+			callback,
+			CONNECT_ONE_SHOT | CONNECT_DEFERRED
+		)
+
+	return true
+
+
+# STEP 1: Explain recommendation stars.
+func _start_toni_hide_tutorial() -> void:
+	if not _toni_hide_tutorial_active():
+		return
+
+	# Already explained stars? Check the next step.
+	if TutorialGuide._has_seen(TONI_HIDE_STARS_KEY):
+		_show_toni_hide_buy_tip()
+		return
+
+	if _retry_toni_popup(
+		Callable(self, "_start_toni_hide_tutorial")
+	):
+		return
+
+	# Open Hides automatically for the first lesson.
+	if current_category != 0:
+		_show_category(0)
+
+	TutorialGuide.show_once_any_day_visual(
+		self,
+		TONI_HIDE_STARS_KEY,
+		"Recommended Hides",
+		TONI_HIDE_STARS_CARDS,
+		"",
+		Callable(self, "_show_toni_hide_buy_tip")
+	)
+
+
+# STEP 2: Wait until the hide clue is revealed.
+func _show_toni_hide_buy_tip() -> void:
+	if not _toni_hide_tutorial_active():
+		return
+
+	if not TutorialGuide._has_seen(TONI_HIDE_STARS_KEY):
+		return
+
+	# Don't repeat completed steps.
+	if TutorialGuide._has_seen(TONI_HIDE_BUY_KEY):
+		return
+
+	# The player must actually reveal Toni's
+	# first Notebook clue.
+	if not NotebookClues.is_revealed("python", 0):
+		return
+
+	# Confirm the star recommendation is unlocked.
+	if not _is_recommended_item("hide_box.png"):
+		return
+
+	if _retry_toni_popup(
+		Callable(self, "_show_toni_hide_buy_tip")
+	):
+		return
+
+	# Bring the player back to Hides.
+	if current_category != 0:
+		_show_category(0)
+
+	TutorialGuide.show_once_any_day_visual(
+		self,
+		TONI_HIDE_BUY_KEY,
+		"Let's Buy a Hide!",
+		TONI_HIDE_BUY_CARDS
+	)
+
+
+# STEP 3: Explain placement after a successful purchase.
+func _show_toni_hide_place_tip() -> void:
+	if not _toni_hide_tutorial_active():
+		return
+
+	if not TutorialGuide._has_seen(TONI_HIDE_BUY_KEY):
+		return
+
+	if _retry_toni_popup(
+		Callable(self, "_show_toni_hide_place_tip")
+	):
+		return
+
+	TutorialGuide.show_once_any_day_visual(
+		self,
+		TONI_HIDE_PLACE_KEY,
+		"Hide Purchased!",
+		TONI_HIDE_PLACE_CARDS
+	)
+	
 # ==================================================
 # CATEGORY SELECTION
 # ==================================================
@@ -2323,7 +2493,16 @@ func _on_buy_button_pressed() -> void:
 	)
 	
 	SoundPlayer.play_cash()
-
+	
+	# First successful recommended-hide purchase.
+	if (
+		_toni_hide_tutorial_active()
+		and current_category == 0
+		and _is_recommended_item(filename)
+		and TutorialGuide._has_seen(TONI_HIDE_BUY_KEY)
+		and not TutorialGuide._has_seen(TONI_HIDE_PLACE_KEY)
+	):
+		call_deferred("_show_toni_hide_place_tip")
 
 
 # ==================================================

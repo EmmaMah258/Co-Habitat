@@ -31,6 +31,91 @@ const DAY0_ADD_SUBSTRATE_CARDS: Array[Dictionary] = [
 	}
 ]
 
+const DAY0_FLIP_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/Habitat/Flip_Selected.png",
+		"title": "Flip your habitat",
+		"text": "Tap Flip at the bottom of the screen to open the building grid."
+	}
+]
+
+const DAY0_ITEMS_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/Habitat/Items_Selected.png",
+		"title": "Choose your decorations",
+		"text": "Tap Items to shop for habitat supplies. Use Inventory for items you already own."
+	}
+]
+
+const DAY0_PLACE_HIDE_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/Notes/clueButtons/hide_clue_discovered.png",
+		"title": "Place your hide",
+		"text": "Tap a valid empty spot on the grid to place your hide. You can select it later to move it or return it to Inventory!"
+	}
+]
+
+
+const DAY0_FIRST_HIDE_DONE_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/Notes/clueButtons/hide_clue_discovered.png",
+		"title": "One hide down!",
+		"text": "Toni needs two ground hides to feel safe and secure. You've placed your first one!"
+	},
+	{
+		"icon": "res://assets/ui/Notes/clueButtons/hide_clue.png",
+		"title": "Add another hide",
+		"text": "Try purchasing or placing one more ground hide. You can use the same kind or choose something different!"
+	}
+]
+
+const DAY0_CHECK_BUILD_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/Notes/clueButtons/hide_clue_discovered.png",
+		"title": "Two hides placed!",
+		"text": "Great job! Toni now has two ground hides to help him feel safe and secure."
+	},
+	{
+		"icon": "res://assets/ui/hint.png",
+		"title": "Check your progress",
+		"text": "Tap Check Build to see how well your habitat meets Toni's needs and the customer's wants. You can keep decorating and check again!"
+	}
+]
+
+const FIRST_CHECK_BUILD_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/care_icons.png",
+		"icon_region": Rect2(211, 230, 243, 244),
+		"title": "WANT - Customer Happiness",
+		"text": "Review the customer's budget, habitat value, and preferred style."
+	},
+	{
+		"icon": "res://assets/ui/care_icons.png",
+		"icon_region": Rect2(515, 230, 243, 244),
+		"title": "NEED - Animal Happiness",
+		"text": "See which care requirements are met or missing. If you see ???, visit Notes to discover that clue!"
+	},
+	{
+		"icon": "res://assets/ui/care_icons.png",
+		"icon_region": Rect2(819, 230, 243, 244),
+		"title": "STYLE - Design Appeal",
+		"text": "Get decorating tips! Your style score and final grade stay hidden until you submit."
+	}
+]
+
+const FIRST_HABITAT_DEADLINE_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/Notes/clueButtons/hide_clue_discovered.png",
+		"title": "No Need to Rush!",
+		"text": "You don't have to submit a habitat the day you receive it! Keep helping customers to discover more clues before finishing."
+	},
+	{
+		"icon": "res://assets/ui/next_day.png",
+		"title": "You Have 3 Days!",
+		"text": "The day you accept an order counts as Day 1. If it's unfinished at the end of the third day, it will be submitted automatically!"
+	}
+]
+
 const HABITAT_ITEMS_SCRIPT = preload(
 	"res://habitat_items.gd"
 )
@@ -54,6 +139,7 @@ var return_all_dialog: ConfirmationDialog
 # keep feeding the next copy back into placement.
 var batch_place_template: Dictionary = {}
 var batch_place_remaining: int = 0
+
 # ==================================================
 # SPECIAL PLACEMENT RULES
 # ==================================================
@@ -170,8 +256,11 @@ var tank_click_area: Button
 var substrate_button: TextureButton
 var flip_button: Button
 var items_button: Button
+var flip_hover_image: TextureRect
+var items_hover_image: TextureRect
 
 var hint_label: Label
+var _last_hint_text: String = ""
 var layer_label: Label
 
 var layer_up_button: Button
@@ -249,8 +338,138 @@ func start(screen: Control) -> void:
 			SceneManager.pending_habitat_item.clear()
 
 	refresh()
-	
+
 	call_deferred("_show_day0_open_tank_popup")
+	call_deferred("_show_day0_flip_popup")
+	call_deferred("_show_day0_items_popup")
+	call_deferred("_show_day0_place_hide_popup")
+	call_deferred("_show_day0_check_build_popup")
+
+# ==================================================
+# COMPACT HABITAT NOTIFICATIONS
+# ==================================================
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(hint_label):
+		return
+
+	# Only resize when the message changes.
+	if hint_label.text == _last_hint_text:
+		return
+
+	_last_hint_text = hint_label.text
+	_resize_hint_label()
+
+
+func _resize_hint_label() -> void:
+	if not is_instance_valid(hint_label):
+		return
+
+	if hint_label.text.is_empty():
+		return
+
+	var font: Font = hint_label.get_theme_font("font")
+	var font_size: int = hint_label.get_theme_font_size(
+		"font_size"
+	)
+
+	var style: StyleBox = hint_label.get_theme_stylebox(
+		"normal"
+	)
+
+	# Stop Godot from automatically changing the
+	# label height when its width changes.
+	# We'll handle line wrapping ourselves.
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+
+	var padding_x: float = (
+		style.get_content_margin(SIDE_LEFT)
+		+ style.get_content_margin(SIDE_RIGHT)
+	)
+
+	var padding_y: float = (
+		style.get_content_margin(SIDE_TOP)
+		+ style.get_content_margin(SIDE_BOTTOM)
+	)
+
+	# Start with the original message.
+	var message: String = hint_label.text.replace(
+		"\n", " "
+	)
+
+	# Manually wrap messages that are too long.
+	var max_text_width: float = 600.0
+
+	var lines: PackedStringArray = []
+	var current_line: String = ""
+
+	for word in message.split(" ", false):
+
+		var candidate: String = (
+			word
+			if current_line.is_empty()
+			else current_line + " " + word
+		)
+
+		var candidate_width: float = font.get_string_size(
+			candidate,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			font_size
+		).x
+
+		if (
+			not current_line.is_empty()
+			and candidate_width > max_text_width
+		):
+			lines.append(current_line)
+			current_line = word
+		else:
+			current_line = candidate
+
+	if not current_line.is_empty():
+		lines.append(current_line)
+
+	var wrapped_text: String = "\n".join(lines)
+
+	# Apply our own line breaks instead of autowrap.
+	hint_label.text = wrapped_text
+
+	# Remember the final text so _process()
+	# doesn't resize it again unnecessarily.
+	_last_hint_text = wrapped_text
+
+	# Measure the finished text.
+	var text_size: Vector2 = font.get_multiline_string_size(
+		wrapped_text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		font_size
+	)
+
+	var box_width: float = clampf(
+		text_size.x + padding_x + 16.0,
+		200.0,
+		680.0
+	)
+
+	var box_height: float = maxf(
+		34.0,
+		text_size.y + padding_y + 6.0
+	)
+
+	# Apply a consistent size.
+	hint_label.size = Vector2(
+		ceilf(box_width),
+		ceilf(box_height)
+	)
+
+	# Center above the bottom gray bar.
+	# Move notifications down 10 pixels.
+	hint_label.position = Vector2(
+		640.0 - hint_label.size.x / 2.0,
+		648.0 - hint_label.size.y
+	)
 
 # ==================================================
 # SEPARATE HABITAT ARTWORK LAYERS
@@ -330,6 +549,34 @@ func _create_ui() -> void:
 		_on_items_pressed
 	)
 
+	# Selected artwork for the Flip button.
+	flip_hover_image = _make_button_hover(
+		preload("res://assets/ui/Habitat/Flip_Selected.png")
+	)
+
+	# Selected artwork for the Items button.
+	# Small horizontal correction to align with the
+	# artwork in habitat_interface.png.
+	items_hover_image = _make_button_hover(
+		preload("res://assets/ui/Habitat/Items_Selected.png"),
+		Vector2(23, 0)
+	)
+
+	flip_button.mouse_entered.connect(
+		flip_hover_image.show
+	)
+
+	flip_button.mouse_exited.connect(
+		flip_hover_image.hide
+	)
+
+	items_button.mouse_entered.connect(
+		items_hover_image.show
+	)
+
+	items_button.mouse_exited.connect(
+		items_hover_image.hide
+	)
 	
 	# ==================================================
 	# SUBSTRATE RESTOCK BUTTON
@@ -369,14 +616,30 @@ func _create_ui() -> void:
 	)
 
 
-		# Cream objective card instead of yellow text.
+	# Compact cream notification card.
 	hint_label = Label.new()
-	hint_label.position = Vector2(220, 592)
-	hint_label.size = Vector2(840, 64)
+	hint_label.position = Vector2(440, 612)
+	hint_label.size = Vector2(400, 40)
 
 	TutorialGuide.style_objective_label(hint_label)
+
+	# Compact padding for Habitat Builder messages.
+	var hint_style: StyleBoxFlat = (
+		hint_label.get_theme_stylebox("normal").duplicate()
+		as StyleBoxFlat
+	)
+
+	hint_style.content_margin_left = 12.0
+	hint_style.content_margin_right = 12.0
+	hint_style.content_margin_top = 4.0
+	hint_style.content_margin_bottom = 4.0
+
+	hint_label.add_theme_stylebox_override(
+		"normal", hint_style
+	)
+
 	hint_label.add_theme_font_size_override(
-		"font_size", 17
+		"font_size", 16
 	)
 
 	add_child(hint_label)
@@ -666,6 +929,26 @@ func _create_ui() -> void:
 		_purchase_substrate
 	)
 
+func _make_button_hover(
+	texture: Texture2D,
+	offset: Vector2 = Vector2.ZERO
+) -> TextureRect:
+
+	var hover := TextureRect.new()
+
+	hover.texture = texture
+	hover.position = offset
+	hover.size = Vector2(1280, 720)
+
+	hover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	hover.hide()
+
+	# Draw over the interface artwork, without blocking clicks.
+	habitat_screen.get_node("HabitatInterface").add_child(hover)
+
+	return hover
 
 func _make_click_area(area: Rect2) -> Button:
 	var button := Button.new()
@@ -876,20 +1159,49 @@ func _is_day0_habitat_tutorial() -> bool:
 		and int(request.get("day", -1)) == 0
 	)
 
+func _retry_after_popup_closes(callback: Callable) -> bool:
+	if not is_instance_valid(habitat_screen):
+		return false
+
+	var active_popup: Node = habitat_screen.get_node_or_null(
+		"TutorialVisualCard"
+	)
+
+	if active_popup == null:
+		return false
+
+	if not active_popup.tree_exited.is_connected(callback):
+		active_popup.tree_exited.connect(
+			callback,
+			CONNECT_ONE_SHOT | CONNECT_DEFERRED
+		)
+
+	return true
+	
 func _show_day0_open_tank_popup() -> void:
 	if not _is_day0_habitat_tutorial():
 		return
 
+	# Only show after choosing an enclosure.
+	if not visible or tank_type not in ["long", "tall"]:
+		return
+
+	# Only before opening the tank or adding substrate.
 	if is_open or is_flipped or has_substrate:
 		return
 
+	if _retry_after_popup_closes(
+		Callable(self, "_show_day0_open_tank_popup")
+	):
+		return
+		
 	TutorialGuide.show_once_any_day_visual(
 		habitat_screen,
-		"day0_open_tank_popup_v1",
+		"day0_open_tank_popup_v2",
 		"Let's Build Toni's Habitat!",
 		DAY0_OPEN_TANK_CARDS
 	)
-
+	
 func _show_day0_add_substrate_popup() -> void:
 	if not _is_day0_habitat_tutorial():
 		return
@@ -897,11 +1209,192 @@ func _show_day0_add_substrate_popup() -> void:
 	if not is_open or has_substrate or is_flipped:
 		return
 
+	if _retry_after_popup_closes(
+		Callable(self, "_show_day0_add_substrate_popup")
+	):
+		return
+		
 	TutorialGuide.show_once_any_day_visual(
 		habitat_screen,
 		"day0_add_substrate_popup_v1",
 		"Add Substrate",
 		DAY0_ADD_SUBSTRATE_CARDS
+	)
+	
+func _show_day0_flip_popup() -> void:
+	if not _is_day0_habitat_tutorial():
+		return
+
+	if not has_substrate or is_flipped:
+		return
+
+	if _retry_after_popup_closes(
+		Callable(self, "_show_day0_flip_popup")
+	):
+		return
+		
+	TutorialGuide.show_once_any_day_visual(
+		habitat_screen,
+		"day0_flip_tutorial_v1",
+		"Substrate Added!",
+		DAY0_FLIP_CARDS
+	)
+
+func _show_day0_items_popup() -> void:
+	if not _is_day0_habitat_tutorial():
+		return
+
+	if not visible or not has_substrate or not is_flipped:
+		return
+
+	if _retry_after_popup_closes(
+		Callable(self, "_show_day0_items_popup")
+	):
+		return
+		
+	TutorialGuide.show_once_any_day_visual(
+		habitat_screen,
+		"day0_items_tutorial_v1",
+		"Time to Decorate!",
+		DAY0_ITEMS_CARDS
+	)
+
+# ==================================================
+# DAY 0 - FIRST HIDE PLACEMENT TUTORIAL
+# ==================================================
+
+func _is_toni_ground_hide(filename: String) -> bool:
+	return (
+		filename.begins_with("hide_")
+		and filename != "hide_sky.png"
+	)
+
+
+func _count_toni_ground_hides() -> int:
+	var count: int = 0
+
+	for item in placed_items:
+		if _is_toni_ground_hide(
+			str(item.get("filename", ""))
+		):
+			count += 1
+
+	return count
+
+
+# Wait for an existing tutorial popup to close.
+func _retry_hide_tutorial_when_free(
+	callback: Callable
+) -> bool:
+	if not is_instance_valid(habitat_screen):
+		return false
+
+	var active_popup: Node = (
+		habitat_screen.get_node_or_null(
+			"TutorialVisualCard"
+		)
+	)
+
+	if active_popup == null:
+		return false
+
+	if not active_popup.tree_exited.is_connected(callback):
+		active_popup.tree_exited.connect(
+			callback,
+			CONNECT_ONE_SHOT | CONNECT_DEFERRED
+		)
+
+	return true
+
+
+# STEP 1: Explain how to place the first hide.
+func _show_day0_place_hide_popup() -> void:
+	if not _is_day0_habitat_tutorial():
+		return
+
+	if not visible or not is_flipped:
+		return
+
+	# Only teach this before the first ground hide.
+	if _count_toni_ground_hides() != 0:
+		return
+
+	var pending: Dictionary = (
+		SceneManager.pending_habitat_item
+	)
+
+	if pending.is_empty():
+		return
+
+	if not _is_toni_ground_hide(
+		str(pending.get("filename", ""))
+	):
+		return
+
+	if _retry_hide_tutorial_when_free(
+		Callable(self, "_show_day0_place_hide_popup")
+	):
+		return
+
+	TutorialGuide.show_once_any_day_visual(
+		habitat_screen,
+		"day0_place_first_hide_v1",
+		"Place Your First Hide!",
+		DAY0_PLACE_HIDE_CARDS
+	)
+
+
+# STEP 2: Celebrate a successful first placement.
+func _show_day0_first_hide_done_popup() -> void:
+	if not _is_day0_habitat_tutorial():
+		return
+
+	if not visible or not is_flipped:
+		return
+
+	# This must be the first successfully placed hide.
+	if _count_toni_ground_hides() != 1:
+		return
+
+	if _retry_hide_tutorial_when_free(
+		Callable(self, "_show_day0_first_hide_done_popup")
+	):
+		return
+
+	TutorialGuide.show_once_any_day_visual(
+		habitat_screen,
+		"day0_first_hide_placed_v1",
+		"Great Job!",
+		DAY0_FIRST_HIDE_DONE_CARDS
+	)
+
+# ==================================================
+# DAY 0 - TWO HIDES PLACED
+# ==================================================
+
+func _show_day0_check_build_popup() -> void:
+	if not _is_day0_habitat_tutorial():
+		return
+
+	if not visible or not is_flipped:
+		return
+
+	# Wait until two ground hides are placed.
+	if _count_toni_ground_hides() < 2:
+		return
+
+	# Wait until any existing popup closes.
+	if _retry_hide_tutorial_when_free(
+		Callable(self, "_show_day0_check_build_popup")
+	):
+		return
+
+	TutorialGuide.show_once_any_day_visual(
+		habitat_screen,
+		"day0_two_hides_check_build_v1",
+		"Great Job!",
+		DAY0_CHECK_BUILD_CARDS,
+		"Check Build is just a preview. It won't submit your habitat!"
 	)
 
 # ==================================================
@@ -981,14 +1474,8 @@ func _purchase_substrate() -> void:
 
 	refresh()
 
-	TutorialGuide.show_once_any_day(
-		habitat_screen,
-		"substrate_added",
-		"Substrate Added!",
-		"Your enclosure is ready for building!\n\n"
-		+ "Click Flip at the bottom of the screen "
-		+ "to view the placement grid."
-	)
+	# Show the Day 0 Flip tutorial after purchasing substrate.
+	call_deferred("_show_day0_flip_popup")
 
 # ==================================================
 # FLIP VIEW
@@ -1011,35 +1498,162 @@ func _on_flip_pressed() -> void:
 	refresh()
 
 	if is_flipped:
-		TutorialGuide.show_once_any_day(
-			habitat_screen,
-			"builder_start_with_items",
-			"Start Building",
-			"Tap Items to place things in the habitat."
-		)
+		call_deferred("_show_day0_items_popup")
 
 # ==================================================
 # CHECK HABITAT (POPUP ONLY - NO SUBMISSION)
 # ==================================================
-
 func _on_check_habitat_pressed() -> void:
 	if not is_flipped:
 		return
 
-	var order: Dictionary = HabitatRequests.get_active_request()
+	if not is_instance_valid(habitat_screen):
+		return
+
+	var order: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
 	if order.is_empty():
 		return
 
-	if habitat_screen.has_node("HabitatCheckPopup"):
+	# Prevent overlapping popups.
+	if (
+		habitat_screen.has_node("HabitatCheckPopup")
+		or habitat_screen.has_node("TutorialVisualCard")
+	):
 		return
 
 	SoundPlayer.play_button()
 
+	var tutorial_opened: bool = (
+		TutorialGuide.show_once_any_day_visual(
+			habitat_screen,
+			"first_check_build_tutorial_v1",
+			"Understanding Check Build",
+			FIRST_CHECK_BUILD_CARDS,
+			"Check Build is only a preview. You can keep decorating!",
+			Callable(),
+			"Let's Check!"
+		)
+	)
+
+	if tutorial_opened:
+		# Wait until the tutorial is FULLY removed.
+		# Then immediately open Check Build.
+		var tutorial_popup: Node = (
+			habitat_screen.get_node_or_null(
+				"TutorialVisualCard"
+			)
+		)
+
+		if tutorial_popup != null:
+			tutorial_popup.tree_exited.connect(
+				Callable(self, "_open_check_build_results"),
+				CONNECT_DEFERRED | CONNECT_ONE_SHOT
+			)
+
+		return
+
+	# Tutorial already seen: open Check Build directly.
+	_open_check_build_results()
+
+
+# ==================================================
+# DAY 0 - HABITAT DEADLINE TUTORIAL
+# ==================================================
+
+func _show_day0_deadline_tutorial() -> void:
+	if not is_inside_tree():
+		return
+
+	if not is_instance_valid(habitat_screen):
+		return
+
+	# Only show during Toni's Day 0 order.
+	if not _is_day0_habitat_tutorial():
+		return
+
+	if not is_flipped:
+		return
+
+	# Wait for any other tutorial to close.
+	if _retry_after_popup_closes(
+		Callable(self, "_show_day0_deadline_tutorial")
+	):
+		return
+
+
+	# Calculate Toni's remaining days,
+	# including the current day.
+	var order: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	var order_day: int = int(order.get("day", 0))
+	var current_day: int = GameClock.get_day()
+
+	var days_remaining: int = maxi(
+		0,
+		3 - (current_day - order_day)
+	)
+
+	var day_word: String = (
+		"day" if days_remaining == 1 else "days"
+	)
+
+	var deadline_message: String = (
+		"You have %d %s left to finish Toni's habitat!"
+		% [days_remaining, day_word]
+	)
+
+	TutorialGuide.show_once_any_day_visual(
+		habitat_screen,
+		"day0_habitat_deadline_tutorial_v1",
+		"Habitat Deadlines!",
+		FIRST_HABITAT_DEADLINE_CARDS,
+		deadline_message,
+		Callable(),
+		"Got it!"
+	)
+
+
+
+func _open_check_build_results() -> void:
+	if not is_inside_tree() or not is_flipped:
+		return
+
+	if not is_instance_valid(habitat_screen):
+		return
+
+	# Don't overlap existing popups.
+	if (
+		habitat_screen.has_node("TutorialVisualCard")
+		or habitat_screen.has_node("HabitatCheckPopup")
+	):
+		return
+
+	var order: Dictionary = (
+		HabitatRequests.get_active_request()
+	)
+
+	if order.is_empty():
+		return
+
 	var popup: CanvasLayer = HABITAT_CHECK_POPUP.new()
 	popup.name = "HabitatCheckPopup"
-	habitat_screen.add_child(popup)
-	popup.open_for_order(order)
 
+	habitat_screen.add_child(popup)
+
+	# Day 0: Show the deadline tutorial AFTER
+	# the player closes the Check Build results.
+	if _is_day0_habitat_tutorial():
+		popup.tree_exited.connect(
+			Callable(self, "_show_day0_deadline_tutorial"),
+			CONNECT_DEFERRED | CONNECT_ONE_SHOT
+		)
+
+	popup.open_for_order(order)
 
 # ==================================================
 # ITEMS
@@ -2319,6 +2933,27 @@ func _try_place_pending_item() -> void:
 			item_name + " placed successfully!"
 		)
 
+	# Day 0: Advance only after the first ground hide
+	# has been saved and removed from inventory.
+	if (
+		_is_day0_habitat_tutorial()
+		and _is_toni_ground_hide(filename)
+		and _count_toni_ground_hides() == 1
+	):
+		call_deferred(
+			"_show_day0_first_hide_done_popup"
+		)
+	
+	# Day 0: Introduce Check Build after two hides.
+	if (
+		_is_day0_habitat_tutorial()
+		and _is_toni_ground_hide(filename)
+		and _count_toni_ground_hides() >= 2
+	):
+		call_deferred(
+			"_show_day0_check_build_popup"
+		)
+		
 	print(
 		"Placed ",
 		item_name,
@@ -2437,6 +3072,7 @@ func _try_move_selected_item(destination: Vector3i) -> void:
 		% str(moved.get("name", "Item"))
 	)
 
+	hint_label.show()
 
 
 # ==================================================
@@ -4308,6 +4944,8 @@ func _start_inventory_placement(
 	inventory_popup.hide()
 
 	_update_grid_ui()
+
+	call_deferred("_show_day0_place_hide_popup")
 
 	if place_all and quantity >= 2:
 

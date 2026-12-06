@@ -45,6 +45,19 @@ var submission_in_progress: bool = false
 
 var build_ui: Control
 
+const FIRST_SUBMIT_ORDER_CARDS: Array[Dictionary] = [
+	{
+		"icon": "res://assets/ui/hint.png",
+		"title": "Check before you finish",
+		"text": "Check Build lets you review your habitat without submitting it."
+	},
+	{
+		"icon": "res://assets/ui/Habitat/Items_Selected.png",
+		"title": "Submission is final!",
+		"text": "Submitting delivers your habitat and reveals your grade. You can't edit it or retrieve placed items afterward."
+	}
+]
+
 # ==================================================
 # TANK SELECTION
 # ==================================================
@@ -52,18 +65,6 @@ var build_ui: Control
 var HABITAT_SAVE_PATH: String:
 	get:
 		return SaveManager.path("habitat_state.cfg")
-
-const HABITAT_HELP_TEXT = """HABITAT BUILDER
-
-1. Pick a long or tall tank.
-2. Open the tank and add substrate.
-3. Tap Flip to build.
-4. Tap Items to buy or place habitat items.
-
-Need help? Check the Notebook for animal-care clues.
-
-Tank choice is permanent for this habitat."""
-
 
 var selected_tank: String = ""
 var pending_tank: String = ""
@@ -414,6 +415,7 @@ func _on_tank_selection_confirmed() -> void:
 	if is_instance_valid(build_ui):
 		build_ui.call("refresh")
 		habitat_interface.visible = build_ui.visible
+		build_ui.call_deferred("_show_day0_open_tank_popup")
 
 	# Selecting and preparing the enclosure costs 10 minutes.
 	GameClock.advance_time(10)
@@ -688,6 +690,29 @@ func _ask_to_submit_order() -> void:
 			"Habitat Not Ready!",
 			blocker
 		)
+		return
+
+	# Explain final submission the first time.
+	if not TutorialGuide._has_seen(
+		"first_submit_order_tutorial_v1"
+	):
+		var opened: bool = (
+			TutorialGuide.show_once_any_day_visual(
+				self,
+				"first_submit_order_tutorial_v1",
+				"Ready to Deliver?",
+				FIRST_SUBMIT_ORDER_CARDS,
+				"You can still cancel at the confirmation screen.",
+				Callable(self, "_ask_to_submit_order"),
+				"Continue"
+			)
+		)
+
+		if opened:
+			return
+
+		# Another popup may be active.
+		# Don't open the confirmation over it.
 		return
 
 	var animal_name: String = str(
@@ -1173,7 +1198,7 @@ func _on_shop_button_mouse_exited() -> void:
 func _on_habitat_button_mouse_entered() -> void:
 	$HabitatHover.show()
 func _on_habitat_button_mouse_exited() -> void:
-	$HabitatHover.show()
+	$HabitatHover.hide()
 func _on_notes_button_mouse_entered() -> void:
 	$NotesHover.show()
 func _on_notes_button_mouse_exited() -> void:

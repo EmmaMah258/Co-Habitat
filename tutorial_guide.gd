@@ -353,9 +353,27 @@ func show_visual(
 		# Picture from the game assets.
 		var picture := TextureRect.new()
 
-		picture.texture = _cropped_art(
-			str(step.get("icon", ""))
+		var icon_path: String = str(
+			step.get("icon", "")
 		)
+
+		# Support individual icons from a sprite sheet.
+		if (
+			step.has("icon_region")
+			and ResourceLoader.exists(icon_path)
+		):
+			var sprite_sheet: Texture2D = (
+				load(icon_path) as Texture2D
+			)
+
+			if sprite_sheet != null:
+				var cropped_icon := AtlasTexture.new()
+				cropped_icon.atlas = sprite_sheet
+				cropped_icon.region = step["icon_region"]
+				picture.texture = cropped_icon
+
+		else:
+			picture.texture = _cropped_art(icon_path)
 
 		picture.custom_minimum_size = Vector2(64, 64)
 

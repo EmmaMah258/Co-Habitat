@@ -1919,51 +1919,9 @@ func setup_objective_label() -> void:
 	tutorial_label.z_index = 60
 	
 func update_tutorial_hint() -> void:
-	# Tutorial instructions are handled by popups.
-	# Never show the old bottom objective card.
+	# Shop instructions now use tutorial popups.
 	if is_instance_valid(tutorial_label):
 		tutorial_label.hide()
-
-	# Only show introductory objectives on Day 0.
-	if GameClock.get_day() != 0 or tutorial_customer_served:
-		tutorial_label.hide()
-		return
-
-	tutorial_label.show()
-
-	match tutorial_step:
-
-		TutorialStep.RESTOCK:
-			tutorial_label.text = (
-				"Tap a red ! to restock a shelf."
-			)
-
-		TutorialStep.OPEN_STORE:
-			tutorial_label.text = (
-				"Great job! Tap the door sign to open the shop."
-			)
-
-		TutorialStep.FREE_EXPLORE:
-
-			if not open_toggle.button_pressed:
-				tutorial_label.text = (
-					"Store closed. Use the door sign when you're ready."
-				)
-
-			elif CustomerAlerts.customer_at_counter:
-				tutorial_label.text = (
-					"Customer ready! Tap the green $ above them to make a sale."
-				)
-
-			elif CustomerAlerts.customer_waiting:
-				tutorial_label.text = (
-					"A customer is coming! Wait for them to reach the counter."
-				)
-
-			else:
-				tutorial_label.text = (
-					"Shop open! Explore Habitat or Notes while you wait."
-				)
 
 func tutorial_shelf_restocked() -> void:
 
@@ -2313,13 +2271,8 @@ func set_customer_exit_progress(progress: float) -> void:
 
 
 func _process(delta: float) -> void:
-	# Hide the objective behind full tutorial popups.
 	if is_instance_valid(tutorial_label):
-		tutorial_label.visible = (
-			GameClock.get_day() == 0
-			and not tutorial_customer_served
-			and not has_node("TutorialVisualCard")
-		)
+		tutorial_label.hide()
 		
 	update_regular_customer_visuals()
 	update_customer_patience_label()

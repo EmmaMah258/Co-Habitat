@@ -75,8 +75,8 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 
-	# Show the Day 0 afternoon tutorial when eligible.
-	show_day_zero_afternoon_tutorial()
+	# Show the Day 1 afternoon tutorial when eligible.
+	show_day_one_afternoon_tutorial()
 
 	# Pause the in-game clock while any popup is open.
 	for popup in get_tree().get_nodes_in_group("clock_pause"):
@@ -199,7 +199,7 @@ func advance_time(minutes: int) -> void:
 	time_changed.emit()
 
 	# Explain how to end the day early in the afternoon.
-	show_day_zero_afternoon_tutorial()
+	show_day_one_afternoon_tutorial()
 
 	# Explain nighttime once during Day 0.
 	show_day_zero_night_tutorial()
@@ -484,12 +484,12 @@ func show_day_zero_night_tutorial() -> void:
 
 
 # ==================================================
-# DAY 0 AFTERNOON TUTORIAL
+# DAY 1 AFTERNOON TUTORIAL
 # ==================================================
 
-func show_day_zero_afternoon_tutorial() -> void:
-	
-	if get_day() != 0:
+func show_day_one_afternoon_tutorial() -> void:
+
+	if get_day() != 1:
 		return
 
 	if (
@@ -501,7 +501,7 @@ func show_day_zero_afternoon_tutorial() -> void:
 	# Already shown in this playthrough.
 	if bool(
 		TutorialGuide.seen_explanations.get(
-			"day_zero_afternoon_end_early",
+			"day_one_afternoon_end_early",
 			false
 		)
 	):
@@ -552,26 +552,24 @@ func show_day_zero_afternoon_tutorial() -> void:
 			"icon": "res://assets/store/open_sign.png",
 			"title": "Close Your Store",
 			"text": (
-				"When you're finished helping customers, "
-				+ "return to Shop and tap the door sign "
-				+ "to CLOSE the store."
+				"You can keep helping customers or end your workday early! "
+				+ "When you're ready, return to Shop and tap the door sign to close."
 			)
 		},
 		{
 			"icon": "res://assets/ui/next_day.png",
 			"title": "End the Day",
 			"text": (
-				"Tap the sun button at the top to view "
-				+ "your summary and start tomorrow. "
-				+ "You don't have to wait until nighttime!"
+				"Once your store is closed, "
+				+ "you can tap the sun button to view your daily summary and start tomorrow. "
+				+ "There's no need to wait until nighttime!"
 			)
 		}
 	]
 
 	TutorialGuide.show_once_any_day_visual(
 		screen,
-		"day_zero_afternoon_end_early",
+		"day_one_afternoon_end_early",
 		"Ready to Skip Ahead?",
-		steps,
-		"Remember to accept today's habitat order first!"
+		steps
 	)

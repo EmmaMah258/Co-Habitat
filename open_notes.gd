@@ -585,7 +585,6 @@ func create_notebook_tabs() -> void:
 		tab_button.mouse_filter = Control.MOUSE_FILTER_STOP
 		tab_button.focus_mode = Control.FOCUS_NONE
 		tab_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		tab_button.tooltip_text = TAB_NAMES[tab_index]
 
 		# Create clickable mask for LEFT PNG
 		var left_mask := BitMap.new()

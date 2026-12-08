@@ -159,35 +159,6 @@ static func make_random_appearance() -> Dictionary:
 	}
 
 # ==================================================
-# HELPERS
-# ==================================================
-
-static func _first_existing(
-	candidates: Array[String]
-) -> String:
-
-	for filename in candidates:
-		var path: String = ASSET_FOLDER + filename
-
-		if ResourceLoader.exists(path):
-			return filename
-
-	return ""
-
-static func _append_if_exists(
-	layers: Array[String],
-	filename: String
-) -> void:
-
-	if filename == "":
-		return
-
-	var path: String = ASSET_FOLDER + filename
-
-	if ResourceLoader.exists(path):
-		layers.append(filename)
-		
-# ==================================================
 # BUILD FRONT-FACING LAYERS
 # ==================================================
 

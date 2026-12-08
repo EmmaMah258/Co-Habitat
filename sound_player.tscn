@@ -16,6 +16,7 @@
 [ext_resource type="AudioStream" uid="uid://1ef7rqbbmcc2" path="res://assets/sfx/popup_open.ogg" id="11_1fskn"]
 [ext_resource type="AudioStream" uid="uid://dfbc515lmk50w" path="res://assets/sfx/store_close.ogg" id="14_ctg4o"]
 [ext_resource type="AudioStream" uid="uid://cutpmc0m4kxxi" path="res://assets/sfx/end_day.ogg" id="15_wx1th"]
+[ext_resource type="AudioStream" uid="uid://ctega1wx2gx78" path="res://assets/sfx/phone_ring.ogg" id="17_q81jn"]
 
 [node name="SoundPlayer" type="Node" unique_id=1520152439]
 script = ExtResource("1_26u48")
@@ -79,4 +80,8 @@ bus = &"SFX"
 
 [node name="EndDay" type="AudioStreamPlayer" parent="." unique_id=1998470272]
 stream = ExtResource("15_wx1th")
+bus = &"SFX"
+
+[node name="PhoneRing" type="AudioStreamPlayer" parent="." unique_id=1748819465]
+stream = ExtResource("17_q81jn")
 bus = &"SFX"

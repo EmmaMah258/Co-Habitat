@@ -378,7 +378,7 @@ func _build_screen() -> void:
 	)
 
 	var keep_playing := _button(
-		"Keep Playing", SOFT_BROWN
+		"Continue", SOFT_BROWN
 	)
 
 	buttons.add_child(keep_playing)
@@ -387,14 +387,14 @@ func _build_screen() -> void:
 		queue_free
 	)
 
-	var restart := _button(
-		"New Game", GREEN
+	var new_save := _button(
+		"Start New Save", GREEN
 	)
 
-	buttons.add_child(restart)
+	buttons.add_child(new_save)
 
-	restart.pressed.connect(
-		_ask_new_game
+	new_save.pressed.connect(
+		_open_save_selection
 	)
 
 
@@ -407,79 +407,24 @@ func _open_gallery() -> void:
 	# Tell the gallery it came from the Win Screen.
 	SceneManager.open_completed_gallery(true)
 
-
 # ==================================================
-# CONFIRM COMPLETE RESTART
+# START ANOTHER SAVE WITHOUT DELETING THIS ONE
 # ==================================================
 
-func _ask_new_game() -> void:
+func _open_save_selection() -> void:
+	# Preserve the current shop's customer state.
+	if SaveManager.active_slot != 0:
+		CustomerLine.save_line()
 
-	var shade := ColorRect.new()
+	SceneManager.clear_history()
+	get_tree().paused = false
 
-	shade.color = Color(0, 0, 0, 0.68)
-	shade.size = Vector2(1280, 720)
-
-	shade.mouse_filter = (
-		Control.MOUSE_FILTER_STOP
+	var error: Error = get_tree().change_scene_to_file(
+		"res://save_slots.tscn"
 	)
 
-	screen.add_child(shade)
-
-	var panel := Panel.new()
-
-	panel.position = Vector2(350, 232)
-	panel.size = Vector2(580, 250)
-
-	panel.add_theme_stylebox_override(
-		"panel", _style(CREAM)
-	)
-
-	shade.add_child(panel)
-
-	var heading := _label(
-		"Start a New Game?", 29
-	)
-
-	heading.position = Vector2(30, 24)
-	heading.size = Vector2(520, 45)
-
-	panel.add_child(heading)
-
-	var detail := _label(
-		"This permanently clears your game progress, "
-		+ "including completed habitats and the Notebook. "
-		+ "Your Settings will be kept.",
-		19
-	)
-
-	detail.position = Vector2(30, 85)
-	detail.size = Vector2(520, 75)
-
-	panel.add_child(detail)
-
-	var cancel := _button(
-		"Cancel", SOFT_BROWN
-	)
-
-	cancel.position = Vector2(57, 178)
-
-	panel.add_child(cancel)
-
-	cancel.pressed.connect(
-		shade.queue_free
-	)
-
-	var confirm := _button(
-		"Start Fresh", GREEN
-	)
-
-	confirm.position = Vector2(316, 178)
-
-	panel.add_child(confirm)
-
-	confirm.pressed.connect(
-		SceneManager.start_fresh_game
-	)
+	if error != OK:
+		push_error("Could not open save file selection!")
 
 # ==================================================
 # LOOK UP ANIMAL NAME, SPECIES, AND ARTWORK

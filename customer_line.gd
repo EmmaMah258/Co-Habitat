@@ -139,6 +139,26 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 
+
+	# Pause customer movement, arrivals, and patience
+	# whenever a gameplay popup pauses the clock.
+	for popup in get_tree().get_nodes_in_group("clock_pause"):
+
+		if not is_instance_valid(popup):
+			continue
+
+		if popup.is_queued_for_deletion():
+			continue
+
+		if popup is Window:
+			if popup.visible:
+				return
+
+		elif popup is CanvasItem:
+			if popup.is_visible_in_tree():
+				return
+
+
 	# Continue the Day 0 tutorial departure
 	# even while visiting another gameplay screen.
 	update_tutorial_exit_offscreen(delta)
@@ -440,16 +460,11 @@ func _habitat_arrival_time_reached(
 	# Each day's order arrives among the first five customers.
 	return customers_arrived_today >= habitat_arrival_slot - 1
 
-
-
 func schedule_next_customer() -> void:
 	arrival_seconds_left = randf_range(
 		MIN_ARRIVAL_SECONDS,
 		MAX_ARRIVAL_SECONDS
 	)
-
-
-
 
 func add_random_customer() -> void:
 

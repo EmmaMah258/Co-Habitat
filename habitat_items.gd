@@ -1583,10 +1583,6 @@ func _refresh_item_slots() -> void:
 		slot.texture_normal = preview
 		slot.texture_hover = preview
 		slot.texture_pressed = preview
-		
-		var details: Dictionary = ITEM_DETAILS.get(
-			filename, {}
-		)
 
 		var is_recommended: bool = _is_recommended_item(
 			filename
@@ -1595,19 +1591,6 @@ func _refresh_item_slots() -> void:
 		var has_colors: bool = (
 			ITEM_VARIANTS.get(filename, []).size() > 1
 		)
-
-		slot.tooltip_text = str(
-			details.get("name", filename)
-		)
-
-		if filename in TALL_ONLY_ITEMS:
-			slot.tooltip_text += "\nTALL TANK ONLY"
-
-		if is_recommended:
-			slot.tooltip_text += "\n★ Recommended for this habitat"
-
-		if has_colors:
-			slot.tooltip_text += "\nMultiple color options"
 
 		recommended_stars[slot_index].visible = is_recommended
 		palette_icons[slot_index].visible = has_colors

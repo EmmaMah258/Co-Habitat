@@ -678,7 +678,6 @@ func setup_order_action_buttons() -> void:
 	help_button.text = "?"
 	help_button.position = Vector2(928, 598)
 	help_button.size = Vector2(44, 46)
-	help_button.tooltip_text = "How do habitat orders work?"
 
 	_style_order_button(help_button)
 
@@ -698,10 +697,6 @@ func setup_order_action_buttons() -> void:
 	build_button.text = "Let's Build!"
 	build_button.position = Vector2(982, 598)
 	build_button.size = Vector2(230, 46)
-
-	build_button.tooltip_text = (
-		"Start building this customer's habitat!"
-	)
 
 	_style_order_button(build_button, true)
 

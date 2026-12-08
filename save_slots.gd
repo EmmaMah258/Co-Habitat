@@ -7,7 +7,7 @@ const GREEN := Color("#65B780")
 const BROWN := Color("#E9D4B3")
 
 var slot_buttons: Array[Button] = []
-
+var tutorials_for_new_saves: bool = true
 
 func _ready() -> void:
 	BackgroundMusic.transition_to(1)
@@ -96,6 +96,77 @@ func _build_screen() -> void:
 	subtitle.add_theme_font_size_override("font_size", 20)
 	subtitle.add_theme_color_override("font_color", Color("#4A3B31"))
 	column.add_child(subtitle)
+
+
+
+	# Tutorial preference for NEW save files only.
+	var tutorial_toggle := Button.new()
+
+	tutorial_toggle.text = (
+		"Tutorials: ON  (new saves only)"
+		if tutorials_for_new_saves
+		else "Tutorials: OFF  (new saves only)"
+	)
+
+	tutorial_toggle.custom_minimum_size = Vector2(380, 46)
+	tutorial_toggle.size_flags_horizontal = (
+		Control.SIZE_SHRINK_CENTER
+	)
+
+	tutorial_toggle.focus_mode = Control.FOCUS_NONE
+	tutorial_toggle.mouse_default_cursor_shape = (
+		Control.CURSOR_POINTING_HAND
+	)
+
+	tutorial_toggle.add_theme_font_size_override(
+		"font_size", 18
+	)
+
+	# Match Co-Habitat's cream button style.
+	for state in ["normal", "hover", "pressed"]:
+		var style := StyleBoxFlat.new()
+
+		match state:
+			"normal":
+				style.bg_color = Color("#F1E6D1")
+			"hover":
+				style.bg_color = Color("#FFF0B8")
+			"pressed":
+				style.bg_color = Color("#D5B978")
+
+		style.border_color = INK
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(8)
+
+		tutorial_toggle.add_theme_stylebox_override(
+			state, style
+		)
+
+	for font_state in [
+		"font_color",
+		"font_hover_color",
+		"font_pressed_color",
+		"font_hover_pressed_color",
+		"font_focus_color"
+	]:
+		tutorial_toggle.add_theme_color_override(
+			font_state, INK
+		)
+
+	tutorial_toggle.pressed.connect(
+		func() -> void:
+			tutorials_for_new_saves = (
+				not tutorials_for_new_saves
+			)
+
+			tutorial_toggle.text = (
+				"Tutorials: ON  (new saves only)"
+				if tutorials_for_new_saves
+				else "Tutorials: OFF  (new saves only)"
+			)
+	)
+
+	column.add_child(tutorial_toggle)
 
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 4)
@@ -196,7 +267,7 @@ func _refresh_slots() -> void:
 		var summary: Dictionary = SaveManager.slot_summary(slot_id)
 
 		if not bool(summary.get("exists", false)):
-			button.text = "Save File %d  •  New Game" % slot_id
+			button.text = "Save File %d  •  Start New Save" % slot_id
 			continue
 
 		button.text = (
@@ -214,7 +285,10 @@ func _refresh_slots() -> void:
 func _on_slot_pressed(slot_id: int) -> void:
 	SoundPlayer.play_button()
 
-	if not SaveManager.open_slot(slot_id):
+	if not SaveManager.open_slot(
+		slot_id,
+		tutorials_for_new_saves
+	):
 		push_error(
 			"Could not open Save File %d!" % slot_id
 		)

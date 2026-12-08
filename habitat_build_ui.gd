@@ -529,20 +529,12 @@ func _create_ui() -> void:
 		Rect2(312, 665, 195, 50)
 	)
 
-	flip_button.tooltip_text = (
-		"Flip the enclosure"
-	)
-
 	flip_button.pressed.connect(
 		_on_flip_pressed
 	)
 
 	items_button = _make_click_area(
 		Rect2(772, 665, 196, 50)
-	)
-
-	items_button.tooltip_text = (
-		"Habitat items"
 	)
 
 	items_button.pressed.connect(
@@ -603,10 +595,6 @@ func _create_ui() -> void:
 
 	substrate_button.mouse_default_cursor_shape = (
 		Control.CURSOR_POINTING_HAND
-	)
-
-	substrate_button.tooltip_text = (
-		"Fill enclosure with substrate for $20.00"
 	)
 
 	add_child(substrate_button)
@@ -726,10 +714,6 @@ func _create_ui() -> void:
 	return_item_button.text = "Return Item"
 	return_item_button.size = Vector2(124, 46)
 
-	return_item_button.tooltip_text = (
-		"Remove the selected item and return it to inventory."
-	)
-
 	# Give Return Item the golden accent.
 	habitat_screen.call(
 		"style_habitat_action_button",
@@ -750,10 +734,6 @@ func _create_ui() -> void:
 
 	cancel_placement_button.text = "Put Away"
 	cancel_placement_button.size = Vector2(124, 46)
-
-	cancel_placement_button.tooltip_text = (
-		"Cancel placement and keep this item in inventory."
-	)
 
 	habitat_screen.call(
 		"style_habitat_action_button",
@@ -777,10 +757,6 @@ func _create_ui() -> void:
 	preview_button.text = "Preview: ON"
 	preview_button.size = Vector2(124, 46)
 
-	preview_button.tooltip_text = (
-		"Show or hide the item before placing it."
-	)
-
 	habitat_screen.call(
 		"style_habitat_action_button",
 		preview_button,
@@ -798,9 +774,6 @@ func _create_ui() -> void:
 	inventory_button = Button.new()
 	inventory_button.text = "Inventory"
 	inventory_button.size = Vector2(124, 46)
-	inventory_button.tooltip_text = (
-		"View owned items and place them directly."
-	)
 
 	habitat_screen.call(
 		"style_habitat_action_button",
@@ -821,9 +794,6 @@ func _create_ui() -> void:
 	check_habitat_button.name = "CheckHabitatButton"
 	check_habitat_button.text = "Check Build"
 	check_habitat_button.size = Vector2(124, 46)
-	check_habitat_button.tooltip_text = (
-		"Preview your Want and Need scores without submitting."
-	)
 	habitat_screen.call(
 		"style_habitat_action_button", check_habitat_button, true
 	)
@@ -846,10 +816,6 @@ func _create_ui() -> void:
 	submit_order_button.name = "SubmitOrderButton"
 	submit_order_button.text = "Submit Order"
 	submit_order_button.size = Vector2(124, 46)
-
-	submit_order_button.tooltip_text = (
-		"Finish this habitat and receive your final grade."
-	)
 
 	# False = white/cream instead of yellow.
 	habitat_screen.call(
@@ -876,10 +842,6 @@ func _create_ui() -> void:
 	return_all_button = Button.new()
 	return_all_button.text = "Return All"
 	return_all_button.size = Vector2(124, 46)
-
-	return_all_button.tooltip_text = (
-		"Return every placed item to inventory."
-	)
 
 	habitat_screen.call(
 		"style_habitat_action_button",
@@ -1719,11 +1681,6 @@ func _setup_grid() -> void:
 				Control.CURSOR_POINTING_HAND
 			)
 
-			cell.tooltip_text = (
-				"Width %d, Depth %d"
-				% [width + 1, depth + 1]
-			)
-
 			cell.pressed.connect(
 				_select_cell.bind(width, depth)
 			)
@@ -1841,10 +1798,6 @@ func _rebuild_layer_preview() -> void:
 
 		segment.mouse_default_cursor_shape = (
 			Control.CURSOR_POINTING_HAND
-		)
-
-		segment.tooltip_text = (
-			"Select Layer %d" % (layer_index + 1)
 		)
 
 		segment.gui_input.connect(

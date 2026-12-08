@@ -15,6 +15,8 @@
 [ext_resource type="Texture2D" uid="uid://b8sba5iqvf5vj" path="res://assets/store/closed_sign_selected.png" id="10_hi8wy"]
 [ext_resource type="Texture2D" uid="uid://br3xr5v6xdwd0" path="res://assets/store/lights_overlay.png" id="11_nvomd"]
 [ext_resource type="Texture2D" uid="uid://srjyyfdpf2wr" path="res://assets/ui/next_day.png" id="12_0sk1s"]
+[ext_resource type="Texture2D" uid="uid://cjmowftmjxud1" path="res://assets/store/phone.png" id="12_vwody"]
+[ext_resource type="Texture2D" uid="uid://bf4sp73nmp0o5" path="res://assets/store/selected_phone.png" id="13_acacy"]
 [ext_resource type="Texture2D" uid="uid://c7p238r4a22ga" path="res://assets/ui/bell.png" id="16_afjsh"]
 [ext_resource type="Texture2D" uid="uid://l7y775vmr8mt" path="res://assets/ui/buy.png" id="16_hi8wy"]
 [ext_resource type="Texture2D" uid="uid://b22shvefh76vn" path="res://assets/ui/Other/Pause_Selected.png" id="16_jq5oj"]
@@ -110,6 +112,18 @@ offset_right = 1216.0
 offset_bottom = 720.0
 mouse_filter = 0
 expand_mode = 1
+
+[node name="Phone" type="TextureButton" parent="." unique_id=1096690867]
+layout_mode = 0
+offset_left = 84.0
+offset_top = 480.0
+offset_right = 253.0
+offset_bottom = 624.0
+texture_normal = ExtResource("12_vwody")
+texture_pressed = ExtResource("13_acacy")
+texture_hover = ExtResource("13_acacy")
+ignore_texture_size = true
+stretch_mode = 0
 
 [node name="NightOverlay" type="TextureRect" parent="." unique_id=1452367303]
 layout_mode = 0
@@ -221,20 +235,6 @@ mouse_default_cursor_shape = 2
 texture_normal = ExtResource("12_0sk1s")
 texture_pressed = ExtResource("16_w4qhq")
 texture_hover = ExtResource("16_w4qhq")
-
-[node name="TutorialLabel" type="Label" parent="." unique_id=725705868]
-layout_mode = 0
-offset_left = 165.0
-offset_top = 535.0
-offset_right = 780.0
-offset_bottom = 627.0
-theme_override_colors/font_color = Color(0.99215686, 0.9254902, 0.60784316, 1)
-theme_override_colors/font_shadow_color = Color(0.625, 0.51658165, 0, 1)
-theme_override_font_sizes/font_size = 30
-text = "Welcome to Co-Habitat!"
-horizontal_alignment = 1
-vertical_alignment = 1
-autowrap_mode = 3
 
 [node name="BalanceLabel" type="Label" parent="." unique_id=2057421376]
 layout_mode = 0

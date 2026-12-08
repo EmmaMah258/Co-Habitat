@@ -44,24 +44,25 @@ var SAVE_PATH: String:
 
 const INK: Color = Color("#29201C")
 
+
 const FIRST_GRADE_TUTORIAL_CARDS: Array[Dictionary] = [
 	{
 		"icon": "res://assets/ui/care_icons.png",
 		"icon_region": Rect2(211, 230, 243, 244),
-		"title": "WANT - 30 points",
-		"text": "Meet your customer's preferences and stay within their budget."
+		"title": "WANT - 30 Points",
+		"text": "Earn up to 15 points for budget, 10 for customer preferences, and 5 for delivery timing."
 	},
 	{
 		"icon": "res://assets/ui/care_icons.png",
 		"icon_region": Rect2(515, 230, 243, 244),
-		"title": "NEED - 50 points",
-		"text": "Meet your animal's care requirements to keep them happy and healthy."
+		"title": "NEED - 50 Points",
+		"text": "Earn up to 30 for animal care, 10 for the enclosure, 5 for substrate, and 5 for usable floor space. Missing care requirements can cap your final score!"
 	},
 	{
 		"icon": "res://assets/ui/care_icons.png",
 		"icon_region": Rect2(819, 230, 243, 244),
-		"title": "STYLE - 20 points",
-		"text": "Create an appealing habitat with coordinated colors and decorations."
+		"title": "STYLE - 20 Points",
+		"text": "Earn up to 7 points for colors, 7 for balanced placement, and 6 for matching your customer's theme."
 	}
 ]
 
@@ -71,7 +72,7 @@ var gallery_mode: bool = false
 
 var continue_action: Callable = Callable()
 var detail_title: Label
-var detail_body: Label
+var detail_body: RichTextLabel
 
 
 # ==================================================
@@ -236,10 +237,37 @@ func _build_screen() -> void:
 
 	_add_label(description, Rect2(42, 135, 770, 40), 21)
 
-	# A little note card, instead of the old giant report.
+
+	# Small, scrollable grading explanation.
 	_add_panel(Rect2(28, 183, 332, 178))
-	detail_title = _add_label("", Rect2(45, 198, 300, 36), 20)
-	detail_body = _add_label("", Rect2(45, 237, 300, 116), 16)
+
+	detail_title = _add_label(
+		"",
+		Rect2(45, 198, 300, 36),
+		19
+	)
+
+	detail_body = RichTextLabel.new()
+	detail_body.position = Vector2(45, 237)
+	detail_body.size = Vector2(300, 116)
+	detail_body.bbcode_enabled = false
+	detail_body.scroll_active = true
+	detail_body.scroll_following = false
+
+	detail_body.add_theme_font_size_override(
+		"normal_font_size", 15
+	)
+
+	detail_body.add_theme_color_override(
+		"default_color", INK
+	)
+
+	detail_body.add_theme_stylebox_override(
+		"normal", StyleBoxEmpty.new()
+	)
+
+	add_child(detail_body)
+
 
 	var feedback: String = (
 		"Keep building! Your final grade is still a mystery."
@@ -312,15 +340,12 @@ func _build_screen() -> void:
 
 	_make_icon_button(
 		Rect2(884, 238, 370, 130),
-		"want", "Customer Happiness"
 	)
 	_make_icon_button(
 		Rect2(884, 379, 370, 130),
-		"need", "Animal Happiness"
 	)
 	_make_icon_button(
 		Rect2(884, 520, 370, 130),
-		"style", "Design and Style"
 	)
 
 	_add_continue_button()
@@ -567,19 +592,15 @@ func _add_continue_button() -> void:
 
 func _make_icon_button(
 	area: Rect2,
-	category: String,
-	description: String
 ) -> void:
 	var button := Button.new()
 	button.position = area.position
 	button.size = area.size
 	button.flat = true
 	button.focus_mode = Control.FOCUS_NONE
-	button.tooltip_text = "View " + description
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	add_child(button)
-	button.mouse_entered.connect(_show_category.bind(category))
-	button.pressed.connect(_show_category.bind(category))
+
 
 
 func _show_category(category: String) -> void:
@@ -589,14 +610,32 @@ func _show_category(category: String) -> void:
 			detail_title.add_theme_color_override(
 				"font_color", Color("#B94B36")
 			)
+
 			detail_body.text = (
-				"Budget: %s\n"
+				"Budget: %d / 15\n"
+				+ "Customer preference: %d / 10\n"
+				+ "Delivery timing: %d / 5\n\n"
+				+ "Budget: %s\n"
 				+ "Habitat value: %s\n"
-				+ "Preference: %s\n"
-				+ "Stay on budget and meet requests!"
+				+ "Preferred style: %s\n\n"
+				+ "Stay within budget for 15 points. "
+				+ "Each $5 (or part) over budget "
+				+ "costs 2 points.\n\n"
+				+ "Match your customer's style "
+				+ "to earn up to 10 points.\n\n"
+				+ "Submit on the first or second "
+				+ "day for 5 timing points. "
+				+ "Submitting on the third day earns 3."
 			) % [
-				MoneyManager.format_money(int(report.get("budget_cents", 0))),
-				MoneyManager.format_money(int(report.get("value_cents", 0))),
+				int(report.get("budget_points", 0)),
+				int(report.get("preference_points", 0)),
+				int(report.get("timing_points", 0)),
+				MoneyManager.format_money(
+					int(report.get("budget_cents", 0))
+				),
+				MoneyManager.format_money(
+					int(report.get("value_cents", 0))
+				),
 				str(report.get("preference", "Any"))
 			]
 
@@ -605,29 +644,88 @@ func _show_category(category: String) -> void:
 			detail_title.add_theme_color_override(
 				"font_color", Color("#147DAB")
 			)
-		
-			var clues: Array[String] = HabitatRequests.get_order_clues({
-				"animal_type": str(report.get("animal_type", "")),
-				"animal_name": str(report.get("animal_name", "")),
-				"animal_species": str(report.get("animal_species", ""))
-			})
 
-			var checks: Array = report.get("care_checks", [])
-			var result_text: String = ""
+			var result_text: String = (
+				"Animal care: %d / 30\n"
+				+ "Correct enclosure: %d / 10\n"
+				+ "Substrate: %d / 5\n"
+				+ "Usable floor space: %d / 5\n\n"
+			) % [
+				int(report.get("care_points", 0)),
+				int(report.get("tank_points", 0)),
+				int(report.get("substrate_points", 0)),
+				int(report.get("space_points", 0))
+			]
+
+			result_text += "ANIMAL CARE CHECKLIST:\n"
+
+			var original_order: Dictionary = (
+				_get_original_order()
+			)
+
+			var clues: Array[String] = (
+				HabitatRequests.get_all_order_clues(
+					original_order
+				)
+			)
+
+			var checks: Array = report.get(
+				"care_checks", []
+			)
+
 			for i in range(mini(clues.size(), checks.size())):
-				var status: String = "OK" if bool(checks[i]) else "MISSING"
+				var status: String = (
+					"OK" if bool(checks[i]) else "MISSING"
+				)
+
 				if (
-					i == 0 and str(report.get("animal_type", ""))
+					i == 0
+					and str(report.get("animal_type", ""))
 					in ["Ball Python", "Corn Snake"]
 				):
-					status = "%d/%d hides" % [
+					status = "%d/%d hides - %s" % [
 						int(report.get("hide_count", 0)),
-						int(report.get("hides_required", 2))
+						int(report.get("hides_required", 2)),
+						status
 					]
-				result_text += "%s: %s\n" % [clues[i], status]
-			result_text += "Usable floor space: %d%%" % roundi(
+
+				result_text += "%s: %s\n" % [
+					clues[i], status
+				]
+
+			result_text += (
+				"\nUsable floor space: %d%%\n"
+				+ "25%% free = 5 points.\n"
+				+ "10-24%% free = 2 points.\n\n"
+			) % roundi(
 				float(report.get("free_ratio", 0.0)) * 100.0
 			)
+
+			var missing: int = int(
+				report.get("missing_care_count", 0)
+			)
+
+			if missing == 1:
+				result_text += (
+					"IMPORTANT: One missing animal-care "
+					+ "requirement caps the final score "
+					+ "at 79 points.\n\n"
+				)
+			elif missing >= 2:
+				result_text += (
+					"IMPORTANT: Two or more missing "
+					+ "animal-care requirements cap the "
+					+ "final score at 59 points.\n\n"
+				)
+
+			result_text += (
+				"Score before care cap: %d / 100\n"
+				+ "Final score: %d / 100"
+			) % [
+				int(report.get("uncapped_score", 0)),
+				int(report.get("score", 0))
+			]
+
 			detail_body.text = result_text
 
 		"style":
@@ -638,19 +736,41 @@ func _show_category(category: String) -> void:
 
 			if preview_mode:
 				detail_body.text = (
-					"Your style score is a mystery!\n"
-					+ "Try matching colors and balancing "
-					+ "the decorations.\n"
-					+ "Design feedback comes after submission."
+					"Your style score is a mystery!\n\n"
+					+ "Try coordinating colors, "
+					+ "balancing your decorations, "
+					+ "and matching the customer's theme."
 				)
 			else:
 				detail_body.text = (
-					"Style Score: %d / 20\n\n"
-					+ str(report.get(
+					"Color coordination: %d / 7\n"
+					+ "Decoration balance: %d / 7\n"
+					+ "Preferred theme: %d / 6\n\n"
+					+ "COLORS:\n"
+					+ "Repeat colors or use one "
+					+ "complementary pair: Orange + Blue "
+					+ "or Purple + Green. Using both pairs "
+					+ "limits your color points.\n\n"
+					+ "BALANCE:\n"
+					+ "Use both the left and right sides "
+					+ "(4 points), and both the front and "
+					+ "back (3 points).\n\n"
+					+ "THEME:\n"
+					+ "Use decorations that match the "
+					+ "customer's preferred style.\n\n"
+					+ "TIP: %s"
+				) % [
+					int(report.get("color_points", 0)),
+					int(report.get("balance_points", 0)),
+					int(report.get("theme_points", 0)),
+					str(report.get(
 						"style_hint",
-						"Try a cohesive design."
+						"Keep your design coordinated."
 					))
-				) % int(report.get("style", 0))
+				]
+
+	# Start at the top when switching categories.
+	detail_body.scroll_to_line(0)
 
 
 func _get_grade_feedback() -> String:

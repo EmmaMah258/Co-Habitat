@@ -19,6 +19,8 @@ const SAVE_FILES: Array[String] = [
 # 0 means no save slot is currently selected.
 var active_slot: int = 0
 
+# Each save file remembers its own tutorial preference.
+var tutorials_enabled: bool = true
 
 func _enter_tree() -> void:
 
@@ -131,7 +133,11 @@ func slot_summary(slot_id: int) -> Dictionary:
 # SELECT AND LOAD A SLOT
 # ==================================================
 
-func open_slot(slot_id: int) -> bool:
+
+func open_slot(
+	slot_id: int,
+	tutorials_for_new_slot: bool = true
+) -> bool:
 	if slot_id < 1 or slot_id > SLOT_COUNT:
 		return false
 
@@ -140,28 +146,54 @@ func open_slot(slot_id: int) -> bool:
 
 	var is_new: bool = not slot_exists(slot_id)
 
-	if active_slot != slot_id:
-
-		# Finish saving the previous slot before
-		# changing where save files are written.
-		if active_slot != 0:
-			CustomerLine.save_line()
-
-		active_slot = slot_id
-		_reload_game_state()
-
+	# Save the tutorial choice when creating a new slot.
 	if is_new:
-		var info := ConfigFile.new()
-		info.set_value("slot", "created", true)
+		var new_info := ConfigFile.new()
 
-		if info.save(
+		new_info.set_value("slot", "created", true)
+		new_info.set_value(
+			"slot",
+			"tutorials_enabled",
+			tutorials_for_new_slot
+		)
+
+		if new_info.save(
 			slot_path(slot_id, "slot_info.cfg")
 		) != OK:
 			push_error("Could not create save slot!")
 			return false
 
-	SceneManager.clear_history()
+	# Read the saved preference.
+	# Older saves default to tutorials ON.
+	var info := ConfigFile.new()
 
+	if info.load(
+		slot_path(slot_id, "slot_info.cfg")
+	) != OK:
+		return false
+
+	var slot_tutorials_enabled: bool = bool(
+		info.get_value(
+			"slot",
+			"tutorials_enabled",
+			true
+		)
+	)
+
+	if active_slot != slot_id:
+		# Save the previous pet store before switching.
+		if active_slot != 0:
+			CustomerLine.save_line()
+
+		active_slot = slot_id
+		tutorials_enabled = slot_tutorials_enabled
+
+		_reload_game_state()
+
+	else:
+		tutorials_enabled = slot_tutorials_enabled
+
+	SceneManager.clear_history()
 	get_tree().paused = false
 
 	var error: Error = get_tree().change_scene_to_file(
@@ -169,7 +201,6 @@ func open_slot(slot_id: int) -> bool:
 	)
 
 	return error == OK
-
 
 # ==================================================
 # RELOAD AUTOLOADED GAME SYSTEMS
@@ -216,6 +247,7 @@ func delete_slot(slot_id: int) -> bool:
 	# Stop using this slot before deleting its files.
 	if active_slot == slot_id:
 		active_slot = 0
+		tutorials_enabled = true
 		_reload_game_state()
 
 	for filename in SAVE_FILES + ["slot_info.cfg"]:

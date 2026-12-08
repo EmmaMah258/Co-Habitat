@@ -4,6 +4,8 @@ const GAME_STATS = preload("res://game_stats.gd")
 const WIN_SCREEN = preload("res://win_screen.gd")
 
 const RESTOCK_COST_CENTS: int = 500
+const PHONE_CALL_COST_CENTS: int = 500
+var phone_call_in_progress: bool = false
 
 const SHELF_CAPACITY: int = 8
 
@@ -92,8 +94,6 @@ func _ready() -> void:
 		_on_customer_waiting_changed
 	)
 
-	tutorial_label.hide()
-
 	# Restore tutorial progress.
 	update_tutorial_hint()
 
@@ -139,6 +139,11 @@ func _ready() -> void:
 				"icon": "res://assets/ui/bell.png",
 				"title": "Customers",
 				"text": "Tap a customer when the bell appears."
+			},
+			{
+				"icon": "res://assets/store/phone.png",
+				"title": "Call Next Customer",
+				"text": "Use the phone to skip ahead to the next customer for $5. The shop must be open and no customers can be waiting."
 			}
 		]
 	)
@@ -167,6 +172,22 @@ func _ready() -> void:
 	# all customer layers have been created.
 	setup_store_draw_order()
 
+	# ==========================================
+	# CALL NEXT CUSTOMER PHONE
+	# ==========================================
+
+	phone_button.pressed.connect(
+		_on_phone_pressed
+	)
+	
+	phone_button.mouse_default_cursor_shape = (
+		Control.CURSOR_POINTING_HAND
+	)
+
+	# Keep the phone above the counter artwork.
+	phone_button.z_as_relative = false
+	phone_button.z_index = 34
+	
 	habitat_build_button.z_as_relative = false
 	habitat_build_button.z_index = 50
 
@@ -1104,9 +1125,6 @@ const DAY0_HABITAT_CUSTOMER_CARDS: Array[Dictionary] = [
 	}
 ]
 
-
-@onready var tutorial_label: Label = get_node_or_null("TutorialLabel") as Label
-
 # ==================================================
 # SAVE FILE
 # ==================================================
@@ -1121,7 +1139,7 @@ var STORE_SAVE_PATH: String:
 
 @onready var open_toggle: TextureButton = $OpenToggle
 @onready var next_day_button: TextureButton = $NextDayButton
-
+@onready var phone_button: TextureButton = $Phone
 
 # ==================================================
 # SHELF IMAGES
@@ -1811,8 +1829,269 @@ func update_next_day_button() -> void:
 		)
 	)
 
-	next_day_button.tooltip_text = "End Day"
 
+# ==================================================
+# CALL NEXT CUSTOMER PHONE
+# ==================================================
+
+func _phone_call_issue() -> String:
+	
+	if phone_call_in_progress:
+		return "The phone call is already in progress!"
+		
+	if not open_toggle.button_pressed:
+		return "Open your store before calling customers!"
+
+	if GameClock.is_night():
+		return "It's too late to call customers today!"
+
+	# Protect the Day 0 tutorial customer.
+	if not CustomerLine.can_receive_customers():
+		return (
+			"Finish helping your first customer "
+			+ "before using the phone!"
+		)
+
+	if (
+		CustomerAlerts.customer_waiting
+		or CustomerAlerts.arrival_pending
+		or tutorial_customer_exit_pending
+	):
+		return (
+			"Wait until your current customer "
+			+ "has finished!"
+		)
+
+	# Never summon a customer into an existing line.
+	if not CustomerLine.customers.is_empty():
+		return "Help your waiting customers first!"
+
+	# Let previous customers finish leaving.
+	if (
+		not CustomerLine.leaving_customers.is_empty()
+		or not CustomerLine.closing_customers.is_empty()
+	):
+		return "Wait for the customers to leave first!"
+
+	if MoneyManager.balance_cents < PHONE_CALL_COST_CENTS:
+		return "You need $5.00 to call a customer!"
+
+	return ""
+
+
+func _phone_minutes_to_skip() -> int:
+
+	# Use the EXISTING customer arrival timer.
+	# This keeps habitat arrivals in their
+	# normal order.
+
+	var seconds_left: float = maxf(
+		0.0,
+		CustomerLine.arrival_seconds_left
+	)
+
+	var minutes_to_skip: int = maxi(
+		1,
+		ceili(
+			seconds_left
+			/ GameClock.SECONDS_PER_GAME_MINUTE
+		)
+	)
+
+	return minutes_to_skip
+
+
+# ==================================================
+# PHONE BUTTON PRESSED
+# ==================================================
+
+func _on_phone_pressed() -> void:
+
+	SoundPlayer.play_button()
+
+	var issue: String = _phone_call_issue()
+
+	if not issue.is_empty():
+		TutorialGuide.show_message(
+			self,
+			"Cannot Call Customer",
+			issue
+		)
+		return
+
+	# The next arrival should normally already
+	# be scheduled. Initialize it if necessary.
+	if CustomerLine.arrival_seconds_left < 0.0:
+		CustomerLine.schedule_next_customer()
+
+	var minutes_to_skip: int = (
+		_phone_minutes_to_skip()
+	)
+
+	# Never jump into nighttime.
+	if (
+		GameClock.get_minutes_today() + minutes_to_skip
+		>= GameClock.EVENING_START
+	):
+		TutorialGuide.show_message(
+			self,
+			"Too Late to Call!",
+			"The next customer would arrive after closing time. "
+			+ "Try again tomorrow!"
+		)
+		return
+
+	# Only confirm the purchase here.
+	# No money or time changes until confirmation.
+	TutorialGuide.show_confirmation(
+		self,
+		"Call Next Customer?",
+		"Spend $5.00 to fast-forward to your "
+		+ "next scheduled customer?\n\n"
+		+ "The customer will enter the shop "
+		+ "and walk to the counter normally.",
+		"Call for $5",
+		Callable(self, "_confirm_phone_call"),
+		"res://assets/store/phone.png"
+	)
+
+
+# ==================================================
+# CONFIRM PHONE CALL
+# ==================================================
+
+func _confirm_phone_call() -> void:
+
+	if not is_inside_tree():
+		return
+
+	# Make sure calling is still allowed.
+	var issue: String = _phone_call_issue()
+
+	if not issue.is_empty():
+		TutorialGuide.show_message(
+			self,
+			"Call Unavailable",
+			issue
+		)
+		return
+
+	if CustomerLine.arrival_seconds_left < 0.0:
+		CustomerLine.schedule_next_customer()
+
+	var minutes_to_skip: int = (
+		_phone_minutes_to_skip()
+	)
+
+	# Don't skip into nighttime.
+	if (
+		GameClock.get_minutes_today() + minutes_to_skip
+		>= GameClock.EVENING_START
+	):
+		TutorialGuide.show_message(
+			self,
+			"Too Late to Call!",
+			"The next customer would arrive after closing time!"
+		)
+		return
+
+	# Charge the player before making the call.
+	if not MoneyManager.spend(
+		PHONE_CALL_COST_CENTS
+	):
+		TutorialGuide.show_message(
+			self,
+			"Not Enough Money",
+			"You need $5.00 to call a customer!"
+		)
+		return
+
+	phone_call_in_progress = true
+
+	update_balance_label()
+
+	# ==========================================
+	# PAUSE CLOCK AND CUSTOMER ARRIVALS
+	# ==========================================
+
+	# Invisible overlay prevents other clicks
+	# while the telephone is ringing.
+	var phone_pause := Control.new()
+	phone_pause.name = "PhoneCallPause"
+
+	phone_pause.mouse_filter = (
+		Control.MOUSE_FILTER_STOP
+	)
+
+	phone_pause.z_as_relative = false
+	phone_pause.z_index = 120
+
+	add_child(phone_pause)
+
+	phone_pause.set_anchors_and_offsets_preset(
+		Control.PRESET_FULL_RECT
+	)
+
+	# Both GameClock and CustomerLine already
+	# respect this group.
+	phone_pause.add_to_group("clock_pause")
+
+	# ==========================================
+	# STEP 1: PHONE RINGS
+	# ==========================================
+
+	SoundPlayer.play_phone_ring()
+
+	var ring_player: AudioStreamPlayer = (
+		SoundPlayer.get_node("PhoneRing")
+		as AudioStreamPlayer
+	)
+
+	# Wait for the actual sound to finish.
+	# This adapts automatically if you
+	# replace the audio later.
+	if ring_player.playing:
+		await ring_player.finished
+
+	if not is_inside_tree():
+		return
+
+	# ==========================================
+	# STEP 2: SHORT PAUSE
+	# ==========================================
+
+	await get_tree().create_timer(0.5).timeout
+
+	if not is_inside_tree():
+		return
+
+	# ==========================================
+	# STEP 3: ADVANCE THE CLOCK
+	# ==========================================
+
+	GameClock.advance_time(minutes_to_skip)
+
+	# ==========================================
+	# STEP 4: CUSTOMER ARRIVES
+	# ==========================================
+
+	# The existing customer system handles
+	# the entrance animation and doorbell.
+	CustomerLine.add_random_customer()
+
+	# Resume normal customer scheduling.
+	CustomerLine.schedule_next_customer()
+	CustomerLine.save_line()
+
+	# ==========================================
+	# STEP 5: RESUME NORMAL GAMEPLAY
+	# ==========================================
+
+	phone_pause.queue_free()
+	phone_call_in_progress = false
+
+	update_balance_label()
+	update_clock_label()
 
 # ==================================================
 # ASK TO END THE DAY
@@ -1904,24 +2183,8 @@ func update_balance_label() -> void:
 # CREAM TUTORIAL OBJECTIVE CARD
 # ==================================================
 
-func setup_objective_label() -> void:
-	if not is_instance_valid(tutorial_label):
-		tutorial_label = Label.new()
-		tutorial_label.name = "TutorialLabel"
-		add_child(tutorial_label)
-
-	tutorial_label.position = Vector2(195, 632)
-	tutorial_label.size = Vector2(600, 66)
-
-	TutorialGuide.style_objective_label(tutorial_label)
-
-	tutorial_label.z_as_relative = false
-	tutorial_label.z_index = 60
-	
 func update_tutorial_hint() -> void:
-	# Shop instructions now use tutorial popups.
-	if is_instance_valid(tutorial_label):
-		tutorial_label.hide()
+	pass
 
 func tutorial_shelf_restocked() -> void:
 
@@ -2271,8 +2534,6 @@ func set_customer_exit_progress(progress: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if is_instance_valid(tutorial_label):
-		tutorial_label.hide()
 		
 	update_regular_customer_visuals()
 	update_customer_patience_label()

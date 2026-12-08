@@ -135,3 +135,7 @@ func play_store_close() -> void:
 
 func play_end_day() -> void:
 	$EndDay.play()
+
+
+func play_phone_ring() -> void:
+	$PhoneRing.play()

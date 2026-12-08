@@ -592,10 +592,6 @@ func setup_order_notes_button() -> void:
 	view_order_button.text = "View Order"
 	view_order_button.size = Vector2(140, 46)
 
-	view_order_button.tooltip_text = (
-		"Review the customer's habitat request."
-	)
-
 	style_habitat_action_button(view_order_button)
 
 	view_order_button.z_as_relative = false
@@ -826,10 +822,6 @@ func _create_completed_gallery_button() -> void:
 	gallery_button.text = "Past Habitats"
 	gallery_button.position = Vector2(1040, 160)
 	gallery_button.size = Vector2(190, 46)
-
-	gallery_button.tooltip_text = (
-		"Revisit habitats you've already completed."
-	)
 
 	style_habitat_action_button(gallery_button)
 

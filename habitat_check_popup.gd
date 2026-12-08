@@ -184,7 +184,6 @@ func _add_score_button(
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.tooltip_text = "Explore %s" % heading
 	parent.add_child(button)
 	category_buttons[category] = button
 

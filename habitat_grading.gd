@@ -896,8 +896,10 @@ static func evaluate(order: Dictionary) -> Dictionary:
 	# ==========================================
 
 	var total: int = want + need + style
+	var uncapped_total: int = total
 
 	var missing_care: int = checks.size() - met
+
 
 	if missing_care == 1:
 		total = mini(total, 79)
@@ -981,12 +983,33 @@ static func evaluate(order: Dictionary) -> Dictionary:
 
 
 
+
 	return {
 		"want": want,
 		"need": need,
 		"style": style,
 		"score": total,
+		"uncapped_score": uncapped_total,
+		"missing_care_count": missing_care,
 		"grade": grade,
+
+		# WANT breakdown: 30 points.
+		"budget_points": budget_score,
+		"preference_points": preference_score,
+		"timing_points": timing_score,
+
+		# NEED breakdown: 50 points.
+		"care_points": care_score,
+		"tank_points": tank_score,
+		"substrate_points": 5 if substrate else 0,
+		"space_points": space_score,
+
+		# STYLE breakdown: 20 points.
+		"color_points": color_score,
+		"balance_points": balance_score,
+		"theme_points": theme_score,
+
+		# Existing report information.
 		"budget_cents": budget,
 		"value_cents": spent,
 		"preference": preference,

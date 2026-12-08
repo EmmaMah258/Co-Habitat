@@ -38,7 +38,14 @@ func _ready() -> void:
 # ==========================================
 
 func _has_seen(key: String) -> bool:
+	# When tutorials are disabled, treat tutorial
+	# explanations as completed without showing them.
+	# This also lets tutorial-dependent flows continue.
+	if not SaveManager.tutorials_enabled:
+		return true
+
 	return bool(seen_explanations.get(key, false))
+
 
 func _remember_seen(key: String) -> void:
 	seen_explanations[key] = true
@@ -783,7 +790,6 @@ func _make_help_button(
 	help_button.name = "TutorialHelpButton"
 	help_button.text = "?"
 
-	help_button.tooltip_text = "Help"
 	help_button.position = Vector2(981, 8)
 	help_button.size = Vector2(44, 42)
 

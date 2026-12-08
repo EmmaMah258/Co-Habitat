@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c3gc4dsxme14k"
-path="res://.godot/imported/hide_clue_discovered_selected.png-a5f2a843a25c716dd52b373b49fd66c9.ctex"
+uid="uid://bf4sp73nmp0o5"
+path="res://.godot/imported/selected_phone.png-10d38b0b3c972d83c04878f1bdcbad52.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/Notes/clueButtons/hide_clue_discovered_selected.png"
-dest_files=["res://.godot/imported/hide_clue_discovered_selected.png-a5f2a843a25c716dd52b373b49fd66c9.ctex"]
+source_file="res://assets/store/selected_phone.png"
+dest_files=["res://.godot/imported/selected_phone.png-10d38b0b3c972d83c04878f1bdcbad52.ctex"]
 
 [params]
 

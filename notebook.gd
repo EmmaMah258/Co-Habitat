@@ -224,8 +224,6 @@ func create_closed_notebook_tabs() -> void:
 			Control.CURSOR_POINTING_HAND
 		)
 
-		tab_button.tooltip_text = CLOSED_TAB_NAMES[tab_index]
-
 		# Normal artwork
 		tab_button.texture_normal = CLOSED_TAB_TEXTURES[tab_index]
 

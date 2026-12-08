@@ -34,15 +34,6 @@ const CUSTOMER_NAMES = [
 # Chance that an ordinary shopper is generated.
 const GENERATED_SHOPPER_CHANCE: float = 0.90
 
-const GAMEPLAY_SCENES = [
-	"res://store.tscn",
-	"res://habitat.tscn",
-	"res://habitat_items.tscn",
-	"res://notebook.tscn",
-	"res://open_notes.tscn",
-	"res://customer_screen.tscn"
-]
-
 # Each entry stores name, purchase amount, and walking time.
 var customers: Array[Dictionary] = []
 var recent_customer_names: Array[String] = []
@@ -133,7 +124,7 @@ func _process(delta: float) -> void:
 
 	var scene := get_tree().current_scene
 
-	if scene == null or not GAMEPLAY_SCENES.has(scene.scene_file_path):
+	if scene == null or not SceneManager.is_gameplay_scene(scene.scene_file_path):
 		return
 
 	if get_tree().paused:

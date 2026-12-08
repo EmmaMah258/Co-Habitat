@@ -1121,25 +1121,6 @@ func _is_day0_habitat_tutorial() -> bool:
 		and int(request.get("day", -1)) == 0
 	)
 
-func _retry_after_popup_closes(callback: Callable) -> bool:
-	if not is_instance_valid(habitat_screen):
-		return false
-
-	var active_popup: Node = habitat_screen.get_node_or_null(
-		"TutorialVisualCard"
-	)
-
-	if active_popup == null:
-		return false
-
-	if not active_popup.tree_exited.is_connected(callback):
-		active_popup.tree_exited.connect(
-			callback,
-			CONNECT_ONE_SHOT | CONNECT_DEFERRED
-		)
-
-	return true
-	
 func _show_day0_open_tank_popup() -> void:
 	if not _is_day0_habitat_tutorial():
 		return
@@ -1152,7 +1133,7 @@ func _show_day0_open_tank_popup() -> void:
 	if is_open or is_flipped or has_substrate:
 		return
 
-	if _retry_after_popup_closes(
+	if TutorialGuide.retry_after_popup_closes(habitat_screen,
 		Callable(self, "_show_day0_open_tank_popup")
 	):
 		return
@@ -1171,7 +1152,7 @@ func _show_day0_add_substrate_popup() -> void:
 	if not is_open or has_substrate or is_flipped:
 		return
 
-	if _retry_after_popup_closes(
+	if TutorialGuide.retry_after_popup_closes(habitat_screen,
 		Callable(self, "_show_day0_add_substrate_popup")
 	):
 		return
@@ -1190,7 +1171,7 @@ func _show_day0_flip_popup() -> void:
 	if not has_substrate or is_flipped:
 		return
 
-	if _retry_after_popup_closes(
+	if TutorialGuide.retry_after_popup_closes(habitat_screen,
 		Callable(self, "_show_day0_flip_popup")
 	):
 		return
@@ -1209,7 +1190,7 @@ func _show_day0_items_popup() -> void:
 	if not visible or not has_substrate or not is_flipped:
 		return
 
-	if _retry_after_popup_closes(
+	if TutorialGuide.retry_after_popup_closes(habitat_screen,
 		Callable(self, "_show_day0_items_popup")
 	):
 		return
@@ -1243,32 +1224,6 @@ func _count_toni_ground_hides() -> int:
 
 	return count
 
-
-# Wait for an existing tutorial popup to close.
-func _retry_hide_tutorial_when_free(
-	callback: Callable
-) -> bool:
-	if not is_instance_valid(habitat_screen):
-		return false
-
-	var active_popup: Node = (
-		habitat_screen.get_node_or_null(
-			"TutorialVisualCard"
-		)
-	)
-
-	if active_popup == null:
-		return false
-
-	if not active_popup.tree_exited.is_connected(callback):
-		active_popup.tree_exited.connect(
-			callback,
-			CONNECT_ONE_SHOT | CONNECT_DEFERRED
-		)
-
-	return true
-
-
 # STEP 1: Explain how to place the first hide.
 func _show_day0_place_hide_popup() -> void:
 	if not _is_day0_habitat_tutorial():
@@ -1293,7 +1248,7 @@ func _show_day0_place_hide_popup() -> void:
 	):
 		return
 
-	if _retry_hide_tutorial_when_free(
+	if TutorialGuide.retry_after_popup_closes(habitat_screen,
 		Callable(self, "_show_day0_place_hide_popup")
 	):
 		return
@@ -1318,7 +1273,7 @@ func _show_day0_first_hide_done_popup() -> void:
 	if _count_toni_ground_hides() != 1:
 		return
 
-	if _retry_hide_tutorial_when_free(
+	if TutorialGuide.retry_after_popup_closes(habitat_screen,
 		Callable(self, "_show_day0_first_hide_done_popup")
 	):
 		return
@@ -1346,7 +1301,7 @@ func _show_day0_check_build_popup() -> void:
 		return
 
 	# Wait until any existing popup closes.
-	if _retry_hide_tutorial_when_free(
+	if TutorialGuide.retry_after_popup_closes(habitat_screen,
 		Callable(self, "_show_day0_check_build_popup")
 	):
 		return
@@ -1540,7 +1495,7 @@ func _show_day0_deadline_tutorial() -> void:
 		return
 
 	# Wait for any other tutorial to close.
-	if _retry_after_popup_closes(
+	if TutorialGuide.retry_after_popup_closes(habitat_screen,
 		Callable(self, "_show_day0_deadline_tutorial")
 	):
 		return

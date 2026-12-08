@@ -1,6 +1,20 @@
 
 extends Node
 
+const GAMEPLAY_SCENES = [
+	"res://store.tscn",
+	"res://habitat.tscn",
+	"res://habitat_items.tscn",
+	"res://notebook.tscn",
+	"res://open_notes.tscn",
+	"res://customer_screen.tscn"
+]
+
+
+func is_gameplay_scene(scene_path: String) -> bool:
+	return GAMEPLAY_SCENES.has(scene_path)
+
+
 # Notebook page to open when entering from the cover
 var notebook_start_page: int = 0
 

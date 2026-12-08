@@ -221,40 +221,12 @@ func _exit_tree() -> void:
 		save_store_state()
 
 func setup_clock_label() -> void:
-
-	clock_label = Label.new()
-	clock_label.name = "ClockLabel"
-	clock_label.position = Vector2(982, 72)
-	clock_label.size = Vector2(270, 36)
+	clock_label = GameClock.create_clock_label(self)
+	clock_label.z_as_relative = true
 	clock_label.z_index = 10
 
-	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	clock_label.add_theme_font_size_override(
-		"font_size", 24
-	)
-
-	clock_label.add_theme_color_override(
-		"font_color", Color.WHITE
-	)
-
-	clock_label.add_theme_color_override(
-		"font_outline_color", Color.BLACK
-	)
-
-	clock_label.add_theme_constant_override(
-		"outline_size", 4
-	)
-
-	add_child(clock_label)
-	update_clock_label()
-
-
 func update_clock_label() -> void:
-
-	if clock_label != null:
-		clock_label.text = GameClock.get_time_string()
+	GameplayHUD.update_clock(clock_label)
 
 
 # ==================================================
@@ -1370,13 +1342,11 @@ var tutorial_exit_origin_size: Vector2 = CUSTOMER_COUNTER_SIZE
 # ==================================================
 
 func _on_pause_button_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.go_to("res://pause.tscn")
+	GameplayHUD.navigate("res://pause.tscn")
 
 
 func _on_settings_button_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.go_to("res://settings.tscn")
+	GameplayHUD.navigate("res://settings.tscn")
 
 
 func _on_habitat_button_pressed() -> void:
@@ -2173,11 +2143,7 @@ func _on_day_ended(day_number: int) -> void:
 # ==================================================
 
 func update_balance_label() -> void:
-
-	balance_label.text = MoneyManager.format_money(
-		MoneyManager.balance_cents
-	).replace("$", "")
-
+	GameplayHUD.update_balance(balance_label)
 
 # ==================================================
 # CREAM TUTORIAL OBJECTIVE CARD

@@ -1003,25 +1003,6 @@ func _toni_hide_tutorial_active() -> bool:
 		and str(request.get("animal_type", "")) == "Ball Python"
 	)
 
-
-# If another popup is open, retry after it closes.
-func _retry_toni_popup(callback: Callable) -> bool:
-	var active_popup: Node = get_node_or_null(
-		"TutorialVisualCard"
-	)
-
-	if active_popup == null:
-		return false
-
-	if not active_popup.tree_exited.is_connected(callback):
-		active_popup.tree_exited.connect(
-			callback,
-			CONNECT_ONE_SHOT | CONNECT_DEFERRED
-		)
-
-	return true
-
-
 # STEP 1: Explain recommendation stars.
 func _start_toni_hide_tutorial() -> void:
 	if not _toni_hide_tutorial_active():
@@ -1032,7 +1013,7 @@ func _start_toni_hide_tutorial() -> void:
 		_show_toni_hide_buy_tip()
 		return
 
-	if _retry_toni_popup(
+	if TutorialGuide.retry_after_popup_closes(self,
 		Callable(self, "_start_toni_hide_tutorial")
 	):
 		return
@@ -1072,7 +1053,7 @@ func _show_toni_hide_buy_tip() -> void:
 	if not _is_recommended_item("hide_box.png"):
 		return
 
-	if _retry_toni_popup(
+	if TutorialGuide.retry_after_popup_closes(self,
 		Callable(self, "_show_toni_hide_buy_tip")
 	):
 		return
@@ -1097,7 +1078,7 @@ func _show_toni_hide_place_tip() -> void:
 	if not TutorialGuide._has_seen(TONI_HIDE_BUY_KEY):
 		return
 
-	if _retry_toni_popup(
+	if TutorialGuide.retry_after_popup_closes(self,
 		Callable(self, "_show_toni_hide_place_tip")
 	):
 		return
@@ -1252,33 +1233,17 @@ func _on_decor_button_mouse_exited() -> void:
 # ==================================================
 
 func update_balance_label() -> void:
-	balance_label.text = MoneyManager.format_money(
-		MoneyManager.balance_cents
-	).replace("$", "")
-
+	GameplayHUD.update_balance(balance_label)
 
 # ==================================================
 # CUSTOMER NOTIFICATION
 # ==================================================
 
-func _on_customer_waiting_changed(
-	is_waiting: bool
-) -> void:
-
-	var tutorial_ready: bool = (
+func _on_customer_waiting_changed(is_waiting: bool) -> void:
+	GameplayHUD.update_customer_bell(
+		bell_notification,
 		is_waiting
-		and CustomerAlerts.customer_at_counter
 	)
-
-	var regular_ready: bool = (
-		CustomerLine.front_ready()
-	)
-
-	bell_notification.visible = (
-		(tutorial_ready or regular_ready)
-		and CustomerAlerts.notifications_enabled()
-	)
-
 
 func _on_regular_line_changed() -> void:
 	_on_customer_waiting_changed(
@@ -1296,33 +1261,27 @@ func _on_back_button_pressed() -> void:
 
 
 func _on_bell_notification_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.go_to("res://store.tscn")
+	GameplayHUD.navigate("res://store.tscn")
 
 
 func _on_pause_button_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.go_to("res://pause.tscn")
+	GameplayHUD.navigate("res://pause.tscn")
 
 
 func _on_settings_button_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.go_to("res://settings.tscn")
+	GameplayHUD.navigate("res://settings.tscn")
 
 
 func _on_shop_button_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.go_to("res://store.tscn")
+	GameplayHUD.navigate("res://store.tscn")
 
 
 func _on_habitat_button_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.go_to("res://habitat.tscn")
+	GameplayHUD.navigate("res://habitat.tscn")
 
 
 func _on_notes_button_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.open_notebook()
+	GameplayHUD.open_notebook()
 
 
 func _on_next_day_button_pressed() -> void:
@@ -2807,5 +2766,4 @@ func _on_back_button_mouse_exited() -> void:
 	$BackHover.hide()
 
 func _update_clock_label() -> void:
-	if is_instance_valid(clock_label):
-		clock_label.text = GameClock.get_time_string()
+	GameplayHUD.update_clock(clock_label)

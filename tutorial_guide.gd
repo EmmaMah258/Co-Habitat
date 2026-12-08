@@ -922,11 +922,10 @@ func _toast_gameplay_active() -> bool:
 
 	return (
 		scene != null
-		and GameClock.GAMEPLAY_SCENES.has(
+		and SceneManager.is_gameplay_scene(
 			scene.scene_file_path
 		)
 	)
-
 
 # ==================================================
 # CREATE A COZY TOAST CARD
@@ -1190,3 +1189,31 @@ func reload_slot() -> void:
 		seen_explanations[key] = bool(
 			config.get_value("seen", key, false)
 		)
+
+# ==================================================
+# WAIT FOR AN ACTIVE TUTORIAL TO CLOSE
+# ==================================================
+
+func retry_after_popup_closes(
+	parent: Node,
+	callback: Callable
+) -> bool:
+
+	if not is_instance_valid(parent):
+		return false
+
+	var active_popup: Node = parent.get_node_or_null(
+		"TutorialVisualCard"
+	)
+
+	if active_popup == null:
+		return false
+
+	if not active_popup.tree_exited.is_connected(callback):
+
+		active_popup.tree_exited.connect(
+			callback,
+			CONNECT_ONE_SHOT | CONNECT_DEFERRED
+		)
+
+	return true

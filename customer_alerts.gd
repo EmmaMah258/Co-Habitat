@@ -7,8 +7,6 @@ var SAVE_PATH: String:
 	get:
 		return SaveManager.path("store_state.cfg")
 
-const SETTINGS_SAVE_PATH = "user://settings.cfg"
-
 const ARRIVAL_DELAY = 10.0
 const CUSTOMER_WALK_SECONDS = 1.8
 
@@ -208,18 +206,7 @@ func tutorial_customer_is_eligible() -> bool:
 # ==========================================
 
 func notifications_enabled() -> bool:
-
-	var config := ConfigFile.new()
-
-	if config.load(SETTINGS_SAVE_PATH) != OK:
-		return true
-
-	return bool(config.get_value(
-		"settings",
-		"notifications",
-		true
-	))
-
+	return SettingsManager.notifications_enabled
 
 # ==========================================
 # UPDATE CUSTOMER WAITING STATE

@@ -13,23 +13,13 @@ var SAVE_PATH: String:
 		return SaveManager.path("clock_state.cfg")
 
 const MINUTES_PER_DAY = 1440
-const START_TIME = 420       # 7:00 AM
-const MORNING_START = 420    # 7:00 AM
+const START_TIME = 420
+const MORNING_START = START_TIME
 const AFTERNOON_TUTORIAL_TIME = 840  # 2:00 PM
 const EVENING_START = 1140  # 7:00 PM
 
 # Change this to adjust the clock's speed.
 const SECONDS_PER_GAME_MINUTE = 0.75
-
-# Time runs only on gameplay screens.
-const GAMEPLAY_SCENES = [
-	"res://store.tscn",
-	"res://habitat.tscn",
-	"res://habitat_items.tscn",
-	"res://notebook.tscn",
-	"res://open_notes.tscn",
-    "res://customer_screen.tscn"
-]
 
 var total_minutes: int = START_TIME
 var summary_day: int = 0
@@ -65,7 +55,7 @@ func _process(delta: float) -> void:
 	if current_scene == null:
 		return
 
-	if not GAMEPLAY_SCENES.has(
+	if not SceneManager.is_gameplay_scene(
 		current_scene.scene_file_path
 	):
 		return
@@ -217,12 +207,10 @@ func advance_time(minutes: int) -> void:
 		# The Store already handles this signal.
 		# Handle the transition from other gameplay screens too.
 		if (
-			current_scene_path in GAMEPLAY_SCENES
+			SceneManager.is_gameplay_scene(current_scene_path)
 			and current_scene_path != "res://store.tscn"
 		):
 			SceneManager.go_to("res://end_of_day.tscn")
-
-
 
 # ==================================================
 # TIME INFORMATION
@@ -456,7 +444,7 @@ func show_day_zero_night_tutorial() -> void:
 	if current_scene == null:
 		return
 
-	if not GAMEPLAY_SCENES.has(
+	if not SceneManager.is_gameplay_scene(
 		current_scene.scene_file_path
 	):
 		return
@@ -512,7 +500,7 @@ func show_day_one_afternoon_tutorial() -> void:
 	if current_scene == null:
 		return
 
-	if not GAMEPLAY_SCENES.has(
+	if not SceneManager.is_gameplay_scene(
 		current_scene.scene_file_path
 	):
 		return

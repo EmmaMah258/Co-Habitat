@@ -1,37 +1,19 @@
 
 extends Node
 
-const SETTINGS_PATH: String = "user://settings.cfg"
-
-
 # ==================================================
 # LOAD SAVED AUDIO PREFERENCES AT STARTUP
 # ==================================================
 
 func _ready() -> void:
 
-	var config := ConfigFile.new()
+	set_music_enabled(
+		SettingsManager.music_enabled
+	)
 
-	var music_enabled: bool = true
-	var sfx_enabled: bool = true
-
-	if config.load(SETTINGS_PATH) == OK:
-
-		music_enabled = bool(
-			config.get_value(
-				"settings", "music", true
-			)
-		)
-
-		sfx_enabled = bool(
-			config.get_value(
-				"settings", "sound_effects", true
-			)
-		)
-
-	set_music_enabled(music_enabled)
-	set_sfx_enabled(sfx_enabled)
-
+	set_sfx_enabled(
+		SettingsManager.sound_effects_enabled
+	)
 
 # ==================================================
 # MUSIC ON / OFF

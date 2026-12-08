@@ -486,81 +486,52 @@ func update_animal_clues() -> void:
 # ==========================================
 
 func _on_customer_waiting_changed(is_waiting: bool) -> void:
-
-	var tutorial_customer_ready: bool = (
+	GameplayHUD.update_customer_bell(
+		bell_notification,
 		is_waiting
-		and CustomerAlerts.customer_at_counter
 	)
-
-	var regular_customer_ready: bool = (
-		CustomerLine.front_ready()
-	)
-
-	bell_notification.visible = (
-		(tutorial_customer_ready or regular_customer_ready)
-		and CustomerAlerts.notifications_enabled()
-	)
-
 
 func _on_regular_line_changed() -> void:
 	_on_customer_waiting_changed(
 		CustomerAlerts.customer_waiting
 	)
 
-
 func _on_time_changed() -> void:
 	update_bell_appearance()
-
-	if is_instance_valid(clock_label):
-		clock_label.text = GameClock.get_time_string()
-
+	GameplayHUD.update_clock(clock_label)
 
 func update_bell_appearance() -> void:
-	bell_notification.texture_normal = bell_texture
-	bell_notification.texture_pressed = bell_texture
-	bell_notification.texture_hover = bell_texture
-
+	GameplayHUD.update_bell_texture(
+		bell_notification,
+		bell_texture
+	)
 
 func _on_bell_notification_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.go_to("res://store.tscn")
-
+	GameplayHUD.navigate("res://store.tscn")
 
 # ==========================================
 # NAVIGATION BUTTONS
 # ==========================================
 
 func _on_pause_button_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.go_to("res://pause.tscn")
-
+	GameplayHUD.navigate("res://pause.tscn")
 
 func _on_settings_button_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.go_to("res://settings.tscn")
-
+	GameplayHUD.navigate("res://settings.tscn")
 
 func _on_shop_button_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.go_to("res://store.tscn")
-
+	GameplayHUD.navigate("res://store.tscn")
 
 func _on_habitat_button_pressed() -> void:
-	SoundPlayer.play_button()
-	SceneManager.go_to("res://habitat.tscn")
-
+	GameplayHUD.navigate("res://habitat.tscn")
 
 func _on_next_day_button_pressed() -> void:
 	SoundPlayer.play_button()
 	GameClock.summary_day = GameClock.get_day()
 	SceneManager.go_to("res://end_of_day.tscn")
 
-
 func update_balance_label() -> void:
-	balance_label.text = MoneyManager.format_money(
-		MoneyManager.balance_cents
-	).replace("$", "")
-
+	GameplayHUD.update_balance(balance_label)
 
 # ==========================================
 # CREATE NOTEBOOK TABS
